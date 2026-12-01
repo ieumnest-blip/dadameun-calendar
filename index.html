@@ -1199,6 +1199,16 @@
     touch-action: manipulation;
   }
   .emoji-btn:hover { background: #eef2f5; }
+  /* 일정 종류 (고민곰 전용): 고르면 제목 앞에 이모지, 뒤에 종류 이름이 붙음 */
+  .cat-row { gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .cat-row:not(.show) { display: none; }
+  .cat-btn {
+    font-family: inherit; font-size: 14px; cursor: pointer; touch-action: manipulation;
+    border: 1px solid #dbe4ea; background: #f5f8fa; color: #444;
+    border-radius: 999px; padding: 6px 12px; line-height: 1.3;
+  }
+  .cat-btn:hover { background: #eef2f5; }
+  .cat-btn.active { border: 2px solid #3d8fc0; background: #e4f1fa; color: #2f6f99; padding: 5px 11px; }
   .image-drop-zone {
     width: 100%;
     border: 1px dashed #c7d6de;
@@ -2599,6 +2609,13 @@
       <button id="openPicker2" type="button">📅</button>
       <input type="date" id="memoDateNative2">
     </div>
+  </div>
+  <div class="input-row1 cat-row" id="catRow">
+    <button type="button" class="cat-btn active" data-cat="">📝 기본</button>
+    <button type="button" class="cat-btn" data-cat="입고">🚚 자재 입고</button>
+    <button type="button" class="cat-btn" data-cat="한전">🤝 한전 미팅</button>
+    <button type="button" class="cat-btn" data-cat="검사">⚡ 사용전 검사</button>
+    <button type="button" class="cat-btn" data-cat="실측">📐 현장 실측</button>
   </div>
   <div class="input-row1">
     <input type="text" id="memoTitle" class="memo-title-input" placeholder="제목 (달력에는 이것만 짧게 표시돼요)" maxlength="30">
@@ -5975,6 +5992,7 @@ function openQuickAdd(startKey, endKey, anchorEl) {
   document.getElementById('memoText').value = '';
   document.getElementById('memoTitle').value = '';
   resetImageAttachment();
+  resetEventCat();
   document.getElementById('quickAddBg').classList.add('show');
   document.getElementById('memoText').focus();
   // 일정 추가 창은 클릭 위치 근처가 아니라 항상 화면 중앙에 뜨도록 함
@@ -5986,6 +6004,28 @@ document.getElementById('quickAddClose').addEventListener('click', () => {
 document.getElementById('quickAddBg').addEventListener('click', (e) => {
   if (e.target.id === 'quickAddBg') e.target.classList.remove('show');
 });
+
+/* ===== 일정 종류 (고민곰 탭 전용) =====
+   종류를 고르고 저장하면 제목이 "이모지 + 쓴 제목 + 종류 이름"으로 저장됨 (예: 🚚 진진 자재 입고)
+   기본은 지금처럼 쓴 제목 그대로. 저장된 일정 데이터 모양은 그대로라서 기존 일정·앱·위젯에 영향 없음 */
+const EVENT_CATS = { '입고': ['🚚', '자재 입고'], '한전': ['🤝', '한전 미팅'], '검사': ['⚡', '사용전 검사'], '실측': ['📐', '현장 실측'] };
+let selectedEventCat = '';
+function resetEventCat() {
+  selectedEventCat = '';
+  document.querySelectorAll('#catRow .cat-btn').forEach((b) => b.classList.toggle('active', b.dataset.cat === ''));
+  document.getElementById('catRow').classList.toggle('show', currentAccount === '2');
+}
+document.querySelectorAll('#catRow .cat-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    selectedEventCat = btn.dataset.cat;
+    document.querySelectorAll('#catRow .cat-btn').forEach((b) => b.classList.toggle('active', b === btn));
+  });
+});
+function applyEventCat(title) {
+  const cat = currentAccount === '2' ? EVENT_CATS[selectedEventCat] : null;
+  if (!cat) return title;
+  return [cat[0], title, cat[1]].filter(Boolean).join(' ');
+}
 
 /* ===== 팝업 안 이모티콘 삽입 버튼 ===== */
 /* 제목/내용 중 마지막으로 커서가 있던 필드에 이모지가 들어가도록 포커스를 추적 */
@@ -6154,11 +6194,12 @@ function registerRange(startKey, endKey, text, color, bgColor, isTodo, alarmTime
 
 document.getElementById('addBtn').addEventListener('click', () => {
   const rawText = document.getElementById('memoText').value.trim();
-  const titleValue = document.getElementById('memoTitle').value.trim() || null;
-  if (!rawText && !titleValue) {
+  const typedTitle = document.getElementById('memoTitle').value.trim() || null;
+  if (!rawText && !typedTitle) {
     alert('제목이나 내용 중 하나는 입력해주세요.');
     return;
   }
+  const titleValue = applyEventCat(typedTitle) || null;
 
   let alarmTimeValue = null;
   if (alarmToggle.checked) {
@@ -6180,6 +6221,7 @@ document.getElementById('addBtn').addEventListener('click', () => {
     repeatSelect.value = 'none';
     repeatUntilInput.value = '';
     resetImageAttachment();
+    resetEventCat();
   }
 
   // 1) 내용 안에 날짜 범위가 함께 타이핑된 경우 (예: 26.05.26~7.28 접수)
