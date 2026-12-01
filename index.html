@@ -1202,6 +1202,9 @@
   /* 일정 종류 (고민곰 전용): 고르면 제목 앞에 이모지, 뒤에 종류 이름이 붙음 */
   .cat-row { gap: 6px; flex-wrap: wrap; justify-content: center; }
   .cat-row:not(.show) { display: none; }
+  .cat-time-row:not(.show) { display: none; }
+  .cat-time-row { align-items: center; gap: 8px; }
+  .cat-time-row input { flex: 1; min-width: 0; }
   .cat-btn {
     font-family: inherit; font-size: 14px; cursor: pointer; touch-action: manipulation;
     border: 1px solid #dbe4ea; background: #f5f8fa; color: #444;
@@ -2621,6 +2624,10 @@
     <button type="button" class="cat-btn" data-cat="한전">🤝 한전 미팅</button>
     <button type="button" class="cat-btn" data-cat="검사">⚡ 사용전 검사</button>
     <button type="button" class="cat-btn" data-cat="실측">📐 현장 실측</button>
+  </div>
+  <div class="input-row1 cat-time-row" id="catTimeRow">
+    <span class="color-label">🕒 시간</span>
+    <input type="text" id="catTime" placeholder="예: 1430 → 14:30 (비워도 돼요)" inputmode="numeric" maxlength="5">
   </div>
   <div class="input-row1">
     <input type="text" id="memoTitle" class="memo-title-input" placeholder="제목 (달력에는 이것만 짧게 표시돼요)" maxlength="30">
@@ -6015,10 +6022,10 @@ document.getElementById('quickAddBg').addEventListener('click', (e) => {
    기본은 지금처럼 쓴 제목 그대로. 저장된 일정 데이터 모양은 그대로라서 기존 일정·앱·위젯에 영향 없음 */
 // [이모지, 종류 이름, 글자색, 배경색] - 글자와 배경 대비 6:1 이상으로 맞춰서 작은 글씨도 잘 보이게 함
 const EVENT_CATS = {
-  '입고': ['🚚', '자재 입고', '#7a3300', '#ffc98a'],
-  '한전': ['🤝', '한전 미팅', '#0f3a85', '#b8d4ff'],
-  '검사': ['⚡', '사용전 검사', '#5c4300', '#ffe066'],
-  '실측': ['📐', '현장 실측', '#1b5524', '#b5e8b5']
+  '입고': ['🚚', '자재 입고', '#7a3300', '#ffc98a', true],
+  '한전': ['🤝', '한전 미팅', '#0f3a85', '#b8d4ff', true],
+  '검사': ['⚡', '사용전 검사', '#5c4300', '#ffe066', true],
+  '실측': ['📐', '현장 실측', '#1b5524', '#b5e8b5', false]
 };
 /* 종류를 누르면 그 종류의 글자색·배경색으로 맞춰 둠 (그 뒤에 색을 직접 누르면 그 색으로 바뀜) */
 function setQuickAddColors(color, bgColor) {
@@ -6035,6 +6042,20 @@ function resetEventCat() {
   if (Object.values(EVENT_CATS).some((c) => c[2] === selectedColor && c[3] === selectedBgColor)) setQuickAddColors(null, null);
   document.querySelectorAll('#catRow .cat-btn').forEach((b) => b.classList.toggle('active', b.dataset.cat === ''));
   document.getElementById('catRow').classList.toggle('show', currentAccount === '2');
+  document.getElementById('catTime').value = '';
+  showCatTimeRow();
+}
+/* 자재 입고·한전 미팅·사용전 검사를 고르면 시간 칸이 나옴 */
+function showCatTimeRow() {
+  const cat = currentAccount === '2' ? EVENT_CATS[selectedEventCat] : null;
+  document.getElementById('catTimeRow').classList.toggle('show', !!(cat && cat[4]));
+}
+/* 시간 칸 읽기: 비었으면 '', "14"·"930"·"1430"·"14:30" 모두 받음, 틀리면 null */
+function readCatTime() {
+  const raw = document.getElementById('catTime').value.trim();
+  if (!raw) return '';
+  if (/^\d{1,2}$/.test(raw)) { const h = Number(raw); return h <= 23 ? pad(h) + ':00' : null; }
+  return normalizeAlarmTime(raw);
 }
 document.querySelectorAll('#catRow .cat-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -6042,12 +6063,14 @@ document.querySelectorAll('#catRow .cat-btn').forEach((btn) => {
     document.querySelectorAll('#catRow .cat-btn').forEach((b) => b.classList.toggle('active', b === btn));
     const cat = EVENT_CATS[selectedEventCat];
     setQuickAddColors(cat ? cat[2] : null, cat ? cat[3] : null);
+    showCatTimeRow();
+    if (cat && cat[4]) document.getElementById('catTime').focus();
   });
 });
-function applyEventCat(title) {
+function applyEventCat(title, time) {
   const cat = currentAccount === '2' ? EVENT_CATS[selectedEventCat] : null;
   if (!cat) return title;
-  return [cat[0], title, cat[1]].filter(Boolean).join(' ');
+  return [cat[0], title, cat[1], cat[4] ? time : ''].filter(Boolean).join(' ');
 }
 
 /* ===== 팝업 안 이모티콘 삽입 버튼 ===== */
@@ -6222,7 +6245,12 @@ document.getElementById('addBtn').addEventListener('click', () => {
     alert('제목이나 내용 중 하나는 입력해주세요.');
     return;
   }
-  const titleValue = applyEventCat(typedTitle) || null;
+  const catTime = readCatTime();
+  if (catTime === null && document.getElementById('catTimeRow').classList.contains('show')) {
+    alert('시간을 정확히 입력해주세요 (예: 1430, 9:30, 14).');
+    return;
+  }
+  const titleValue = applyEventCat(typedTitle, catTime) || null;
 
   let alarmTimeValue = null;
   if (alarmToggle.checked) {
