@@ -1209,6 +1209,11 @@
   }
   .cat-btn:hover { background: #eef2f5; }
   .cat-btn.active { border: 2px solid #3d8fc0; background: #e4f1fa; color: #2f6f99; padding: 5px 11px; }
+  .cat-btn[data-cat="입고"] { background: #ffc98a; color: #7a3300; border-color: #ffc98a; }
+  .cat-btn[data-cat="한전"] { background: #b8d4ff; color: #0f3a85; border-color: #b8d4ff; }
+  .cat-btn[data-cat="검사"] { background: #ffe066; color: #5c4300; border-color: #ffe066; }
+  .cat-btn[data-cat="실측"] { background: #b5e8b5; color: #1b5524; border-color: #b5e8b5; }
+  .cat-btn[data-cat].active { border: 2px solid #333; padding: 5px 11px; font-weight: bold; }
   .image-drop-zone {
     width: 100%;
     border: 1px dashed #c7d6de;
@@ -6008,10 +6013,26 @@ document.getElementById('quickAddBg').addEventListener('click', (e) => {
 /* ===== 일정 종류 (고민곰 탭 전용) =====
    종류를 고르고 저장하면 제목이 "이모지 + 쓴 제목 + 종류 이름"으로 저장됨 (예: 🚚 진진 자재 입고)
    기본은 지금처럼 쓴 제목 그대로. 저장된 일정 데이터 모양은 그대로라서 기존 일정·앱·위젯에 영향 없음 */
-const EVENT_CATS = { '입고': ['🚚', '자재 입고'], '한전': ['🤝', '한전 미팅'], '검사': ['⚡', '사용전 검사'], '실측': ['📐', '현장 실측'] };
+// [이모지, 종류 이름, 글자색, 배경색] - 글자와 배경 대비 6:1 이상으로 맞춰서 작은 글씨도 잘 보이게 함
+const EVENT_CATS = {
+  '입고': ['🚚', '자재 입고', '#7a3300', '#ffc98a'],
+  '한전': ['🤝', '한전 미팅', '#0f3a85', '#b8d4ff'],
+  '검사': ['⚡', '사용전 검사', '#5c4300', '#ffe066'],
+  '실측': ['📐', '현장 실측', '#1b5524', '#b5e8b5']
+};
+/* 종류를 누르면 그 종류의 글자색·배경색으로 맞춰 둠 (그 뒤에 색을 직접 누르면 그 색으로 바뀜) */
+function setQuickAddColors(color, bgColor) {
+  [['#colorSwatches', color], ['#bgColorSwatches', bgColor]].forEach(([sel, c]) => {
+    document.querySelectorAll(sel + ' .swatch').forEach((b) => b.classList.toggle('active', (b.dataset.color || '') === (c || '')));
+  });
+  selectedColor = color || null;
+  selectedBgColor = bgColor || null;
+}
 let selectedEventCat = '';
 function resetEventCat() {
   selectedEventCat = '';
+  // 바로 전에 종류 색이 들어가 있었으면 기본색으로 돌려 둠 (직접 고른 색은 그대로)
+  if (Object.values(EVENT_CATS).some((c) => c[2] === selectedColor && c[3] === selectedBgColor)) setQuickAddColors(null, null);
   document.querySelectorAll('#catRow .cat-btn').forEach((b) => b.classList.toggle('active', b.dataset.cat === ''));
   document.getElementById('catRow').classList.toggle('show', currentAccount === '2');
 }
@@ -6019,6 +6040,8 @@ document.querySelectorAll('#catRow .cat-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     selectedEventCat = btn.dataset.cat;
     document.querySelectorAll('#catRow .cat-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    const cat = EVENT_CATS[selectedEventCat];
+    setQuickAddColors(cat ? cat[2] : null, cat ? cat[3] : null);
   });
 });
 function applyEventCat(title) {
