@@ -2627,7 +2627,7 @@
   </div>
   <div class="input-row1 cat-time-row" id="catTimeRow">
     <span class="color-label">🕒 시간</span>
-    <input type="text" id="catTime" placeholder="예: 1430 → 14:30 (비워도 돼요)" inputmode="numeric" maxlength="5">
+    <input type="text" id="catTime" placeholder="예: 1430 → 오후 2시 30분 (비워도 돼요)" inputmode="numeric" maxlength="5">
   </div>
   <div class="input-row1">
     <input type="text" id="memoTitle" class="memo-title-input" placeholder="제목 (달력에는 이것만 짧게 표시돼요)" maxlength="30">
@@ -6070,7 +6070,14 @@ document.querySelectorAll('#catRow .cat-btn').forEach((btn) => {
 function applyEventCat(title, time) {
   const cat = currentAccount === '2' ? EVENT_CATS[selectedEventCat] : null;
   if (!cat) return title;
-  return [cat[0], title, cat[1], cat[4] ? time : ''].filter(Boolean).join(' ');
+  return [cat[0], title, cat[1], cat[4] ? toKoreanTime(time) : ''].filter(Boolean).join(' ');
+}
+/* "14:30" → "오후 2시 30분", "09:00" → "오전 9시", "12:00" → "오후 12시" */
+function toKoreanTime(hm) {
+  if (!hm) return '';
+  const [h, m] = hm.split(':').map(Number);
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return (h < 12 ? '오전 ' : '오후 ') + h12 + '시' + (m ? ' ' + m + '분' : '');
 }
 
 /* ===== 팝업 안 이모티콘 삽입 버튼 ===== */
