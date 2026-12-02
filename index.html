@@ -1256,7 +1256,8 @@
   }
   .mod-ico > span { font-size: 0 !important; display: inline !important; }
   /* 청구·입금 차수 숫자: 동그라미 없이 작고 굵은 색깔 숫자 */
-  .num-ico { display: inline !important; font-size: 0.78em; font-weight: 800; vertical-align: 0.25em; margin: 0 0.08em 0 0.02em; line-height: 1; }
+  .num-ico { display: inline !important; font-size: 1.15em; font-weight: 900; vertical-align: -0.02em; margin: 0 0.1em 0 0.04em; line-height: 1; }
+  .num-ico::after { -webkit-text-stroke: 0.6px; font-family: 'Poor Story', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; } /* 이모지 글꼴(회색 숫자)이 안 잡히게 */
   .num-ico > span { font-size: 0 !important; display: inline !important; }
   .num-ico::after { font-size: 1em; }
   .num-ico.n1::after { content: '1'; color: #e8590c !important; }
@@ -1435,6 +1436,26 @@
     .modal.quickadd-modal { cursor: move; }
   }
   .modal h3 { margin: 0 0 10px; color: #1f7bb5; }
+  /* 모바일: 일정을 고칠 때(✏️) 창이 잘려서 안쪽 스크롤이 생기던 것 →
+     창을 화면 높이에 맞게 키우고, 이모지·버튼을 조금 작게 해서 한 화면에 다 들어오게 */
+  @media (max-width: 1099px) {
+    .modal:has(.memo-editing) {
+      max-height: calc(100dvh - 8px);
+      padding-top: 12px;
+      padding-bottom: calc(10px + env(safe-area-inset-bottom));
+    }
+    .modal:has(.memo-editing) h3 { margin-bottom: 6px; }
+    .modal:has(.memo-editing) .memo-inline-editor-emoji-row { gap: 4px; margin: 4px 0; }
+    .modal:has(.memo-editing) .memo-inline-editor-emoji-row .emoji-btn {
+      min-width: 32px; min-height: 32px; padding: 3px; font-size: 16px; line-height: 1.2;
+    }
+    .modal:has(.memo-editing) .memo-item-actions { gap: 4px; margin-top: 6px; }
+    .modal:has(.memo-editing) .memo-item-actions button { padding: 4px 9px !important; font-size: 13px !important; min-height: 0 !important; }
+    /* 고치는 동안 같은 날의 다른 일정은 잠깐 숨김 (저장·취소하면 다시 보임) */
+    .modal:has(.memo-editing) .memo-item:not(:has(.memo-editing)) { display: none; }
+    .modal:has(.memo-editing) .memo-edit-time-row,
+    .modal:has(.memo-editing) .memo-edit-alarm-row { margin: 4px 0; }
+  }
   .manage-sort-select {
     font-family: inherit;
     display: block;
@@ -6442,8 +6463,10 @@ const EVENT_CATS = {
 /* 화면에 나오는 🟦 를 작은 모듈 그림으로 바꿈 (글자 자체는 그대로 남아서 수정·복사·저장해도 🟦 로 유지) */
 (function moduleIconSwap() {
   // 🟦 → 모듈 그림, ①②③④ → 동그라미 없는 작은 색깔 숫자 (청구·입금 차수)
-  const RE = /(🟦|[①②③④])/;
+  // 1️⃣2️⃣3️⃣4️⃣ 숫자 이모지도 같은 색깔 숫자로 (달력 안에서만. 알림·위젯에서는 숫자 이모지 그대로)
+  const RE = /(🟦|[①②③④]|[1-4]\uFE0F?\u20E3)/;
   const NUM = { '①': '1', '②': '2', '③': '3', '④': '4' };
+  const numOf = (t) => NUM[t] || t.charAt(0);
   function swapIn(root) {
     if (!root) return;
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
@@ -6463,7 +6486,7 @@ const EVENT_CATS = {
       parts.forEach((t, i) => {
         if (i % 2) {
           const ico = document.createElement('span');
-          ico.className = t === '🟦' ? 'mod-ico' : 'num-ico n' + NUM[t];
+          ico.className = t === '🟦' ? 'mod-ico' : 'num-ico n' + numOf(t);
           if (t === '🟦') ico.title = '모듈';
           const inner = document.createElement('span');
           inner.textContent = t; // 글자는 그대로 남아서 고치거나 복사해도 유지
