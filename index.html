@@ -2661,7 +2661,7 @@
     <button type="button" class="cat-btn active" data-cat="">📝 기본</button>
     <button type="button" class="cat-btn" data-cat="입고" data-acc="2">🚚 자재 입고</button>
     <button type="button" class="cat-btn" data-cat="모듈" data-acc="1">🚚 모듈 입고</button>
-    <button type="button" class="cat-btn" data-cat="인버터" data-acc="1">🔌 인버터 입고</button>
+    <button type="button" class="cat-btn" data-cat="인버터" data-acc="1">📟 인버터 입고</button>
     <button type="button" class="cat-btn" data-cat="구조물" data-acc="1">🏗️ 구조물 입고</button>
     <button type="button" class="cat-btn" data-cat="한전" data-acc="12">🤝 한전 미팅</button>
     <button type="button" class="cat-btn" data-cat="검사" data-acc="12">⚡ 사용전 검사</button>
@@ -6357,7 +6357,7 @@ const EVENT_CATS = {
   '검사': ['⚡', '사용전 검사', '#5c4300', '#ffe066', true, '12'],
   '실측': ['📐', '현장 실측', '#1b5524', '#b5e8b5', false, '12'],
   '모듈': ['🚚', '모듈 입고', '#7a3300', '#ffc98a', true, '1'],
-  '인버터': ['🔌', '인버터 입고', '#0b4f48', '#a8ece4', true, '1'],
+  '인버터': ['📟', '인버터 입고', '#0b4f48', '#a8ece4', true, '1'],
   '구조물': ['🏗️', '구조물 입고', '#45208f', '#dccbff', true, '1']
 };
 // 지금 탭에서 쓸 수 있는 종류만
@@ -6459,7 +6459,7 @@ function parseCatTimeInput(raw) {
 const CAT_TIME_TITLE_RE = /^(.*(?:자재 입고|한전 미팅|사용전 검사|모듈 입고|인버터 입고|구조물 입고))(?: (오전|오후) (\d{1,2})시(?: (\d{1,2})분)?| (\d{1,2}):(\d{2})| (시간 협의중))?\s*$/;
 function splitCatTimeTitle(title) {
   const m = CAT_TIME_TITLE_RE.exec(title || '');
-  if (!m || !/^(🚚|🤝|⚡|🏗️|🔌)/.test(m[1])) return null;
+  if (!m || !/^(🚚|🤝|⚡|🏗️|🔌|📟)/.test(m[1])) return null;
   let hm = '';
   if (m[2]) {
     let h = Number(m[3]) % 12; if (m[2] === '오후') h += 12;
