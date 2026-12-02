@@ -2978,6 +2978,7 @@ function startCloudSyncForUser(uid) {
 
   if (alreadyPulled) {
     if (overlay) overlay.classList.add('hidden');
+    if (pinkFixNeedsPush) { pinkFixNeedsPush = false; pushToCloud(); }
     // 실시간 반영: 다른 기기에서 바뀌면 자동으로 최신화
     let isFirstSnapshot = true;
     cloudDocRef.onSnapshot((snap) => {
@@ -3250,6 +3251,32 @@ function storageKeyFor(acc) { return 'yearlyCalendarMemos_acc' + acc; }
 function freeMemoKeyFor(acc) { return 'yearlyCalendarFreeMemo_acc' + acc; }
 function quoteMemoKeyFor(acc) { return 'yearlyCalendarQuoteMemo_acc' + acc; }
 let currentAccount = localStorage.getItem(ACTIVE_ACCOUNT_KEY) || '1';
+/* 1회만: 졸린곰에서 알람 일정에 진한 분홍(#e07fb8)을 직접 골라 둔 것을 새 알람 색(연한 분홍 + 진한 자주 글자)으로 바꿈.
+   표시(키)는 클라우드로 같이 저장돼서 다른 기기에서 다시 하지 않음. 색 말고 다른 내용은 안 건드림 */
+const PINK_FIX_KEY = 'yearlyCalendarPinkAlarmFix1';
+let pinkFixNeedsPush = false;
+(function fixOldAlarmPink() {
+  if (localStorage.getItem(PINK_FIX_KEY)) return;
+  // 클라우드 최신 데이터를 받아온 뒤(이번 실행에서 한 번 받아오고 새로고침된 뒤)에만 바꿈 - 받아오기 전에 바꾸면 덮어써짐
+  const pulled = Object.keys(sessionStorage).some((k) => k.startsWith('dadameunCloudPulled_'));
+  if (location.protocol !== 'file:' && typeof firebase !== 'undefined' && !pulled) return;
+  try {
+    const key = storageKeyFor('1');
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      const obj = JSON.parse(raw);
+      let n = 0;
+      Object.keys(obj).forEach((k) => (obj[k] || []).forEach((it) => {
+        if (it && it.alarmTime && String(it.bgColor || '').toLowerCase() === '#e07fb8') {
+          it.bgColor = '#ffc4d6'; it.color = '#8a1538'; n++;
+        }
+      }));
+      if (n) localStorage.setItem(key, JSON.stringify(obj));
+    }
+    localStorage.setItem(PINK_FIX_KEY, '1');
+    pinkFixNeedsPush = true;
+  } catch (e) { /* 실패하면 다음에 다시 시도 */ }
+})();
 let memos = loadMemosFor(currentAccount);
 
 function loadFreeMemo(acc) {
