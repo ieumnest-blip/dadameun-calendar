@@ -6335,10 +6335,9 @@ function curCat(key) {
   const c = EVENT_CATS[key];
   return c && c[5] === currentAccount ? c : null;
 }
-/* 고민곰: 기본 일정·할 일이라도 ⏰ 알람을 켜면 정해진 분홍색으로 구분 (종류를 고른 일정은 종류 색이 먼저) */
+/* 졸린곰·고민곰: 기본 일정·할 일이라도 ⏰ 알람을 켜면 정해진 분홍색으로 구분 (종류를 고른 일정은 종류 색이 먼저) */
 const ALARM_COLORS = ['#8a1538', '#ffc4d6']; // [글자색, 배경색] 대비 6:1 이상
 function refreshAutoColors() {
-  if (currentAccount !== '2') return;
   const cat = curCat(selectedEventCat);
   const alarmOn = document.getElementById('alarmToggle').checked;
   const isAuto = (c, b) => (!c && !b) || (c === ALARM_COLORS[0] && b === ALARM_COLORS[1]) ||
