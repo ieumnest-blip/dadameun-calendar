@@ -5407,7 +5407,25 @@ function buildMemoItemCard(key, idx, refreshFn) {
       emojiRow.parentNode.insertBefore(tr, emojiRow);
       emojiRow._timeRow = tr;
     }
-    editing = { titleEl, bodyEl, createdTitle, origTitle, origBody, stop, emojiRow, timeInput };
+    // 알람이 있는 일정·할 일이면 알람 시간도 여기서 고칠 수 있게 (비우면 알람 끔)
+    let alarmInput = null;
+    if (item.alarmTime) {
+      const ar = document.createElement('div');
+      ar.className = 'input-row1 cat-time-row show memo-edit-alarm-row';
+      const alab = document.createElement('span');
+      alab.className = 'color-label';
+      alab.textContent = '⏰ 알람';
+      alarmInput = document.createElement('input');
+      alarmInput.type = 'text';
+      alarmInput.inputMode = 'numeric';
+      alarmInput.maxLength = 5;
+      alarmInput.placeholder = '예: 1500 (비우면 알람 꺼짐)';
+      alarmInput.value = item.alarmTime.replace(':', '');
+      ar.append(alab, alarmInput);
+      emojiRow.parentNode.insertBefore(ar, emojiRow);
+      emojiRow._alarmRow = ar;
+    }
+    editing = { titleEl, bodyEl, createdTitle, origTitle, origBody, stop, emojiRow, timeInput, alarmInput };
     const focusEl = focusWhich === 'title' ? titleEl : bodyEl;
     focusEl.focus();
     const r = document.createRange(); r.selectNodeContents(focusEl); r.collapse(false);
@@ -5423,6 +5441,7 @@ function buildMemoItemCard(key, idx, refreshFn) {
     const { titleEl, bodyEl, createdTitle, origTitle, origBody, stop, emojiRow } = editing;
     emojiRow.remove();
     if (emojiRow._timeRow) emojiRow._timeRow.remove();
+    if (emojiRow._alarmRow) emojiRow._alarmRow.remove();
     bodyEl.removeEventListener('click', stop);
     titleEl.removeAttribute('contenteditable'); bodyEl.removeAttribute('contenteditable');
     titleEl.classList.remove('memo-editing'); bodyEl.classList.remove('memo-editing');
@@ -5448,6 +5467,12 @@ function buildMemoItemCard(key, idx, refreshFn) {
       const base = (splitCatTimeTitle(newTitle) || [newTitle.trim()])[0];
       newTitle = [base, toKoreanTime(t)].filter(Boolean).join(' ');
     }
+    let newAlarm;
+    if (editing.alarmInput) {
+      const raw = editing.alarmInput.value.trim();
+      newAlarm = raw ? parseCatTimeInput(raw) : '';
+      if (newAlarm === null) { alert('알람 시간을 정확히 입력해주세요 (예: 1500, 9:30).'); return; }
+    }
     // 제목만 있는 일정(내용 없이 제목+알람만 등록한 경우 등)도 고칠 수 있게: 제목이나 내용 중 하나만 있으면 됨
     if (!newText.trim() && !newTitle.trim()) { alert('제목이나 내용 중 하나는 입력해주세요.'); return; }
     restoreModalFooter();
@@ -5455,6 +5480,13 @@ function buildMemoItemCard(key, idx, refreshFn) {
     const allRepeats = item.repeatId
       ? confirm('반복 일정이에요. 모든 회차를 같이 수정할까요?\n확인: 반복 전체 수정 / 취소: 이 날짜만 수정')
       : false;
+    if (newAlarm !== undefined && (newAlarm || null) !== item.alarmTime) {
+      // 알람 시간이 바뀌면 다시 울리도록 (기간 일정·반복 일정은 같이 묶인 항목도 같이)
+      const setAlarm = (it) => { it.alarmTime = newAlarm || null; it.alarmFired = false; };
+      if (item.groupId) Object.keys(memos).forEach((k) => memos[k].forEach((it) => { if (it.groupId === item.groupId) setAlarm(it); }));
+      else if (allRepeats && item.repeatId) Object.keys(memos).forEach((k) => memos[k].forEach((it) => { if (it.repeatId === item.repeatId) setAlarm(it); }));
+      else setAlarm(item);
+    }
     applyMemoTitle(key, idx, newTitle, allRepeats);
     applyMemoContent(key, idx, newText, allRepeats);
   });
