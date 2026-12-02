@@ -3286,6 +3286,33 @@ let pinkFixNeedsPush = false;
     pinkFixNeedsPush = true;
   } catch (e) { /* 실패하면 다음에 다시 시도 */ }
 })();
+/* 1회만: 졸린곰에 엑셀로 넣어 둔 "🚚 ○○ 모듈 입고 / 인버터 입고" 를 일정 종류 버튼과 같은 모양으로 바꿈
+   (모듈 → 모듈 그림 + 주황, 인버터 → 📟 + 청록). 배경색을 직접 칠해 둔 일정은 색은 그대로 두고 이모지만 바꿈 */
+const IMPORT_ICON_FIX_KEY = 'yearlyCalendarImportIconFix1';
+(function fixImportedIcons() {
+  if (localStorage.getItem(IMPORT_ICON_FIX_KEY)) return;
+  const pulled = Object.keys(sessionStorage).some((k) => k.startsWith('dadameunCloudPulled_'));
+  if (location.protocol !== 'file:' && typeof firebase !== 'undefined' && !pulled) return;
+  try {
+    const key = storageKeyFor('1');
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      const obj = JSON.parse(raw);
+      let n = 0;
+      Object.keys(obj).forEach((k) => (obj[k] || []).forEach((it) => {
+        const m = it && /^🚚\s*(.*\S)\s+(모듈|인버터) 입고(.*)$/.exec(it.title || '');
+        if (!m) return;
+        const inv = m[2] === '인버터';
+        it.title = (inv ? '📟 ' : '🟦 ') + m[1] + ' ' + m[2] + ' 입고' + m[3];
+        if (!it.bgColor) { it.color = inv ? '#0b4f48' : '#7a3300'; it.bgColor = inv ? '#a8ece4' : '#ffc98a'; }
+        n++;
+      }));
+      if (n) localStorage.setItem(key, JSON.stringify(obj));
+    }
+    localStorage.setItem(IMPORT_ICON_FIX_KEY, '1');
+    pinkFixNeedsPush = true;
+  } catch (e) { /* 실패하면 다음에 다시 시도 */ }
+})();
 let memos = loadMemosFor(currentAccount);
 
 function loadFreeMemo(acc) {
@@ -7888,11 +7915,13 @@ function openImportPreview(sheets, noteText) {
         const [it] = memos[st.found.key].splice(st.found.idx, 1);
         if (!memos[st.found.key].length) delete memos[st.found.key];
         it.alarmFired = false;
-        if (importColor) it.color = importColor;
+        if (importColor && currentAccount !== '1') it.color = importColor; // 졸린곰은 종류 색(모듈·인버터)을 그대로 씀
         (memos[st.date] = memos[st.date] || []).push(it);
         moved++;
       } else {
-        (memos[st.date] = memos[st.date] || []).push({ text: '', title: '🚚 ' + st.name + ' ' + st.kind + ' 입고', groupId: null, start: null, end: null, color: importColor || null, bgColor: null, isTodo: false, done: false, alarmTime: null, alarmFired: false, isDday: false, ddayTarget: null, image: null, order: nextOrder(), createdAt: Date.now(), importKey: st.importKey });
+        // 졸린곰: 일정 종류 버튼과 똑같이 (모듈 = 모듈 그림 🟦 + 주황, 인버터 = 📟 + 청록)
+        const kc = currentAccount === '1' ? curCat(st.kind === '인버터' ? '인버터' : '모듈') : null;
+        (memos[st.date] = memos[st.date] || []).push({ text: '', title: (kc ? kc[0] : '🚚') + ' ' + st.name + ' ' + st.kind + ' 입고', groupId: null, start: null, end: null, color: kc ? kc[2] : (importColor || null), bgColor: kc ? kc[3] : null, isTodo: false, done: false, alarmTime: null, alarmFired: false, isDday: false, ddayTarget: null, image: null, order: nextOrder(), createdAt: Date.now(), importKey: st.importKey });
         added++;
       }
     });
