@@ -1231,6 +1231,9 @@
   .cat-btn[data-cat="한전"] { background: #b8d4ff; color: #0f3a85; border-color: #b8d4ff; }
   .cat-btn[data-cat="검사"] { background: #ffe066; color: #5c4300; border-color: #ffe066; }
   .cat-btn[data-cat="실측"] { background: #b5e8b5; color: #1b5524; border-color: #b5e8b5; }
+  .cat-btn[data-cat="모듈"] { background: #ffc98a; color: #7a3300; border-color: #ffc98a; }
+  .cat-btn[data-cat="구조물"] { background: #dccbff; color: #45208f; border-color: #dccbff; }
+  .cat-btn.other-acc { display: none; }
   .cat-btn[data-cat].active { border: 2px solid #333; padding: 5px 11px; font-weight: bold; }
   .image-drop-zone {
     width: 100%;
@@ -2652,10 +2655,12 @@
   </div>
   <div class="input-row1 cat-row" id="catRow">
     <button type="button" class="cat-btn active" data-cat="">📝 기본</button>
-    <button type="button" class="cat-btn" data-cat="입고">🚚 자재 입고</button>
-    <button type="button" class="cat-btn" data-cat="한전">🤝 한전 미팅</button>
-    <button type="button" class="cat-btn" data-cat="검사">⚡ 사용전 검사</button>
-    <button type="button" class="cat-btn" data-cat="실측">📐 현장 실측</button>
+    <button type="button" class="cat-btn" data-cat="입고" data-acc="2">🚚 자재 입고</button>
+    <button type="button" class="cat-btn" data-cat="한전" data-acc="2">🤝 한전 미팅</button>
+    <button type="button" class="cat-btn" data-cat="검사" data-acc="2">⚡ 사용전 검사</button>
+    <button type="button" class="cat-btn" data-cat="실측" data-acc="2">📐 현장 실측</button>
+    <button type="button" class="cat-btn" data-cat="모듈" data-acc="1">🚚 모듈 입고</button>
+    <button type="button" class="cat-btn" data-cat="구조물" data-acc="1">🏗️ 구조물 입고</button>
   </div>
   <div class="input-row1 cat-time-row" id="catTimeRow">
     <span class="color-label">🕒 시간</span>
@@ -5381,7 +5386,7 @@ function buildMemoItemCard(key, idx, refreshFn) {
     div.insertBefore(emojiRow, textWrap.nextSibling);
     // 고민곰의 자재 입고·한전 미팅·사용전 검사 일정이면 시간을 제목에서 떼어 아래 시간 칸에 넣어 둠
     let timeInput = null;
-    const split = currentAccount === '2' && !createdTitle ? splitCatTimeTitle(origTitle) : null;
+    const split = !createdTitle ? splitCatTimeTitle(origTitle) : null;
     if (split) {
       titleEl.textContent = split[0];
       const tr = document.createElement('div');
@@ -6313,18 +6318,25 @@ document.getElementById('quickAddBg').addEventListener('click', (e) => {
 /* ===== 일정 종류 (고민곰 탭 전용) =====
    종류를 고르고 저장하면 제목이 "이모지 + 쓴 제목 + 종류 이름"으로 저장됨 (예: 🚚 진진 자재 입고)
    기본은 지금처럼 쓴 제목 그대로. 저장된 일정 데이터 모양은 그대로라서 기존 일정·앱·위젯에 영향 없음 */
-// [이모지, 종류 이름, 글자색, 배경색] - 글자와 배경 대비 6:1 이상으로 맞춰서 작은 글씨도 잘 보이게 함
+// [이모지, 종류 이름, 글자색, 배경색, 시간 칸 있음, 탭(1 졸린곰 / 2 고민곰)] - 글자와 배경 대비 6:1 이상
 const EVENT_CATS = {
-  '입고': ['🚚', '자재 입고', '#7a3300', '#ffc98a', true],
-  '한전': ['🤝', '한전 미팅', '#0f3a85', '#b8d4ff', true],
-  '검사': ['⚡', '사용전 검사', '#5c4300', '#ffe066', true],
-  '실측': ['📐', '현장 실측', '#1b5524', '#b5e8b5', false]
+  '입고': ['🚚', '자재 입고', '#7a3300', '#ffc98a', true, '2'],
+  '한전': ['🤝', '한전 미팅', '#0f3a85', '#b8d4ff', true, '2'],
+  '검사': ['⚡', '사용전 검사', '#5c4300', '#ffe066', true, '2'],
+  '실측': ['📐', '현장 실측', '#1b5524', '#b5e8b5', false, '2'],
+  '모듈': ['🚚', '모듈 입고', '#7a3300', '#ffc98a', true, '1'],
+  '구조물': ['🏗️', '구조물 입고', '#45208f', '#dccbff', true, '1']
 };
+// 지금 탭에서 쓸 수 있는 종류만
+function curCat(key) {
+  const c = EVENT_CATS[key];
+  return c && c[5] === currentAccount ? c : null;
+}
 /* 고민곰: 기본 일정·할 일이라도 ⏰ 알람을 켜면 정해진 분홍색으로 구분 (종류를 고른 일정은 종류 색이 먼저) */
 const ALARM_COLORS = ['#8a1538', '#ffc4d6']; // [글자색, 배경색] 대비 6:1 이상
 function refreshAutoColors() {
   if (currentAccount !== '2') return;
-  const cat = EVENT_CATS[selectedEventCat];
+  const cat = curCat(selectedEventCat);
   const alarmOn = document.getElementById('alarmToggle').checked;
   const isAuto = (c, b) => (!c && !b) || (c === ALARM_COLORS[0] && b === ALARM_COLORS[1]) ||
     Object.values(EVENT_CATS).some((x) => x[2] === c && x[3] === b);
@@ -6349,14 +6361,15 @@ function resetEventCat() {
   if (Object.values(EVENT_CATS).some((c) => c[2] === selectedColor && c[3] === selectedBgColor) ||
       (selectedColor === ALARM_COLORS[0] && selectedBgColor === ALARM_COLORS[1])) setQuickAddColors(null, null);
   document.querySelectorAll('#catRow .cat-btn').forEach((b) => b.classList.toggle('active', b.dataset.cat === ''));
-  document.getElementById('catRow').classList.toggle('show', currentAccount === '2');
+  document.getElementById('catRow').classList.add('show');
+  document.querySelectorAll('#catRow .cat-btn[data-acc]').forEach((b) => b.classList.toggle('other-acc', b.dataset.acc !== currentAccount));
   setTbd(document.getElementById('catTbd'), document.getElementById('catTime'), false);
   document.getElementById('catTime').value = '';
   showCatTimeRow();
 }
 /* 자재 입고·한전 미팅·사용전 검사를 고르면 시간 칸이 나옴 */
 function showCatTimeRow() {
-  const cat = currentAccount === '2' ? EVENT_CATS[selectedEventCat] : null;
+  const cat = curCat(selectedEventCat);
   document.getElementById('catTimeRow').classList.toggle('show', !!(cat && cat[4]));
 }
 /* 시간 칸 읽기: 비었으면 '', "14"·"930"·"1430"·"14:30" 모두 받음, 틀리면 null */
@@ -6369,7 +6382,7 @@ document.querySelectorAll('#catRow .cat-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     selectedEventCat = btn.dataset.cat;
     document.querySelectorAll('#catRow .cat-btn').forEach((b) => b.classList.toggle('active', b === btn));
-    const cat = EVENT_CATS[selectedEventCat];
+    const cat = curCat(selectedEventCat);
     setQuickAddColors(cat ? cat[2] : null, cat ? cat[3] : null);
     refreshAutoColors();
     showCatTimeRow();
@@ -6377,7 +6390,7 @@ document.querySelectorAll('#catRow .cat-btn').forEach((btn) => {
   });
 });
 function applyEventCat(title, time) {
-  const cat = currentAccount === '2' ? EVENT_CATS[selectedEventCat] : null;
+  const cat = curCat(selectedEventCat);
   if (!cat) return title;
   return [cat[0], title, cat[1], cat[4] ? toKoreanTime(time) : ''].filter(Boolean).join(' ');
 }
@@ -6411,10 +6424,10 @@ function parseCatTimeInput(raw) {
 }
 /* 수정할 때: 시간이 붙는 종류의 제목이면 [시간 뺀 제목, "HHMM"] 으로 나눔 (아니면 null)
    예전 "08:00" 모양도 알아봄 */
-const CAT_TIME_TITLE_RE = /^(.*(?:자재 입고|한전 미팅|사용전 검사))(?: (오전|오후) (\d{1,2})시(?: (\d{1,2})분)?| (\d{1,2}):(\d{2})| (시간 협의중))?\s*$/;
+const CAT_TIME_TITLE_RE = /^(.*(?:자재 입고|한전 미팅|사용전 검사|모듈 입고|구조물 입고))(?: (오전|오후) (\d{1,2})시(?: (\d{1,2})분)?| (\d{1,2}):(\d{2})| (시간 협의중))?\s*$/;
 function splitCatTimeTitle(title) {
   const m = CAT_TIME_TITLE_RE.exec(title || '');
-  if (!m || !/^(🚚|🤝|⚡)/.test(m[1])) return null;
+  if (!m || !/^(🚚|🤝|⚡|🏗️)/.test(m[1])) return null;
   let hm = '';
   if (m[2]) {
     let h = Number(m[3]) % 12; if (m[2] === '오후') h += 12;
