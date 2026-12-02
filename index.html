@@ -1870,6 +1870,17 @@
   #agendaBlock.block-sized #todayAgenda { flex: 1 1 auto; overflow-y: auto; display: flex; flex-direction: column; }
   #agendaBlock.block-sized .agenda-day-card:last-child { flex: 1 0 auto; } /* 높이를 키우면 카드도 같이 길어지게 */
   .memo-freebox-wrap.block-sized .memo-box { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; }
+  /* 모바일: 오늘·내일·모레 카드 3개는 항상 다 보이게 - 칸 높이 조절은 끄고, 카드마다 같은 고정 높이
+     (일정이 많으면 그 카드 안에서만 위아래로 밀어서 봄). PC는 그대로 */
+  @media (max-width: 1099px) {
+    #agendaBlock.block-sized { height: auto !important; }
+    #agendaBlock > .block-resize-grip { display: none; }
+    #agendaBlock #todayAgenda { overflow: visible !important; display: block !important; }
+    #todayAgenda .agenda-day-card {
+      height: 200px; box-sizing: border-box; display: flex; flex-direction: column; flex: none !important;
+    }
+    #todayAgenda .agenda-day-card > div:last-child { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  }
   .block-drop-placeholder {
     flex-shrink: 0;
     margin-top: 14px;
