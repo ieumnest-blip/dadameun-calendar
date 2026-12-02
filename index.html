@@ -3613,9 +3613,30 @@ const checkListStore = (function () {
     }
     return frag;
   }
+  /* 칸이 안 보이거나(앱 숨김·잠금·창 크기 바뀜) 폭이 바뀐 뒤에 그려지면 높이가 한 줄로 굳어서
+     글이 잘려 보였음 → 칸 크기가 바뀌거나 다시 보일 때마다 줄 높이를 다시 맞춤 */
+  function regrow() {
+    const b = box();
+    if (!b || !b.offsetWidth) return;
+    b.querySelectorAll('textarea.ck-text').forEach(autoGrow);
+  }
+  let regrowWired = false;
+  function wireRegrow() {
+    if (regrowWired) return;
+    const b = box();
+    if (!b) return;
+    regrowWired = true;
+    let lastW = -1;
+    if (window.ResizeObserver) {
+      new ResizeObserver(() => { if (b.offsetWidth !== lastW) { lastW = b.offsetWidth; regrow(); } }).observe(b);
+    }
+    window.addEventListener('resize', regrow);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(regrow, 50); });
+  }
   function render() {
     const b = box();
     if (!b) return;
+    wireRegrow();
     const keepTop = b.scrollTop;
     b.innerHTML = '';
     items.forEach((it, i) => b.appendChild(makeRow(it, i)));
@@ -6038,6 +6059,7 @@ alarmToggle.addEventListener('change', () => {
   if (alarmToggle.checked && window.Notification && Notification.permission === 'default') {
     Notification.requestPermission();
   }
+  refreshAutoColors();
 });
 const ddayToggle = document.getElementById('ddayToggle');
 const repeatSelect = document.getElementById('repeatSelect');
@@ -6266,6 +6288,20 @@ const EVENT_CATS = {
   '검사': ['⚡', '사용전 검사', '#5c4300', '#ffe066', true],
   '실측': ['📐', '현장 실측', '#1b5524', '#b5e8b5', false]
 };
+/* 고민곰: 기본 일정·할 일이라도 ⏰ 알람을 켜면 정해진 분홍색으로 구분 (종류를 고른 일정은 종류 색이 먼저) */
+const ALARM_COLORS = ['#8a1538', '#ffc4d6']; // [글자색, 배경색] 대비 6:1 이상
+function refreshAutoColors() {
+  if (currentAccount !== '2') return;
+  const cat = EVENT_CATS[selectedEventCat];
+  const alarmOn = document.getElementById('alarmToggle').checked;
+  const isAuto = (c, b) => (!c && !b) || (c === ALARM_COLORS[0] && b === ALARM_COLORS[1]) ||
+    Object.values(EVENT_CATS).some((x) => x[2] === c && x[3] === b);
+  // 직접 고른 색은 건드리지 않음
+  if (!isAuto(selectedColor, selectedBgColor)) return;
+  if (cat) setQuickAddColors(cat[2], cat[3]);
+  else if (alarmOn) setQuickAddColors(ALARM_COLORS[0], ALARM_COLORS[1]);
+  else setQuickAddColors(null, null);
+}
 /* 종류를 누르면 그 종류의 글자색·배경색으로 맞춰 둠 (그 뒤에 색을 직접 누르면 그 색으로 바뀜) */
 function setQuickAddColors(color, bgColor) {
   [['#colorSwatches', color], ['#bgColorSwatches', bgColor]].forEach(([sel, c]) => {
@@ -6278,7 +6314,8 @@ let selectedEventCat = '';
 function resetEventCat() {
   selectedEventCat = '';
   // 바로 전에 종류 색이 들어가 있었으면 기본색으로 돌려 둠 (직접 고른 색은 그대로)
-  if (Object.values(EVENT_CATS).some((c) => c[2] === selectedColor && c[3] === selectedBgColor)) setQuickAddColors(null, null);
+  if (Object.values(EVENT_CATS).some((c) => c[2] === selectedColor && c[3] === selectedBgColor) ||
+      (selectedColor === ALARM_COLORS[0] && selectedBgColor === ALARM_COLORS[1])) setQuickAddColors(null, null);
   document.querySelectorAll('#catRow .cat-btn').forEach((b) => b.classList.toggle('active', b.dataset.cat === ''));
   document.getElementById('catRow').classList.toggle('show', currentAccount === '2');
   setTbd(document.getElementById('catTbd'), document.getElementById('catTime'), false);
@@ -6302,6 +6339,7 @@ document.querySelectorAll('#catRow .cat-btn').forEach((btn) => {
     document.querySelectorAll('#catRow .cat-btn').forEach((b) => b.classList.toggle('active', b === btn));
     const cat = EVENT_CATS[selectedEventCat];
     setQuickAddColors(cat ? cat[2] : null, cat ? cat[3] : null);
+    refreshAutoColors();
     showCatTimeRow();
     if (cat && cat[4] && !document.getElementById('catTbd').classList.contains('active')) document.getElementById('catTime').focus();
   });
