@@ -1238,6 +1238,13 @@
   .cat-btn[data-cat="구조물"] { background: #dccbff; color: #45208f; border-color: #dccbff; }
   .cat-btn[data-cat="인버터"] { background: #a8ece4; color: #0b4f48; border-color: #a8ece4; }
   .cat-btn.other-acc { display: none; }
+  /* 모듈 아이콘: 글자로는 🟦 로 저장되고, 화면에서만 작은 태양광 모듈 그림으로 보여줌
+     (알림·휴대폰 위젯처럼 그림을 못 넣는 곳에서는 🟦 로 보임) */
+  .mod-ico {
+    display: inline-block; width: 0.8em; height: 1.1em; vertical-align: -0.18em; margin: 0 0.05em;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 28'%3E%3Crect x='1' y='1' width='18' height='26' rx='2' fill='%233a3f46'/%3E%3Crect x='2.6' y='2.6' width='14.8' height='22.8' rx='1' fill='%23fff'/%3E%3Cg fill='%231f4fc4'%3E%3Crect x='3.4' y='3.4' width='4.2' height='4.7' rx='.6'/%3E%3Crect x='7.9' y='3.4' width='4.2' height='4.7' rx='.6'/%3E%3Crect x='12.4' y='3.4' width='4.2' height='4.7' rx='.6'/%3E%3Crect x='3.4' y='8.5' width='4.2' height='4.7' rx='.6'/%3E%3Crect x='7.9' y='8.5' width='4.2' height='4.7' rx='.6'/%3E%3Crect x='12.4' y='8.5' width='4.2' height='4.7' rx='.6'/%3E%3Crect x='3.4' y='13.6' width='4.2' height='4.7' rx='.6'/%3E%3Crect x='7.9' y='13.6' width='4.2' height='4.7' rx='.6'/%3E%3Crect x='12.4' y='13.6' width='4.2' height='4.7' rx='.6'/%3E%3Crect x='3.4' y='18.7' width='4.2' height='4.7' rx='.6'/%3E%3Crect x='7.9' y='18.7' width='4.2' height='4.7' rx='.6'/%3E%3Crect x='12.4' y='18.7' width='4.2' height='4.7' rx='.6'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+  }
+  .mod-ico > span { font-size: 0; }
   .cat-btn[data-cat].active { border: 2px solid #333; padding: 5px 11px; font-weight: bold; }
   .image-drop-zone {
     width: 100%;
@@ -2660,7 +2667,7 @@
   <div class="input-row1 cat-row" id="catRow">
     <button type="button" class="cat-btn active" data-cat="">📝 기본</button>
     <button type="button" class="cat-btn" data-cat="입고" data-acc="2">🚚 자재 입고</button>
-    <button type="button" class="cat-btn" data-cat="모듈" data-acc="1">🚚 모듈 입고</button>
+    <button type="button" class="cat-btn" data-cat="모듈" data-acc="1">🟦 모듈 입고</button>
     <button type="button" class="cat-btn" data-cat="인버터" data-acc="1">📟 인버터 입고</button>
     <button type="button" class="cat-btn" data-cat="구조물" data-acc="1">🏗️ 구조물 입고</button>
     <button type="button" class="cat-btn" data-cat="한전" data-acc="12">🤝 한전 미팅</button>
@@ -6356,10 +6363,53 @@ const EVENT_CATS = {
   '한전': ['🤝', '한전 미팅', '#0f3a85', '#b8d4ff', true, '12'],
   '검사': ['⚡', '사용전 검사', '#5c4300', '#ffe066', true, '12'],
   '실측': ['📐', '현장 실측', '#1b5524', '#b5e8b5', false, '12'],
-  '모듈': ['🚚', '모듈 입고', '#7a3300', '#ffc98a', true, '1'],
+  '모듈': ['🟦', '모듈 입고', '#7a3300', '#ffc98a', true, '1'],
   '인버터': ['📟', '인버터 입고', '#0b4f48', '#a8ece4', true, '1'],
   '구조물': ['🏗️', '구조물 입고', '#45208f', '#dccbff', true, '1']
 };
+/* 화면에 나오는 🟦 를 작은 모듈 그림으로 바꿈 (글자 자체는 그대로 남아서 수정·복사·저장해도 🟦 로 유지) */
+(function moduleIconSwap() {
+  const MARK = '🟦';
+  function swapIn(root) {
+    if (!root) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode(n) {
+        if (!n.nodeValue || n.nodeValue.indexOf(MARK) < 0) return NodeFilter.FILTER_REJECT;
+        const p = n.parentElement;
+        if (!p || p.closest('.mod-ico, script, style, textarea, title')) return NodeFilter.FILTER_REJECT;
+        if (p.isContentEditable) return NodeFilter.FILTER_REJECT; // 고치는 중인 칸은 그대로
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    const list = [];
+    while (walker.nextNode()) list.push(walker.currentNode);
+    list.forEach((n) => {
+      const parts = n.nodeValue.split(MARK);
+      const frag = document.createDocumentFragment();
+      parts.forEach((t, i) => {
+        if (i) {
+          const ico = document.createElement('span');
+          ico.className = 'mod-ico';
+          ico.title = '모듈';
+          const inner = document.createElement('span');
+          inner.textContent = MARK;
+          ico.appendChild(inner);
+          frag.appendChild(ico);
+        }
+        if (t) frag.appendChild(document.createTextNode(t));
+      });
+      n.parentNode.replaceChild(frag, n);
+    });
+  }
+  let pending = false;
+  const mo = new MutationObserver(() => {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(() => { pending = false; swapIn(document.body); });
+  });
+  function start() { swapIn(document.body); mo.observe(document.body, { childList: true, subtree: true, characterData: true }); }
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+})();
 // 지금 탭에서 쓸 수 있는 종류만
 function curCat(key) {
   const c = EVENT_CATS[key];
@@ -6459,7 +6509,7 @@ function parseCatTimeInput(raw) {
 const CAT_TIME_TITLE_RE = /^(.*(?:자재 입고|한전 미팅|사용전 검사|모듈 입고|인버터 입고|구조물 입고))(?: (오전|오후) (\d{1,2})시(?: (\d{1,2})분)?| (\d{1,2}):(\d{2})| (시간 협의중))?\s*$/;
 function splitCatTimeTitle(title) {
   const m = CAT_TIME_TITLE_RE.exec(title || '');
-  if (!m || !/^(🚚|🤝|⚡|🏗️|🔌|📟)/.test(m[1])) return null;
+  if (!m || !/^(🚚|🤝|⚡|🏗️|🔌|📟|🟦)/.test(m[1])) return null;
   let hm = '';
   if (m[2]) {
     let h = Number(m[3]) % 12; if (m[2] === '오후') h += 12;
