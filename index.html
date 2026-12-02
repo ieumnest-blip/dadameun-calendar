@@ -1236,7 +1236,7 @@
   .cat-btn[data-cat="실측"] { background: #b5e8b5; color: #1b5524; border-color: #b5e8b5; }
   .cat-btn[data-cat="모듈"] { background: #ffc98a; color: #7a3300; border-color: #ffc98a; }
   .cat-btn[data-cat="구조물"] { background: #dccbff; color: #45208f; border-color: #dccbff; }
-  .cat-btn[data-cat="인버터"] { background: #b8d4ff; color: #0f3a85; border-color: #b8d4ff; }
+  .cat-btn[data-cat="인버터"] { background: #a8ece4; color: #0b4f48; border-color: #a8ece4; }
   .cat-btn.other-acc { display: none; }
   .cat-btn[data-cat].active { border: 2px solid #333; padding: 5px 11px; font-weight: bold; }
   .image-drop-zone {
@@ -2660,12 +2660,12 @@
   <div class="input-row1 cat-row" id="catRow">
     <button type="button" class="cat-btn active" data-cat="">📝 기본</button>
     <button type="button" class="cat-btn" data-cat="입고" data-acc="2">🚚 자재 입고</button>
-    <button type="button" class="cat-btn" data-cat="한전" data-acc="2">🤝 한전 미팅</button>
-    <button type="button" class="cat-btn" data-cat="검사" data-acc="2">⚡ 사용전 검사</button>
-    <button type="button" class="cat-btn" data-cat="실측" data-acc="2">📐 현장 실측</button>
     <button type="button" class="cat-btn" data-cat="모듈" data-acc="1">🚚 모듈 입고</button>
     <button type="button" class="cat-btn" data-cat="인버터" data-acc="1">🔌 인버터 입고</button>
     <button type="button" class="cat-btn" data-cat="구조물" data-acc="1">🏗️ 구조물 입고</button>
+    <button type="button" class="cat-btn" data-cat="한전" data-acc="12">🤝 한전 미팅</button>
+    <button type="button" class="cat-btn" data-cat="검사" data-acc="12">⚡ 사용전 검사</button>
+    <button type="button" class="cat-btn" data-cat="실측" data-acc="12">📐 현장 실측</button>
   </div>
   <div class="input-row1 cat-time-row" id="catTimeRow">
     <span class="color-label">🕒 시간</span>
@@ -6353,17 +6353,17 @@ document.getElementById('quickAddBg').addEventListener('click', (e) => {
 // [이모지, 종류 이름, 글자색, 배경색, 시간 칸 있음, 탭(1 졸린곰 / 2 고민곰)] - 글자와 배경 대비 6:1 이상
 const EVENT_CATS = {
   '입고': ['🚚', '자재 입고', '#7a3300', '#ffc98a', true, '2'],
-  '한전': ['🤝', '한전 미팅', '#0f3a85', '#b8d4ff', true, '2'],
-  '검사': ['⚡', '사용전 검사', '#5c4300', '#ffe066', true, '2'],
-  '실측': ['📐', '현장 실측', '#1b5524', '#b5e8b5', false, '2'],
+  '한전': ['🤝', '한전 미팅', '#0f3a85', '#b8d4ff', true, '12'],
+  '검사': ['⚡', '사용전 검사', '#5c4300', '#ffe066', true, '12'],
+  '실측': ['📐', '현장 실측', '#1b5524', '#b5e8b5', false, '12'],
   '모듈': ['🚚', '모듈 입고', '#7a3300', '#ffc98a', true, '1'],
-  '인버터': ['🔌', '인버터 입고', '#0f3a85', '#b8d4ff', true, '1'],
+  '인버터': ['🔌', '인버터 입고', '#0b4f48', '#a8ece4', true, '1'],
   '구조물': ['🏗️', '구조물 입고', '#45208f', '#dccbff', true, '1']
 };
 // 지금 탭에서 쓸 수 있는 종류만
 function curCat(key) {
   const c = EVENT_CATS[key];
-  return c && c[5] === currentAccount ? c : null;
+  return c && c[5].includes(currentAccount) ? c : null;
 }
 /* 졸린곰·고민곰: 기본 일정·할 일이라도 ⏰ 알람을 켜면 정해진 분홍색으로 구분 (종류를 고른 일정은 종류 색이 먼저) */
 const ALARM_COLORS = ['#8a1538', '#ffc4d6']; // [글자색, 배경색] 대비 6:1 이상
@@ -6394,7 +6394,7 @@ function resetEventCat() {
       (selectedColor === ALARM_COLORS[0] && selectedBgColor === ALARM_COLORS[1])) setQuickAddColors(null, null);
   document.querySelectorAll('#catRow .cat-btn').forEach((b) => b.classList.toggle('active', b.dataset.cat === ''));
   document.getElementById('catRow').classList.add('show');
-  document.querySelectorAll('#catRow .cat-btn[data-acc]').forEach((b) => b.classList.toggle('other-acc', b.dataset.acc !== currentAccount));
+  document.querySelectorAll('#catRow .cat-btn[data-acc]').forEach((b) => b.classList.toggle('other-acc', !b.dataset.acc.includes(currentAccount)));
   setTbd(document.getElementById('catTbd'), document.getElementById('catTime'), false);
   document.getElementById('catTime').value = '';
   showCatTimeRow();
