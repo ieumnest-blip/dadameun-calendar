@@ -11,7 +11,7 @@
  *  - 윈도우 켤 때 자동 실행 (켜질 때는 구름 아이콘으로 조용히 시작)
  *  - 데이터 백업 파일 저장
  */
-const { app, BrowserWindow, Tray, Menu, Notification, nativeImage, shell, ipcMain, dialog, screen, net } = require('electron');
+const { app, BrowserWindow, Tray, Menu, Notification, nativeImage, shell, ipcMain, dialog, screen, net, powerMonitor } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -148,6 +148,27 @@ function createMainWindow(showNow) {
     if (!isMainFrame || code === -3) return; // -3: 새로고침 등으로 취소된 경우
     setTimeout(() => { if (mainWin && !mainWin.isDestroyed()) mainWin.loadURL(config.appUrl); }, 30000);
   });
+}
+
+/* 윈도우 잠금(Win+L 등) · 절전 · 모니터 꺼질 만큼 오래 손 안 댔을 때 → 달력에 "잠가라" 신호를 보냄
+   (달력은 잠금 화면을 띄우고 비밀번호를 다시 받음. 알람은 잠겨 있어도 계속 울림) */
+const IDLE_LOCK_SECONDS = 10 * 60; // 윈도우 기본 "모니터 끄기" 시간(10분)에 맞춤
+function sendLock() {
+  if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('desktop:lock');
+}
+function watchScreenLock() {
+  powerMonitor.on('lock-screen', sendLock);
+  powerMonitor.on('suspend', sendLock);
+  let idleLocked = false;
+  setInterval(() => {
+    let idle = 0;
+    try { idle = powerMonitor.getSystemIdleTime(); } catch (e) { return; }
+    if (idle >= IDLE_LOCK_SECONDS) {
+      if (!idleLocked) { idleLocked = true; sendLock(); }
+    } else {
+      idleLocked = false;
+    }
+  }, 30 * 1000);
 }
 
 function showMain() {
@@ -336,6 +357,7 @@ if (!app.requestSingleInstanceLock()) {
     createTray();
     createMainWindow(!STARTED_HIDDEN); // 자동 실행일 때는 창 없이 구름 아이콘으로만, 직접 켰을 때는 바로 달력 표시
     applyAutoStart();
+    watchScreenLock();
   });
 
   app.on('before-quit', () => { isQuitting = true; });

@@ -59,7 +59,7 @@
   .pw-gate {
     position: fixed; inset: 0;
     background: #eef2f5;
-    z-index: 999;
+    z-index: 100000; /* 잠금 화면은 다른 모든 창(일정 창 등)보다 위 */
     display: flex;
     align-items: center;
     justify-content: center;
@@ -110,6 +110,16 @@
     font-size: 14px;
     font-weight: 700;
     cursor: pointer;
+  }
+  .pw-auto {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    font-size: 13.5px; color: #33546b; margin: 0 0 8px; cursor: pointer; user-select: none;
+  }
+  .pw-box .pw-auto input { width: 16px; height: 16px; margin: 0; padding: 0; cursor: pointer; }
+  .pw-box input[readonly] { color: #6a8494; }
+  .pw-box button.pw-link {
+    background: none; color: #4a7a92; font-weight: 400; font-size: 12.5px;
+    text-decoration: underline; margin-top: 8px; padding: 4px 0;
   }
   .pw-box button#pwSignup {
     background: none;
@@ -2464,8 +2474,24 @@
     <div class="pw-title" id="pwTitle">로그인</div>
     <input type="email" id="pwEmail" placeholder="이메일" autocomplete="username">
     <input type="password" id="pwInput" placeholder="비밀번호" autocomplete="current-password">
+    <label class="pw-auto" id="pwAutoRow"><input type="checkbox" id="pwAuto" checked> 자동로그인</label>
     <div class="pw-error" id="pwError"></div>
     <button type="button" id="pwSubmit">로그인</button>
+    <button type="button" class="pw-link" id="pwSwitch" style="display:none;">다른 계정으로 로그인</button>
+  </div>
+</div>
+
+<!-- 비밀번호 바꾸기 (헤더의 🔑 버튼) -->
+<div class="pw-gate hidden" id="pwChangeGate">
+  <div class="pw-box">
+    <div class="pw-icon">🔑</div>
+    <div class="pw-title">비밀번호 바꾸기</div>
+    <input type="password" id="pwOld" placeholder="지금 비밀번호" autocomplete="current-password">
+    <input type="password" id="pwNew" placeholder="새 비밀번호 (6자 이상)" autocomplete="new-password">
+    <input type="password" id="pwNew2" placeholder="새 비밀번호 한 번 더" autocomplete="new-password">
+    <div class="pw-error" id="pwChangeError"></div>
+    <button type="button" id="pwChangeSubmit">바꾸기</button>
+    <button type="button" class="pw-link" id="pwChangeCancel">취소</button>
   </div>
 </div>
 
@@ -2511,6 +2537,7 @@
       <button class="lock-btn" id="excelImportBtn" title="입고일정 붙여넣기 / 엑셀로 일정 넣기">📥</button>
       <input type="file" id="excelImportInput" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" style="display:none;">
       <button class="view-toggle" id="toggleView">전체보기</button>
+      <button class="lock-btn" id="pwChangeBtn" title="비밀번호 바꾸기">🔑</button>
       <button class="lock-btn" id="lockBtn" title="로그아웃">🚪 로그아웃</button>
     </div>
   </div>
@@ -2984,10 +3011,14 @@ try {
 
 (function initLoginGate() {
   const pwGate = document.getElementById('pwGate');
+  const pwTitle = document.getElementById('pwTitle');
   const pwEmail = document.getElementById('pwEmail');
   const pwInput = document.getElementById('pwInput');
   const pwError = document.getElementById('pwError');
   const pwSubmit = document.getElementById('pwSubmit');
+  const pwAuto = document.getElementById('pwAuto');
+  const pwAutoRow = document.getElementById('pwAutoRow');
+  const pwSwitch = document.getElementById('pwSwitch');
 
   if (!authInstance || location.protocol === 'file:') {
     // Firebase Auth를 못 쓰거나(file://로 직접 열어서 로그인 네트워크 요청이 막히는 경우 포함)
@@ -2997,46 +3028,213 @@ try {
     return;
   }
 
+  /* ----- 자동로그인 + 잠금 화면 -----
+     · 자동로그인 체크: 계정은 계속 로그인된 채로 남음 (다시 켜도 이메일을 안 쳐도 됨)
+       체크 안 함: 앱·브라우저를 끄면 로그아웃됨
+     · 잠금: 재부팅·앱 다시 켬 / 윈도우 잠금·절전·오래 자리 비움(PC 앱) / 휴대폰 화면 꺼짐·다른 앱 갔다 옴(30초 이상)
+       → 달력을 가리고 비밀번호를 다시 받음. 알람과 동기화 데이터는 그대로.
+     · 잠금 비밀번호 = 로그인 계정 비밀번호 (코드에 비밀번호를 적어두지 않음) */
+  const AUTO_KEY = 'dadameunAutoLogin';
+  const UNLOCK_KEY = 'dadameunUnlocked';     // sessionStorage: 앱을 끄거나 재부팅하면 사라짐
+  const HASH_KEY = 'dadameunPwHash';         // 인터넷이 안 될 때 잠금 해제 확인용 (비밀번호 자체는 저장 안 함)
+  pwAuto.checked = localStorage.getItem(AUTO_KEY) !== '0';
+  let lockMode = false;
+  let justLoggedIn = false;
+  let syncStarted = false;
+
+  async function pwHash(email, pass) {
+    try {
+      const data = new TextEncoder().encode('dadameun|' + String(email).toLowerCase() + '|' + pass);
+      const buf = await crypto.subtle.digest('SHA-256', data);
+      return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+    } catch (e) { return ''; }
+  }
+  async function rememberHash(email, pass) {
+    const h = await pwHash(email, pass);
+    if (h) localStorage.setItem(HASH_KEY, h);
+  }
+
   function friendlyError(code) {
     if (code === 'auth/invalid-email') return '이메일 형식이 올바르지 않아요.';
     if (code === 'auth/user-not-found') return '존재하지 않는 계정이에요.';
-    if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') return '이메일 또는 비밀번호가 틀렸어요.';
+    if (code === 'auth/wrong-password' || code === 'auth/invalid-credential' || code === 'auth/invalid-login-credentials') return '비밀번호가 틀렸어요.';
+    if (code === 'auth/too-many-requests') return '여러 번 틀려서 잠시 막혔어요. 조금 뒤에 다시 해주세요.';
+    if (code === 'auth/network-request-failed') return '인터넷 연결을 확인해주세요.';
+    if (code === 'auth/weak-password') return '비밀번호는 6자 이상이어야 해요.';
     return '문제가 발생했어요. 다시 시도해주세요.';
   }
 
-  async function handleLogin() {
+  function showLoginMode() {
+    lockMode = false;
+    pwTitle.textContent = '로그인';
+    pwEmail.readOnly = false;
+    pwAutoRow.style.display = '';
+    pwSwitch.style.display = 'none';
+    pwSubmit.textContent = '로그인';
+    pwInput.value = '';
     pwError.textContent = '';
-    const email = pwEmail.value.trim();
+    pwGate.classList.remove('hidden');
+  }
+  function showLockMode(user) {
+    lockMode = true;
+    sessionStorage.removeItem(UNLOCK_KEY);
+    closeOpenPopups();
+    pwTitle.textContent = '잠금 해제';
+    pwEmail.value = user.email || '';
+    pwEmail.readOnly = true;
+    pwAutoRow.style.display = 'none';
+    pwSwitch.style.display = '';
+    pwSubmit.textContent = '잠금 해제';
+    pwInput.value = '';
+    pwError.textContent = '';
+    pwGate.classList.remove('hidden');
+    setTimeout(() => pwInput.focus(), 50);
+  }
+  // 잠글 때 열려 있던 일정 창 등은 닫아서 잠금 화면 뒤에 내용이 남지 않게
+  function closeOpenPopups() {
+    document.getElementById('pwChangeGate').classList.add('hidden');
+  }
+  function unlockAndStart(user) {
+    lockMode = false;
+    sessionStorage.setItem(UNLOCK_KEY, '1');
+    pwGate.classList.add('hidden');
+    pwInput.value = '';
+    if (!syncStarted) { syncStarted = true; startCloudSyncForUser(user.uid); }
+  }
+  function lockNow() {
+    const user = authInstance.currentUser;
+    if (!user || lockMode) return;
+    showLockMode(user);
+  }
+  window.dadameunLockNow = lockNow;
+
+  async function handleSubmit() {
+    pwError.textContent = '';
     const pass = pwInput.value;
+    if (lockMode) {
+      const user = authInstance.currentUser;
+      if (!user) { showLoginMode(); return; }
+      if (!pass) { pwError.textContent = '비밀번호를 입력해주세요.'; return; }
+      pwSubmit.disabled = true;
+      try {
+        const cred = firebase.auth.EmailAuthProvider.credential(user.email, pass);
+        await user.reauthenticateWithCredential(cred);
+        await rememberHash(user.email, pass);
+        unlockAndStart(user);
+      } catch (e) {
+        // 인터넷이 안 될 때는 마지막으로 맞힌 비밀번호와 비교해서 열어줌
+        if (e && e.code === 'auth/network-request-failed' && (await pwHash(user.email, pass)) === localStorage.getItem(HASH_KEY)) {
+          unlockAndStart(user);
+        } else {
+          pwError.textContent = friendlyError(e && e.code);
+          pwInput.select();
+        }
+      } finally {
+        pwSubmit.disabled = false;
+      }
+      return;
+    }
+    const email = pwEmail.value.trim();
     if (!email || !pass) { pwError.textContent = '이메일과 비밀번호를 입력해주세요.'; return; }
+    pwSubmit.disabled = true;
     try {
+      localStorage.setItem(AUTO_KEY, pwAuto.checked ? '1' : '0');
+      await authInstance.setPersistence(pwAuto.checked ? firebase.auth.Auth.Persistence.LOCAL : firebase.auth.Auth.Persistence.SESSION);
+      justLoggedIn = true;
       await authInstance.signInWithEmailAndPassword(email, pass);
+      rememberHash(email, pass);
     } catch (e) {
-      pwError.textContent = friendlyError(e.code);
+      justLoggedIn = false;
+      pwError.textContent = friendlyError(e && e.code);
+    } finally {
+      pwSubmit.disabled = false;
     }
   }
 
-  pwSubmit.addEventListener('click', handleLogin);
-  pwInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') handleLogin(); });
-  pwEmail.addEventListener('keydown', (e) => { if (e.key === 'Enter') handleLogin(); });
+  pwSubmit.addEventListener('click', handleSubmit);
+  pwInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') handleSubmit(); });
+  pwEmail.addEventListener('keydown', (e) => { if (e.key === 'Enter') handleSubmit(); });
+  pwSwitch.addEventListener('click', () => {
+    sessionStorage.removeItem(UNLOCK_KEY);
+    authInstance.signOut();
+  });
 
   authInstance.onAuthStateChanged((user) => {
     if (user) {
-      pwGate.classList.add('hidden');
-      startCloudSyncForUser(user.uid);
+      if (justLoggedIn || sessionStorage.getItem(UNLOCK_KEY) === '1') {
+        justLoggedIn = false;
+        unlockAndStart(user);
+      } else {
+        // 자동로그인으로 들어왔지만 앱을 새로 켠 경우(재부팅 등) → 비밀번호부터
+        showLockMode(user);
+      }
     } else {
-      pwGate.classList.remove('hidden');
-      pwInput.value = '';
+      sessionStorage.removeItem(UNLOCK_KEY);
+      showLoginMode();
     }
   });
+
+  // PC 앱: 윈도우 잠금·절전·오래 자리 비움 신호를 받으면 잠금
+  const desk = window.dadameunDesktop;
+  if (desk && typeof desk.onLock === 'function') {
+    desk.onLock(lockNow);
+  } else {
+    // 휴대폰·브라우저(·예전 PC 앱): 화면이 꺼지거나 다른 데 갔다가 30초 넘게 지나서 돌아오면 잠금
+    let hiddenAt = 0;
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) { hiddenAt = Date.now(); return; }
+      if (hiddenAt && Date.now() - hiddenAt >= 30 * 1000) lockNow();
+      hiddenAt = 0;
+    });
+  }
 
   const lockBtn = document.getElementById('lockBtn');
   if (lockBtn) {
     lockBtn.addEventListener('click', () => {
       if (!confirm('로그아웃할까요?')) return;
+      sessionStorage.removeItem(UNLOCK_KEY);
       authInstance.signOut();
     });
   }
+
+  /* ----- 비밀번호 바꾸기 ----- */
+  const chGate = document.getElementById('pwChangeGate');
+  const pwOld = document.getElementById('pwOld');
+  const pwNew = document.getElementById('pwNew');
+  const pwNew2 = document.getElementById('pwNew2');
+  const chErr = document.getElementById('pwChangeError');
+  const chSubmit = document.getElementById('pwChangeSubmit');
+  document.getElementById('pwChangeBtn').addEventListener('click', () => {
+    [pwOld, pwNew, pwNew2].forEach((i) => { i.value = ''; });
+    chErr.textContent = '';
+    chGate.classList.remove('hidden');
+    setTimeout(() => pwOld.focus(), 50);
+  });
+  document.getElementById('pwChangeCancel').addEventListener('click', () => chGate.classList.add('hidden'));
+  async function handleChange() {
+    chErr.textContent = '';
+    const user = authInstance.currentUser;
+    if (!user) { chGate.classList.add('hidden'); return; }
+    if (!pwOld.value || !pwNew.value) { chErr.textContent = '비밀번호를 모두 입력해주세요.'; return; }
+    if (pwNew.value.length < 6) { chErr.textContent = '새 비밀번호는 6자 이상이어야 해요.'; return; }
+    if (pwNew.value !== pwNew2.value) { chErr.textContent = '새 비밀번호 두 개가 서로 달라요.'; return; }
+    chSubmit.disabled = true;
+    try {
+      await user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(user.email, pwOld.value));
+      await user.updatePassword(pwNew.value);
+      await rememberHash(user.email, pwNew.value);
+      chGate.classList.add('hidden');
+      alert('비밀번호를 바꿨어요.\n다음부터는 로그인과 잠금 해제 모두 새 비밀번호로 하면 돼요.\n(다른 기기는 새 비밀번호로 다시 로그인해야 할 수 있어요.)');
+    } catch (e) {
+      const code = e && e.code;
+      chErr.textContent = (code === 'auth/wrong-password' || code === 'auth/invalid-credential' || code === 'auth/invalid-login-credentials')
+        ? '지금 비밀번호가 틀렸어요.' : friendlyError(code);
+    } finally {
+      chSubmit.disabled = false;
+    }
+  }
+  chSubmit.addEventListener('click', handleChange);
+  pwNew2.addEventListener('keydown', (e) => { if (e.key === 'Enter') handleChange(); });
 })();
 
 const ACTIVE_ACCOUNT_KEY = 'yearlyCalendarActiveAccount';
