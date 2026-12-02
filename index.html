@@ -3083,6 +3083,9 @@ try {
   const UNLOCK_KEY = 'dadameunUnlocked';     // sessionStorage: 앱을 끄거나 재부팅하면 사라짐
   const HASH_KEY = 'dadameunPwHash';         // 인터넷이 안 될 때 잠금 해제 확인용 (비밀번호 자체는 저장 안 함)
   pwAuto.checked = localStorage.getItem(AUTO_KEY) !== '0';
+  // 휴대폰(안드로이드 앱·모바일 브라우저)은 잠금 화면 없이 바로 열림 (한 번 로그인하면 계속 자동 로그인). PC는 그대로 잠금.
+  const IS_MOBILE = !!window.DadameunAndroid || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+  if (IS_MOBILE) { pwAuto.checked = true; pwAutoRow.style.display = 'none'; }
   let lockMode = false;
   let justLoggedIn = false;
   let syncStarted = false;
@@ -3113,7 +3116,7 @@ try {
     lockMode = false;
     pwTitle.textContent = '로그인';
     pwEmail.readOnly = false;
-    pwAutoRow.style.display = '';
+    pwAutoRow.style.display = IS_MOBILE ? 'none' : '';
     pwSwitch.style.display = 'none';
     pwSubmit.textContent = '로그인';
     pwInput.value = '';
@@ -3148,7 +3151,7 @@ try {
   }
   function lockNow() {
     const user = authInstance.currentUser;
-    if (!user || lockMode) return;
+    if (!user || lockMode || IS_MOBILE) return;
     showLockMode(user);
   }
   window.dadameunLockNow = lockNow;
@@ -3206,7 +3209,7 @@ try {
 
   authInstance.onAuthStateChanged((user) => {
     if (user) {
-      if (justLoggedIn || sessionStorage.getItem(UNLOCK_KEY) === '1') {
+      if (justLoggedIn || IS_MOBILE || sessionStorage.getItem(UNLOCK_KEY) === '1') {
         justLoggedIn = false;
         unlockAndStart(user);
       } else {
