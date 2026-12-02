@@ -1236,6 +1236,7 @@
   .cat-btn[data-cat="실측"] { background: #b5e8b5; color: #1b5524; border-color: #b5e8b5; }
   .cat-btn[data-cat="모듈"] { background: #ffc98a; color: #7a3300; border-color: #ffc98a; }
   .cat-btn[data-cat="구조물"] { background: #dccbff; color: #45208f; border-color: #dccbff; }
+  .cat-btn[data-cat="인버터"] { background: #b8d4ff; color: #0f3a85; border-color: #b8d4ff; }
   .cat-btn.other-acc { display: none; }
   .cat-btn[data-cat].active { border: 2px solid #333; padding: 5px 11px; font-weight: bold; }
   .image-drop-zone {
@@ -2663,6 +2664,7 @@
     <button type="button" class="cat-btn" data-cat="검사" data-acc="2">⚡ 사용전 검사</button>
     <button type="button" class="cat-btn" data-cat="실측" data-acc="2">📐 현장 실측</button>
     <button type="button" class="cat-btn" data-cat="모듈" data-acc="1">🚚 모듈 입고</button>
+    <button type="button" class="cat-btn" data-cat="인버터" data-acc="1">🔌 인버터 입고</button>
     <button type="button" class="cat-btn" data-cat="구조물" data-acc="1">🏗️ 구조물 입고</button>
   </div>
   <div class="input-row1 cat-time-row" id="catTimeRow">
@@ -6355,6 +6357,7 @@ const EVENT_CATS = {
   '검사': ['⚡', '사용전 검사', '#5c4300', '#ffe066', true, '2'],
   '실측': ['📐', '현장 실측', '#1b5524', '#b5e8b5', false, '2'],
   '모듈': ['🚚', '모듈 입고', '#7a3300', '#ffc98a', true, '1'],
+  '인버터': ['🔌', '인버터 입고', '#0f3a85', '#b8d4ff', true, '1'],
   '구조물': ['🏗️', '구조물 입고', '#45208f', '#dccbff', true, '1']
 };
 // 지금 탭에서 쓸 수 있는 종류만
@@ -6453,10 +6456,10 @@ function parseCatTimeInput(raw) {
 }
 /* 수정할 때: 시간이 붙는 종류의 제목이면 [시간 뺀 제목, "HHMM"] 으로 나눔 (아니면 null)
    예전 "08:00" 모양도 알아봄 */
-const CAT_TIME_TITLE_RE = /^(.*(?:자재 입고|한전 미팅|사용전 검사|모듈 입고|구조물 입고))(?: (오전|오후) (\d{1,2})시(?: (\d{1,2})분)?| (\d{1,2}):(\d{2})| (시간 협의중))?\s*$/;
+const CAT_TIME_TITLE_RE = /^(.*(?:자재 입고|한전 미팅|사용전 검사|모듈 입고|인버터 입고|구조물 입고))(?: (오전|오후) (\d{1,2})시(?: (\d{1,2})분)?| (\d{1,2}):(\d{2})| (시간 협의중))?\s*$/;
 function splitCatTimeTitle(title) {
   const m = CAT_TIME_TITLE_RE.exec(title || '');
-  if (!m || !/^(🚚|🤝|⚡|🏗️)/.test(m[1])) return null;
+  if (!m || !/^(🚚|🤝|⚡|🏗️|🔌)/.test(m[1])) return null;
   let hm = '';
   if (m[2]) {
     let h = Number(m[3]) % 12; if (m[2] === '오후') h += 12;
