@@ -7609,7 +7609,12 @@ document.getElementById('calNavNext').addEventListener('click', () => {
 
 document.getElementById('todayJumpBtn').addEventListener('click', () => {
   const t = new Date();
+  // 달력을 켜 둔 채 날짜가 바뀌었어도 진짜 오늘로 맞추고,
+  // 다른 날짜를 눌러 둔 상태였어도 왼쪽 일정 칸을 다시 "오늘의 일정"으로 되돌림 (졸린곰·고민곰 공통)
+  today.setTime(t.getTime());
+  selectedDateKey = null;
   selectMonth(t.getFullYear(), t.getMonth(), true);
+  renderSelectedAgenda();
   // 모바일(한 달씩 보이는 화면)에서는 오늘이 있는 주(줄)가 화면 가운데로 오도록 세로로도 스크롤
   if (window.matchMedia('(max-width: 1099px)').matches) {
     requestAnimationFrame(() => {
