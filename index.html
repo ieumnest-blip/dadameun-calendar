@@ -5715,7 +5715,7 @@ function buildMemoItemCard(key, idx, refreshFn) {
     }
     picker.appendChild(compareRow);
 
-    COLOR_PRESETS.forEach((c) => {
+    COLOR_PRESETS.map((c) => (field === 'bgColor' && c ? lightBg(c) : c)).forEach((c) => {
       const sw = document.createElement('button');
       sw.type = 'button';
       sw.className = c ? 'swatch' : 'swatch swatch-default';
@@ -6214,6 +6214,20 @@ document.querySelectorAll('#colorSwatches .swatch').forEach((btn) => {
   });
 });
 let selectedBgColor = null;
+/* 배경색은 글자색과 같은 색을 연하게(흰색과 섞어 35%만) 깔아줌 → 글씨가 잘 보이고 칸이 덜 무거움
+   (이미 넣어 둔 일정의 배경색은 그대로) */
+function lightBg(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+  if (!m) return hex;
+  const n = parseInt(m[1], 16);
+  const mix = (v) => Math.round(v * 0.35 + 255 * 0.65).toString(16).padStart(2, '0');
+  return '#' + mix(n >> 16) + mix((n >> 8) & 255) + mix(n & 255);
+}
+document.querySelectorAll('#bgColorSwatches .swatch[data-color]').forEach((btn) => {
+  if (!btn.dataset.color) return;
+  btn.dataset.color = lightBg(btn.dataset.color);
+  btn.style.background = btn.dataset.color;
+});
 document.querySelectorAll('#bgColorSwatches .swatch').forEach((btn) => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('#bgColorSwatches .swatch').forEach((b) => b.classList.remove('active'));
