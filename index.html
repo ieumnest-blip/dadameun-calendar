@@ -4144,6 +4144,18 @@ function buildMonthBlock(year, month) {
       const td = document.createElement('td');
       if ((row === 0 && col < firstDay) || day > daysInMonth) {
         td.className = 'empty';
+        // 앞뒤 빈칸: 지난달/다음달에서 이어지는 기간 막대가 있으면 그 칸까지 이어서 그려줌
+        // (이 달에도 걸쳐 있는 기간만. 날짜 숫자나 하루짜리 일정은 안 보임)
+        const realDate = new Date(year, month, 1 - firstDay + row * 7 + col); // 이 칸 자리의 실제 날짜
+        const gk = keyOf(realDate.getFullYear(), realDate.getMonth(), realDate.getDate());
+        const ghostRange = (memos[gk] || []).filter((it) => it.groupId && laneOf.has(it.groupId));
+        if (ghostRange.length) {
+          let ml = -1;
+          ghostRange.forEach((it) => { ml = Math.max(ml, laneOf.get(it.groupId) || 0); });
+          td.dataset.maxLane = ml;
+          td.style.setProperty('--lane-min', (LANE_TOP0 + (ml + 1) * LANE_STEP + 3) + 'px');
+          rowCells[col] = { td, k: gk, rangeItems: ghostRange, ghost: true };
+        }
       } else {
         if (col === 0) td.classList.add('sun-cell');
         if (col === 6) td.classList.add('sat-cell');
