@@ -1713,7 +1713,8 @@
   }
   .contact-chip { position: relative; }
   /* 누르면 초록 V 체크가 크게 올라옴 (아이콘은 그대로 보임) */
-  .contact-chip.on { background: #e3f6e6; border-color: #2f9e44; text-decoration: none !important; }
+  .contact-chip.on { background: #e3f6e6 !important; border-color: #2f9e44 !important; text-decoration: none !important; }
+  .contact-chips.with-names .contact-chip.on { border: 2px solid #2f9e44 !important; }
   .contact-chip.on::after {
     content: '✓'; position: absolute; right: -4px; top: -7px;
     font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-size: 15px; font-weight: 900; line-height: 1;
@@ -4274,7 +4275,14 @@ function makeContactChips(key, idx, it, withNames) {
     c.title = p + (on ? ' 연락 완료 (누르면 취소)' : ' 연락하기 (누르면 완료)');
     c.textContent = withNames ? icon + ' ' + p : icon; // 체크 표시(✓)는 CSS 로 오른쪽 위에 크게
     ['mousedown', 'pointerdown', 'touchstart'].forEach((ev) => c.addEventListener(ev, (e) => e.stopPropagation(), { passive: true }));
-    c.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); toggleContactPart(key, idx, p); });
+    c.addEventListener('click', (e) => {
+      e.stopPropagation(); e.preventDefault();
+      toggleContactPart(key, idx, p);
+      // 일정 창 안에서 누른 경우: 창은 다시 그려지지 않으니 누른 버튼 표시를 바로 바꿔 줌
+      const now = !!(it.contactChecks && it.contactChecks[p]);
+      c.classList.toggle('on', now);
+      c.title = p + (now ? ' 연락 완료 (누르면 취소)' : ' 연락하기 (누르면 완료)');
+    });
     box.appendChild(c);
   });
   const to = document.createElement('small');
