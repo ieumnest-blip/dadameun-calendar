@@ -3497,7 +3497,7 @@ function addModuleSuffixToTitles() {
       const obj = JSON.parse(raw);
       let n = 0;
       Object.keys(obj).forEach((k) => (obj[k] || []).forEach((it) => {
-        if (!it || it.groupId) return;
+        if (!it || it.groupId || /자재 입고/.test(it.title || '')) return; // 이미 자재 입고로 바뀐 건 건드리지 않음
         // 엑셀에서 모듈로 들어왔는데 아직 🚚 로 되어 있는 것도 모듈 그림으로
         if (/\|모듈$/.test(it.importKey || '') && /^🚚/.test(it.title || '')) { it.title = it.title.replace(/^🚚/, '🟦'); n++; }
         if (/^🟦/.test(it.title || '') && !/모듈 입고/.test(it.title || '')) {
@@ -3538,7 +3538,69 @@ function tidyContactTodosOnLoad() {
   });
   if (changed) { if (typeof cloudDocRef !== 'undefined' && cloudDocRef) pushToCloud(); else pinkFixNeedsPush = true; }
 }
+/* 1회만(졸린곰): 예전 모듈 입고·구조물 입고·인버터 입고·양중 일정을 모두 "🚚(자재 그림) 현장 자재 입고" 로 바꿈.
+   같은 날 같은 현장이면 일정 하나로 합침. 시간·완료·알람 등은 그대로 (합칠 때는 먼저 있던 일정 기준) */
+function mergeOldDeliveriesToMaterial() {
+  const flag = 'yearlyCalendarMergeToMaterial1';
+  if (localStorage.getItem(flag)) return;
+  const pulled = Object.keys(sessionStorage).some((k) => k.startsWith('dadameunCloudPulled_'));
+  if (location.protocol !== 'file:' && typeof firebase !== 'undefined' && !pulled) return;
+  try {
+    const key = storageKeyFor('1');
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      const obj = JSON.parse(raw);
+      const ORDER = ['🟦', '📟', '🔩', '🏗️', '📦'];
+      const KIND = { '모듈 입고': '🟦', '인버터 입고': '📟', '구조물 입고': '🔩', '양중': '🏗️' };
+      const OLD_AUTO_BG = ['#ffc98a', '#a8ece4', '#dccbff', '#dde3ea'];
+      const RE = /^([^\p{L}\p{N}(\[]*)(.*?)\s*(모듈 입고|구조물 입고|인버터 입고|자재 입고|양중)(.*)$/u;
+      let n = 0;
+      Object.keys(obj).forEach((k) => {
+        const list = obj[k] || [];
+        const bySite = new Map();
+        list.slice().forEach((it) => {
+          if (!it || it.groupId || it.contactOf || it.isTodo) return;
+          const m = RE.exec(it.title || '');
+          if (!m) return;
+          const head = m[1], site = m[2].trim(), kind = m[3], tail = m[4] || '';
+          if (!/[🚚🟦📟🔩📦]|🏗/u.test(head) && !it.importKey) return; // 그림 없는 일반 글은 건너뜀
+          if (kind === '자재 입고' && /^🚚/.test(head) && !bySite.has(site)) { bySite.set(site, { it, icons: ORDER.filter((p) => head.includes(p.replace('\uFE0F', ''))) }); return; }
+          const icons = ORDER.filter((p) => head.includes(p.replace('\uFE0F', '')));
+          if (KIND[kind] && !icons.includes(KIND[kind])) icons.push(KIND[kind]);
+          const prev = bySite.get(site);
+          if (prev) {
+            // 같은 날 같은 현장 → 앞 일정에 합치고 이 일정은 지움
+            icons.forEach((p) => { if (!prev.icons.includes(p)) prev.icons.push(p); });
+            if (it.contactId && !prev.it.contactId) prev.it.contactId = it.contactId; // 업체연락 할일은 합친 일정으로 이어줌
+            if (it.importKeys || it.importKey) prev.it.importKeys = Array.from(new Set([...(prev.it.importKeys || (prev.it.importKey ? [prev.it.importKey] : [])), ...(it.importKeys || [it.importKey])]));
+            obj[k] = obj[k].filter((x) => x !== it);
+            n++;
+            return;
+          }
+          bySite.set(site, { it, icons, tail });
+          it.title = '🚚 ' + site + ' 자재 입고' + tail; // 그림은 아래에서 한꺼번에
+          if (!it.bgColor || OLD_AUTO_BG.includes(String(it.bgColor).toLowerCase())) { it.bgColor = '#ffc98a'; it.color = '#7a3300'; }
+          n++;
+        });
+        bySite.forEach(({ it, icons }, site) => {
+          const ic = ORDER.filter((p) => icons.includes(p)).join('');
+          it.title = it.title.replace(/^🚚[^\s]*/u, '🚚' + ic);
+          if (it.importKeys) { it.importSite = it.importSite || site; it.importParts = ORDER.filter((p) => icons.includes(p)); it.importKey = it.importKeys[0]; }
+        });
+        if (!obj[k].length) delete obj[k];
+      });
+      if (n) {
+        reconcileContactTodos(obj, '1');
+        localStorage.setItem(key, JSON.stringify(obj));
+        if (currentAccount === '1') { memos = loadMemosFor('1'); renderCalendar(); if (typeof renderSelectedAgenda === 'function') renderSelectedAgenda(); }
+        if (typeof cloudDocRef !== 'undefined' && cloudDocRef) pushToCloud(); else pinkFixNeedsPush = true;
+      }
+    }
+    localStorage.setItem(flag, '1');
+  } catch (e) { /* 실패하면 다음에 다시 시도 */ }
+}
 setTimeout(() => {
+  mergeOldDeliveriesToMaterial();
   addModuleSuffixToTitles();
   addContactTodosToExisting('2', 'yearlyCalendarContactTodoFix4_acc2'); // 같은 현장·같은 날 할일 합치기까지
   addContactTodosToExisting('1', 'yearlyCalendarContactTodoFix5_acc1'); // 졸린곰: 모든 ○○ 입고
