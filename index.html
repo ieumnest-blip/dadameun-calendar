@@ -3504,7 +3504,7 @@ function addModuleSuffixToTitles() {
 setTimeout(() => {
   addModuleSuffixToTitles();
   addContactTodosToExisting('2', 'yearlyCalendarContactTodoFix4_acc2'); // 같은 현장·같은 날 할일 합치기까지
-  addContactTodosToExisting('1', 'yearlyCalendarContactTodoFix4_acc1'); // 졸린곰: 모듈 입고 + 구조물 입고
+  addContactTodosToExisting('1', 'yearlyCalendarContactTodoFix5_acc1'); // 졸린곰: 모든 ○○ 입고
 }, 0);
 let memos = loadMemosFor(currentAccount);
 
@@ -4159,15 +4159,15 @@ function isMaterialDelivery(it, acc) {
   const t = it.title || '';
   // 졸린곰: 제목 끝에 "모듈 입고" 가 없어도(현장 이름만 써 둔 경우) 모듈 그림으로 시작하거나 엑셀에서 모듈로 들어온 일정이면 모듈 입고로 봄
   if ((acc || currentAccount) === '1') {
-    return /^🟦/.test(t) || (/^🚚/.test(t) && /모듈 입고/.test(t)) || /\|모듈$/.test(it.importKey || '')
-      || /^🔩/.test(t) || (/^(🚚|🏗️?)/.test(t) && /구조물 입고/.test(t)); // 구조물 입고도
+    // 졸린곰은 모든 "○○ 입고" (모듈·인버터·구조물·자재 …) - 같은 날 같은 현장은 할일 하나로 합쳐짐
+    return /^(🟦|🔩|📟)/.test(t) || (/^(🚚|🏗️?)/.test(t) && /입고/.test(t)) || /\|(모듈|인버터)$/.test(it.importKey || '');
   }
   return /^🚚/.test(t) && /자재 입고/.test(t);
 }
 /* 현장 이름에서 동 구분(_가동, _B동, ,나동)·회사 형태·띄어쓰기를 뺀 "같은 현장" 비교용 이름
    예: "유한회사영가실업_다동" · "유한회사 영가실업_가동" → "영가실업" */
 function contactSiteName(title) {
-  return String(title || '').replace(/^(🚚|🟦|🔩|📞)\s*/, '').replace(/\s*(자재|모듈|구조물) 입고.*$/, '').replace(/\s*업체연락$/, '').trim();
+  return String(title || '').replace(/^(🚚|🟦|🔩|📟|📞)\s*/, '').replace(/\s*(자재|모듈|구조물|인버터) 입고.*$/, '').replace(/\s*업체연락$/, '').trim();
 }
 function contactSiteBase(title) {
   return contactSiteName(title)
