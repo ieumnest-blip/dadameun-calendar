@@ -4754,6 +4754,56 @@ function applyMemoTodoType(key, idx, makeTodo) {
   refreshMemoPopup(key, idx);
 }
 
+/* ===== 📅 확인일 =====
+   원래 일정에는 followDate(확인할 날)·followId 를, 확인할 날에는 "🔔 제목" 할일(followOf = 원래 날짜, followId 같음)을 만듦.
+   확인일을 바꾸면 확인 할일을 새 날짜로 옮기고, 지우면 확인 할일도 지움 */
+function guessFollowDate(key, item) {
+  // 제목·내용에 "12/15" 같은 날짜가 있으면 그 날짜 (원래 날짜보다 앞이면 내년), 없으면 일주일 뒤
+  const [y, mo, d] = key.split('-').map(Number);
+  const m = /(\d{1,2})\s*\/\s*(\d{1,2})/.exec((item.title || '') + ' ' + (item.text || ''));
+  if (m) {
+    const fm = Number(m[1]), fd = Number(m[2]);
+    if (fm >= 1 && fm <= 12 && fd >= 1 && fd <= 31) {
+      let fy = y;
+      if (fm < mo || (fm === mo && fd < d)) fy += 1;
+      return keyOf(fy, fm - 1, fd);
+    }
+  }
+  const t = new Date(y, mo - 1, d + 7);
+  return keyOf(t.getFullYear(), t.getMonth(), t.getDate());
+}
+function removeFollowItems(followId) {
+  Object.keys(memos).forEach((k) => {
+    memos[k] = memos[k].filter((it) => it.followId !== followId || !it.followOf);
+    if (!memos[k].length) delete memos[k];
+  });
+}
+function applyFollowDate(key, idx, dateKey) {
+  const item = memos[key] && memos[key][idx];
+  if (!item) return;
+  if (item.followId) removeFollowItems(item.followId);
+  if (!dateKey) {
+    delete item.followDate; delete item.followId;
+  } else {
+    const fid = item.followId || ('f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+    item.followId = fid;
+    item.followDate = dateKey;
+    // 앞에 붙은 종류 이모지(🧾 등)는 빼고 🔔 를 붙임
+    const base = (item.title || firstLine(item.text) || '').replace(/^[^\p{L}\p{N}(\[]+/u, '');
+    const list = (memos[dateKey] = memos[dateKey] || []);
+    list.push({
+      text: '', title: '🔔 ' + base, groupId: null, start: null, end: null,
+      color: item.color || null, bgColor: item.bgColor || null,
+      isTodo: true, followOf: key, followId: fid,
+      order: list.reduce((mx, it) => Math.max(mx, it.order || 0), 0) + 1, createdAt: Date.now()
+    });
+  }
+  saveMemos();
+  renderCalendar();
+  updateDdayWidget();
+  refreshMemoPopup(key, idx);
+}
+
 /* 기간(그룹) 하나를 새 시작~종료일로 통째로 옮김 (내용/색상 등은 그대로 유지) */
 function moveRangeGroup(groupId, newStartKey, newEndKey) {
   let rep = null;
@@ -5122,7 +5172,10 @@ function makeCreatedDateEl(it) {
   const d = new Date(ms);
   const el = document.createElement('small');
   el.className = 'item-created-date';
-  el.textContent = `${String(d.getFullYear()).slice(2)}.${d.getMonth() + 1}.${d.getDate()} 입력`;
+  el.textContent = `${String(d.getFullYear()).slice(2)}.${d.getMonth() + 1}.${d.getDate()} 입력`
+    // 확인일로 이어진 일정이면 서로의 날짜를 같이 보여줌
+    + (it.followDate ? ` · 🔔 ${Number(it.followDate.slice(5, 7))}/${Number(it.followDate.slice(8))} 확인` : '')
+    + (it.followOf ? ` · ↩ ${Number(it.followOf.slice(5, 7))}/${Number(it.followOf.slice(8))} 일정` : '');
   return el;
 }
 
@@ -5775,6 +5828,59 @@ function buildMemoItemCard(key, idx, refreshFn) {
     toRangeBtn.title = '종료일을 골라서 기간 일정으로 바꾸기';
     toRangeBtn.addEventListener('click', () => openPeriodEditor(key, key, (st, en) => convertMemoToRange(key, idx, st, en)));
     actions.appendChild(toRangeBtn);
+  }
+
+  // 📅 확인일: 이 일정을 다시 확인할 날을 고르면 그날 "🔔 ... 확인" 할일이 생김 (예: 청구서 보냄 → 입금 확인)
+  if (!item.followOf) {
+    const followBtn = document.createElement('button');
+    followBtn.textContent = item.followDate ? '📅 확인일 ' + Number(item.followDate.slice(5, 7)) + '/' + Number(item.followDate.slice(8)) : '📅 확인일';
+    followBtn.title = '다시 확인할 날을 고르면 그날 달력에 확인 할일이 생겨요';
+    followBtn.addEventListener('click', () => {
+      const existing = div.querySelector('.memo-inline-editor-확인일');
+      if (existing) { existing.remove(); return; }
+      closeInlineExtras();
+      const wrap = document.createElement('div');
+      wrap.className = 'memo-inline-editor memo-inline-editor-확인일';
+      const row = document.createElement('div');
+      row.className = 'memo-inline-editor-row';
+      const f = document.createElement('div');
+      f.className = 'memo-inline-editor-datefield';
+      const lab = document.createElement('label');
+      lab.textContent = '확인할 날';
+      const field = document.createElement('input');
+      field.type = 'date';
+      field.className = 'memo-inline-editor-field';
+      field.value = item.followDate || guessFollowDate(key, item);
+      f.append(lab, field);
+      row.appendChild(f);
+      wrap.appendChild(row);
+      const actionsRow = document.createElement('div');
+      actionsRow.className = 'memo-inline-editor-actions';
+      const saveBtn = document.createElement('button');
+      saveBtn.type = 'button';
+      saveBtn.className = 'btn-inline-save';
+      saveBtn.textContent = item.followDate ? '확인일 바꾸기' : '확인일 만들기';
+      saveBtn.addEventListener('click', () => { if (field.value) applyFollowDate(key, idx, field.value); });
+      actionsRow.appendChild(saveBtn);
+      if (item.followDate) {
+        const rmBtn = document.createElement('button');
+        rmBtn.type = 'button';
+        rmBtn.className = 'btn-inline-cancel';
+        rmBtn.textContent = '확인일 지우기';
+        rmBtn.addEventListener('click', () => applyFollowDate(key, idx, null));
+        actionsRow.appendChild(rmBtn);
+      }
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'btn-inline-cancel';
+      cancelBtn.textContent = '취소';
+      cancelBtn.addEventListener('click', () => wrap.remove());
+      actionsRow.appendChild(cancelBtn);
+      wrap.appendChild(actionsRow);
+      div.appendChild(wrap);
+      field.focus();
+    });
+    actions.appendChild(followBtn);
   }
 
   function makeCompareDot(value) {
