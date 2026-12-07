@@ -3501,10 +3501,33 @@ function addModuleSuffixToTitles() {
     localStorage.setItem(flag, '1');
   } catch (e) { /* 실패하면 다음에 다시 시도 */ }
 }
+/* 켤 때마다: 두 탭의 업체연락 할일(색·날짜·묶음)을 지금 규칙에 맞게 정리 (바뀐 게 있을 때만 저장) */
+function tidyContactTodosOnLoad() {
+  const pulled = Object.keys(sessionStorage).some((k) => k.startsWith('dadameunCloudPulled_'));
+  if (location.protocol !== 'file:' && typeof firebase !== 'undefined' && !pulled) return;
+  let changed = false;
+  ['1', '2'].forEach((acc) => {
+    try {
+      const key = storageKeyFor(acc);
+      const raw = localStorage.getItem(key);
+      if (!raw) return;
+      const obj = JSON.parse(raw);
+      reconcileContactTodos(obj, acc);
+      const out = JSON.stringify(obj);
+      if (out !== raw) {
+        localStorage.setItem(key, out);
+        changed = true;
+        if (currentAccount === acc) { memos = loadMemosFor(acc); renderCalendar(); if (typeof renderSelectedAgenda === 'function') renderSelectedAgenda(); }
+      }
+    } catch (e) { /* 다음에 다시 */ }
+  });
+  if (changed) { if (typeof cloudDocRef !== 'undefined' && cloudDocRef) pushToCloud(); else pinkFixNeedsPush = true; }
+}
 setTimeout(() => {
   addModuleSuffixToTitles();
   addContactTodosToExisting('2', 'yearlyCalendarContactTodoFix4_acc2'); // 같은 현장·같은 날 할일 합치기까지
   addContactTodosToExisting('1', 'yearlyCalendarContactTodoFix5_acc1'); // 졸린곰: 모든 ○○ 입고
+  tidyContactTodosOnLoad();
 }, 0);
 let memos = loadMemosFor(currentAccount);
 
