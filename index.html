@@ -3468,7 +3468,7 @@ function addContactTodosToExisting(acc, flagKey) {
 // 1회만: 이미 있는 입고 일정(오늘 이후)에도 붙임 - 고민곰 자재 입고 / 졸린곰 모듈 입고
 /* 1회만: 졸린곰에서 모듈 그림(🟦)으로 시작하는데 "모듈 입고" 글자가 없는 일정에 고민곰처럼 뒤에 " 모듈 입고" 를 붙임 */
 function addModuleSuffixToTitles() {
-  const flag = 'yearlyCalendarModuleSuffixFix1';
+  const flag = 'yearlyCalendarModuleSuffixFix2';
   if (localStorage.getItem(flag)) return;
   const pulled = Object.keys(sessionStorage).some((k) => k.startsWith('dadameunCloudPulled_'));
   if (location.protocol !== 'file:' && typeof firebase !== 'undefined' && !pulled) return;
@@ -3485,6 +3485,9 @@ function addModuleSuffixToTitles() {
         if (/^🟦/.test(it.title || '') && !/모듈 입고/.test(it.title || '')) {
           it.title = it.title.replace(/\s+$/, '') + ' 모듈 입고'; n++;
         }
+        if (/^🔩/.test(it.title || '') && !/구조물 입고/.test(it.title || '')) {
+          it.title = it.title.replace(/\s+$/, '') + ' 구조물 입고'; n++;
+        }
       }));
       if (n) {
         localStorage.setItem(key, JSON.stringify(obj));
@@ -3498,7 +3501,7 @@ function addModuleSuffixToTitles() {
 setTimeout(() => {
   addModuleSuffixToTitles();
   addContactTodosToExisting('2', CONTACT_FIX_KEY);
-  addContactTodosToExisting('1', 'yearlyCalendarContactTodoFix2_acc1'); // 모듈 입고 알아보는 조건을 넓혀서 한 번 더
+  addContactTodosToExisting('1', 'yearlyCalendarContactTodoFix3_acc1'); // 졸린곰: 모듈 입고 + 구조물 입고
 }, 0);
 let memos = loadMemosFor(currentAccount);
 
@@ -4153,7 +4156,8 @@ function isMaterialDelivery(it, acc) {
   const t = it.title || '';
   // 졸린곰: 제목 끝에 "모듈 입고" 가 없어도(현장 이름만 써 둔 경우) 모듈 그림으로 시작하거나 엑셀에서 모듈로 들어온 일정이면 모듈 입고로 봄
   if ((acc || currentAccount) === '1') {
-    return /^🟦/.test(t) || (/^🚚/.test(t) && /모듈 입고/.test(t)) || /\|모듈$/.test(it.importKey || '');
+    return /^🟦/.test(t) || (/^🚚/.test(t) && /모듈 입고/.test(t)) || /\|모듈$/.test(it.importKey || '')
+      || /^🔩/.test(t) || (/^(🚚|🏗️?)/.test(t) && /구조물 입고/.test(t)); // 구조물 입고도
   }
   return /^🚚/.test(t) && /자재 입고/.test(t);
 }
@@ -4161,7 +4165,7 @@ function makeContactTodo(deliveryKey, item, list) {
   const fid = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   item.contactId = fid;
   // 제목에서 🚚 와 "자재 입고 …시간" 을 빼고 현장 이름만
-  const site = String(item.title || '').replace(/^(🚚|🟦)\s*/, '').replace(/\s*(자재|모듈) 입고.*$/, '').trim();
+  const site = String(item.title || '').replace(/^(🚚|🟦|🔩)\s*/, '').replace(/\s*(자재|모듈|구조물) 입고.*$/, '').trim();
   return {
     text: CONTACT_TEXT, title: '📞 ' + (site ? site + ' ' : '') + '업체연락', groupId: null, start: null, end: null,
     color: '#6b4e00', bgColor: '#fff3cd', isTodo: true, done: false,
