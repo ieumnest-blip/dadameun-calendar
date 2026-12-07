@@ -4179,6 +4179,23 @@ let curMonth = today.getMonth(); // 0-indexed
    "📞 현장 업체연락" 할일을 만들고, 모듈·인버터·구조물·저압반·기타자재를 하나씩 체크할 수 있게 함.
    입고 일정: contactId / 할일: contactOf(입고 날짜)·contactId·contactChecks */
 const CONTACT_PARTS = [['사업주', '👤'], ['모듈', '🟦'], ['인버터', '📟'], ['구조물', '🔩'], ['저압반', '🎛️'], ['기타자재', '📦']];
+// 입고 일정에 자재 그림을 골라 두면 업체연락도 그 자재만 (사업주는 항상)
+const CONTACT_ALL = [['사업주', '👤'], ['모듈', '🟦'], ['인버터', '📟'], ['구조물', '🔩'], ['양중', '🏗️'], ['저압반', '🎛️'], ['기타자재', '📦']];
+function deliveryPartsOf(title) {
+  const t = String(title || '');
+  const head = (t.match(/^[^\p{L}\p{N}]+/u) || [''])[0]; // 제목 앞쪽 그림들
+  const out = [];
+  if (head.includes('🟦') || /모듈 입고/.test(t)) out.push('모듈');
+  if (head.includes('📟') || /인버터 입고/.test(t)) out.push('인버터');
+  if (head.includes('🔩') || /구조물 입고/.test(t)) out.push('구조물');
+  if (head.includes('🏗')) out.push('양중');
+  if (head.includes('📦')) out.push('기타자재');
+  return out;
+}
+function contactPartsFor(it) {
+  if (!it.contactParts || !it.contactParts.length) return CONTACT_PARTS;
+  return CONTACT_ALL.filter(([p]) => p === '사업주' || it.contactParts.includes(p));
+}
 const CONTACT_TEXT = '사업주 & 관련업체 연락하기 (모듈 & 인버터 & 구조물 & 저압반 & 기타자재)';
 function isWorkday(d) {
   const w = d.getDay();
@@ -4283,6 +4300,9 @@ function reconcileContactTodos(obj, acc) {
     if (!os || !os.length) { rm(k, it); return; }
     const dates = Array.from(new Set(os.map((o) => o.k))).sort();
     it.contactOfs = dates;
+    // 입고 일정의 자재 그림에 맞춰 연락할 곳 바꿈 (그림이 없으면 전체)
+    const parts = Array.from(new Set(os.flatMap((o) => deliveryPartsOf(o.it.title))));
+    it.contactParts = parts.length ? parts : null;
     // 색은 (맨 먼저 들어오는) 입고 일정과 같게. 할일 색을 손으로 바꿔 둔 경우만 그대로 둠
     const first = os.slice().sort((a, b) => (a.k < b.k ? -1 : 1))[0].it;
     // (졸린곰만. 고민곰은 원래 연한 노랑 그대로)
@@ -4307,7 +4327,7 @@ function toggleContactPart(key, idx, part) {
   if (!it || !it.contactOf) return;
   it.contactChecks = it.contactChecks || {};
   it.contactChecks[part] = !it.contactChecks[part];
-  it.done = CONTACT_PARTS.every(([p]) => it.contactChecks[p]); // 다섯 개 다 체크하면 할일도 완료
+  it.done = contactPartsFor(it).every(([p]) => it.contactChecks[p]); // 보이는 것 다 체크하면 할일도 완료
   saveMemos();
   renderCalendar();
   if (typeof renderSelectedAgenda === 'function') renderSelectedAgenda();
@@ -4316,7 +4336,7 @@ function toggleContactPart(key, idx, part) {
 function makeContactChips(key, idx, it, withNames) {
   const box = document.createElement('div');
   box.className = 'contact-chips' + (withNames ? ' with-names' : '');
-  CONTACT_PARTS.forEach(([p, icon]) => {
+  contactPartsFor(it).forEach(([p, icon]) => {
     const c = document.createElement('button');
     c.type = 'button';
     const on = !!(it.contactChecks && it.contactChecks[p]);
@@ -7161,7 +7181,7 @@ document.querySelectorAll('#catNumRow .cat-num-btn').forEach((btn) => {
 });
 /* 자재 입고·한전 미팅·사용전 검사를 고르면 시간 칸이 나옴 */
 let selectedParts = [];
-const showPartRow = () => currentAccount === '1' && selectedEventCat === '입고';
+const showPartRow = () => selectedEventCat === '입고'; // 졸린곰·고민곰 둘 다
 document.querySelectorAll('#catPartRow .cat-part-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     const p = btn.dataset.part;
