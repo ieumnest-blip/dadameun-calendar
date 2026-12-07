@@ -1223,6 +1223,16 @@
     border: 1px solid #c9d3da; background: #fff; color: #555; border-radius: 8px; padding: 6px 10px;
   }
   #catNumRow { flex-wrap: wrap; justify-content: center; gap: 6px; }
+  #catPartRow { flex-wrap: wrap; justify-content: center; gap: 6px; }
+  .cat-part-btn {
+    font-family: inherit; font-size: 14px; cursor: pointer; touch-action: manipulation; white-space: nowrap; position: relative;
+    border: 1px solid #e0b98a; background: #fff; color: #7a3300; border-radius: 8px; padding: 6px 10px; line-height: 1.2;
+  }
+  .cat-part-btn.active { border: 2px solid #2f9e44; background: #e3f6e6; padding: 5px 9px; font-weight: bold; }
+  .cat-part-btn.active::after {
+    content: '✓'; position: absolute; right: -5px; top: -8px; font-size: 16px; font-weight: 900; color: #2b8a3e;
+    font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; text-shadow: 0 0 2px #fff, 0 0 2px #fff;
+  }
   .cat-num-btn {
     white-space: nowrap;
     font-family: inherit; font-size: 14px; cursor: pointer; touch-action: manipulation; line-height: 1.2;
@@ -2771,16 +2781,21 @@
     <button type="button" class="cat-btn active" data-cat="">📝 기본</button>
 
     <button type="button" class="cat-btn" data-cat="입고" data-acc="12">🚚 자재 입고</button>
-    <button type="button" class="cat-btn" data-cat="모듈" data-acc="1">🟦 모듈 입고</button>
-    <button type="button" class="cat-btn" data-cat="인버터" data-acc="1">📟 인버터 입고</button>
-    <button type="button" class="cat-btn" data-cat="구조물" data-acc="1">🔩 구조물 입고</button>
     <button type="button" class="cat-btn" data-cat="한전" data-acc="12">🤝 한전 미팅</button>
     <button type="button" class="cat-btn" data-cat="검사" data-acc="12">⚡ 사용전 검사</button>
     <button type="button" class="cat-btn" data-cat="실측" data-acc="12">📐 현장 실측</button>
-    <button type="button" class="cat-btn" data-cat="양중" data-acc="12">🏗️ 양중</button>
+    <button type="button" class="cat-btn" data-cat="양중" data-acc="2">🏗️ 양중</button>
     <button type="button" class="cat-btn" data-cat="사다리" data-acc="12">🪜 사다리 설치</button>
     <button type="button" class="cat-btn" data-cat="청구" data-acc="12">🧾 청구</button>
     <button type="button" class="cat-btn" data-cat="입금" data-acc="12">💵 입금</button>
+  </div>
+  <!-- 졸린곰 자재 입고: 무엇이 들어오는지 고르기 (여러 개 가능) → 🚚 옆에 그림으로 붙음 -->
+  <div class="input-row1 cat-time-row" id="catPartRow">
+    <button type="button" class="cat-part-btn" data-part="🟦">🟦 모듈</button>
+    <button type="button" class="cat-part-btn" data-part="📟">📟 인버터</button>
+    <button type="button" class="cat-part-btn" data-part="🔩">🔩 구조물</button>
+    <button type="button" class="cat-part-btn" data-part="🏗️">🏗️ 양중</button>
+    <button type="button" class="cat-part-btn" data-part="📦">📦 기타자재</button>
   </div>
   <div class="input-row1 cat-time-row" id="catNumRow">
     <button type="button" class="cat-num-btn" data-num="1️⃣" data-name="계약금">1️⃣ 계약금</button>
@@ -4190,7 +4205,7 @@ function isMaterialDelivery(it, acc) {
 /* 현장 이름에서 동 구분(_가동, _B동, ,나동)·회사 형태·띄어쓰기를 뺀 "같은 현장" 비교용 이름
    예: "유한회사영가실업_다동" · "유한회사 영가실업_가동" → "영가실업" */
 function contactSiteName(title) {
-  return String(title || '').replace(/^(🚚|🟦|🔩|📟|📞)\s*/, '').replace(/\s*(자재|모듈|구조물|인버터) 입고.*$/, '').replace(/\s*업체연락$/, '').trim();
+  return String(title || '').replace(/^(?:🚚|🟦|🔩|📟|📞|📦|🏗️?|\s)+/u, '').replace(/\s*(자재|모듈|구조물|인버터) 입고.*$/, '').replace(/\s*업체연락$/, '').trim();
 }
 function contactSiteBase(title) {
   return contactSiteName(title)
@@ -7037,7 +7052,7 @@ const EVENT_CATS = {
   '한전': ['🤝', '한전 미팅', '#0f3a85', '#b8d4ff', true, '12'],
   '검사': ['⚡', '사용전 검사', '#5c4300', '#ffe066', true, '12'],
   '실측': ['📐', '현장 실측', '#1b5524', '#b5e8b5', false, '12'],
-  '양중': ['🏗️', '양중', '#2b3a4a', '#dde3ea', true, '12'],
+  '양중': ['🏗️', '양중', '#2b3a4a', '#dde3ea', true, '2'],
   '사다리': ['🪜', '사다리 설치', '#3f5200', '#e4f2a6', true, '12'],
   '청구': ['🧾', '청구', '#8c2412', '#ffcfc7', false, '12'],
   '입금': ['💵', '입금', '#5b3d1c', '#eadcc6', false, '12'],
@@ -7145,7 +7160,21 @@ document.querySelectorAll('#catNumRow .cat-num-btn').forEach((btn) => {
   });
 });
 /* 자재 입고·한전 미팅·사용전 검사를 고르면 시간 칸이 나옴 */
+let selectedParts = [];
+const showPartRow = () => currentAccount === '1' && selectedEventCat === '입고';
+document.querySelectorAll('#catPartRow .cat-part-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const p = btn.dataset.part;
+    selectedParts = selectedParts.includes(p) ? selectedParts.filter((x) => x !== p) : [...selectedParts, p];
+    btn.classList.toggle('active', selectedParts.includes(p));
+  });
+});
 function showCatTimeRow() {
+  document.getElementById('catPartRow').classList.toggle('show', showPartRow());
+  if (!showPartRow()) {
+    selectedParts = [];
+    document.querySelectorAll('#catPartRow .cat-part-btn').forEach((b) => b.classList.remove('active'));
+  }
   document.getElementById('catNumRow').classList.toggle('show', !!curCat(selectedEventCat) && isMoneyCat(selectedEventCat));
   if (!isMoneyCat(selectedEventCat)) {
     selectedCatNum = '';
@@ -7176,6 +7205,11 @@ function applyEventCat(title, time) {
   const cat = curCat(selectedEventCat);
   if (!cat) return title;
   let icon = cat[0], name = cat[1];
+  // 졸린곰 자재 입고: 고른 자재 그림을 🚚 옆에 (버튼 순서대로) 예: 🚚🟦📟 진진 자재 입고
+  if (showPartRow() && selectedParts.length) {
+    const order = [...document.querySelectorAll('#catPartRow .cat-part-btn')].map((b) => b.dataset.part);
+    icon += order.filter((p) => selectedParts.includes(p)).join('');
+  }
   if (isMoneyCat(selectedEventCat) && selectedCatNum) {
     const nb = document.querySelector('#catNumRow .cat-num-btn[data-num="' + selectedCatNum + '"]');
     icon += selectedCatNum;
