@@ -4182,7 +4182,9 @@ function makeContactTodo(deliveryKey, item, list) {
   const site = contactSiteName(item.title).replace(/[_\s,]+[^_\s,]{0,3}동([,\s&]*[^_\s,]{0,3}동)*$/, '');
   return {
     text: CONTACT_TEXT, title: '📞 ' + (site ? site + ' ' : '') + '업체연락', groupId: null, start: null, end: null,
-    color: '#6b4e00', bgColor: '#fff3cd', isTodo: true, done: false,
+    // 입고 일정과 같은 색 (입고 일정에 색이 없으면 연한 노랑)
+    color: item.color || '#6b4e00', bgColor: item.bgColor || '#fff3cd', contactAutoBg: item.bgColor || '#fff3cd',
+    isTodo: true, done: false,
     contactOf: deliveryKey, contactOfs: [deliveryKey], contactId: fid, contactSite: contactSiteBase(item.title), contactChecks: {},
     order: (list || []).reduce((mx, it) => Math.max(mx, it.order || 0), 0) + 1, createdAt: Date.now()
   };
@@ -4242,6 +4244,10 @@ function reconcileContactTodos(obj) {
     if (!os || !os.length) { rm(k, it); return; }
     const dates = Array.from(new Set(os.map((o) => o.k))).sort();
     it.contactOfs = dates;
+    // 색은 (맨 먼저 들어오는) 입고 일정과 같게. 할일 색을 손으로 바꿔 둔 경우만 그대로 둠
+    const first = os.slice().sort((a, b) => (a.k < b.k ? -1 : 1))[0].it;
+    const auto = it.contactAutoBg !== undefined ? it.bgColor === it.contactAutoBg : it.bgColor === '#fff3cd';
+    if (auto && first.bgColor) { it.bgColor = first.bgColor; it.color = first.color || it.color; it.contactAutoBg = first.bgColor; }
     // 할일 제목은 동 구분 없이 현장 이름만 (예: 📞 유한회사영가실업 업체연락)
     const nm = contactSiteName(it.title).replace(/[_\s,]+[^_\s,]{0,3}동([,\s&]*[^_\s,]{0,3}동)*$/, '');
     if (nm) it.title = '📞 ' + nm + ' 업체연락';
