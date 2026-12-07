@@ -1706,6 +1706,7 @@
     background: #f5f8fa;
     margin-bottom: 10px;
   }
+  .follow-from { display: block; font-size: 0.78em; opacity: 0.75; font-weight: normal; margin-top: 2px; text-decoration: none !important; }
   .search-mark-btn {
     display: block; width: 100%; margin: 8px 0 10px; padding: 9px 12px; border-radius: 10px; cursor: pointer;
     font-family: inherit; font-size: 15px; font-weight: bold; border: 1px solid #f0a060; background: #fff3e6; color: #a34d00;
@@ -4153,6 +4154,13 @@ const HOLIDAYS = {
 const LANE_STEP = 30; // 기간 막대 한 줄이 차지하는 세로 높이(간격 포함) - 실제 렌더 후 보정됨
 const LANE_TOP0 = 26; // 날짜 숫자 바로 아래부터 시작
 
+/* 📅 확인일로 생긴 할일 아래에 "↩ 11/27 일정" 을 작게 (어느 날 일정의 확인인지) */
+function makeFollowFromEl(it) {
+  const el = document.createElement('small');
+  el.className = 'follow-from';
+  el.textContent = '← ' + Number(it.followOf.slice(5, 7)) + '/' + Number(it.followOf.slice(8)) + ' 일정';
+  return el;
+}
 function buildMonthBlock(year, month) {
   const block = document.createElement('div');
   block.className = 'month-block';
@@ -4318,6 +4326,7 @@ function buildMonthBlock(year, month) {
               txt.textContent = (it.alarmTime ? '⏰ ' : '') + (it.isDday && it.ddayTarget ? '[' + computeDdayLabel(it.ddayTarget) + '] ' : '') + previewLabel(it);
               if (todoTextClass(it)) txt.classList.add(todoTextClass(it));
               if (it.color) txt.style.color = it.color;
+              if (it.followOf) txt.appendChild(makeFollowFromEl(it));
               prow.appendChild(cb);
               prow.appendChild(txt);
               list.appendChild(prow);
@@ -4329,6 +4338,7 @@ function buildMonthBlock(year, month) {
               if (it.bgColor) prow.style.backgroundColor = it.bgColor;
               prow.textContent = (it.alarmTime ? '⏰ ' : '') + (it.isDday && it.ddayTarget ? '[' + computeDdayLabel(it.ddayTarget) + '] ' : '') + previewLabel(it);
               if (it.color) prow.style.color = it.color;
+              if (it.followOf) prow.appendChild(makeFollowFromEl(it));
               list.appendChild(prow);
               attachLongPressMove(prow, () => ({ type: 'normal', key: k, idx: itemIdx, text: it.text }));
             }
@@ -5175,7 +5185,7 @@ function makeCreatedDateEl(it) {
   el.textContent = `${String(d.getFullYear()).slice(2)}.${d.getMonth() + 1}.${d.getDate()} 입력`
     // 확인일로 이어진 일정이면 서로의 날짜를 같이 보여줌
     + (it.followDate ? ` · 🔔 ${Number(it.followDate.slice(5, 7))}/${Number(it.followDate.slice(8))} 확인` : '')
-    + (it.followOf ? ` · ↩ ${Number(it.followOf.slice(5, 7))}/${Number(it.followOf.slice(8))} 일정` : '');
+    + (it.followOf ? ` · ← ${Number(it.followOf.slice(5, 7))}/${Number(it.followOf.slice(8))} 일정` : '');
   return el;
 }
 
