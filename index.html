@@ -1720,6 +1720,10 @@
     color: #2b8a3e; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff; pointer-events: none;
   }
   .contact-chips .follow-from { flex-basis: 100%; }
+  /* 달력 칸: 3개씩 2줄로 반듯하게 */
+  .contact-chips:not(.with-names) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
+  .contact-chips:not(.with-names) .contact-chip { padding: 1px 0; text-align: center; min-width: 0; }
+  .contact-chips:not(.with-names) .follow-from { grid-column: 1 / -1; }
   .contact-chips.with-names { gap: 5px; margin: 8px 0 4px; }
   .contact-chips.with-names .contact-chip { font-size: 13.5px; padding: 4px 8px; border-radius: 8px; }
   .contact-chips.with-names .contact-chip.on::after { font-size: 20px; right: -5px; top: -9px; }
