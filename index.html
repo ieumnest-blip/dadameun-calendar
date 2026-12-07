@@ -2794,6 +2794,7 @@
     <button type="button" class="cat-part-btn" data-part="🟦">🟦 모듈</button>
     <button type="button" class="cat-part-btn" data-part="📟">📟 인버터</button>
     <button type="button" class="cat-part-btn" data-part="🔩">🔩 구조물</button>
+    <button type="button" class="cat-part-btn" data-part="🎛️">🎛️ 저압반</button>
     <button type="button" class="cat-part-btn" data-part="🏗️">🏗️ 양중</button>
     <button type="button" class="cat-part-btn" data-part="📦">📦 기타자재</button>
   </div>
@@ -4242,7 +4243,7 @@ let curMonth = today.getMonth(); // 0-indexed
    입고 일정: contactId / 할일: contactOf(입고 날짜)·contactId·contactChecks */
 const CONTACT_PARTS = [['사업주', '👤'], ['모듈', '🟦'], ['인버터', '📟'], ['구조물', '🔩'], ['저압반', '🎛️'], ['기타자재', '📦']];
 // 입고 일정에 자재 그림을 골라 두면 업체연락도 그 자재만 (사업주는 항상)
-const CONTACT_ALL = [['사업주', '👤'], ['모듈', '🟦'], ['인버터', '📟'], ['구조물', '🔩'], ['양중', '🏗️'], ['저압반', '🎛️'], ['기타자재', '📦']];
+const CONTACT_ALL = [['사업주', '👤'], ['모듈', '🟦'], ['인버터', '📟'], ['구조물', '🔩'], ['저압반', '🎛️'], ['양중', '🏗️'], ['기타자재', '📦']];
 function deliveryPartsOf(title) {
   const t = String(title || '');
   const head = (t.match(/^[^\p{L}\p{N}]+/u) || [''])[0]; // 제목 앞쪽 그림들
@@ -4250,6 +4251,7 @@ function deliveryPartsOf(title) {
   if (head.includes('🟦') || /모듈 입고/.test(t)) out.push('모듈');
   if (head.includes('📟') || /인버터 입고/.test(t)) out.push('인버터');
   if (head.includes('🔩') || /구조물 입고/.test(t)) out.push('구조물');
+  if (head.includes('🎛')) out.push('저압반');
   if (head.includes('🏗')) out.push('양중');
   if (head.includes('📦')) out.push('기타자재');
   return out;
@@ -4284,7 +4286,7 @@ function isMaterialDelivery(it, acc) {
 /* 현장 이름에서 동 구분(_가동, _B동, ,나동)·회사 형태·띄어쓰기를 뺀 "같은 현장" 비교용 이름
    예: "유한회사영가실업_다동" · "유한회사 영가실업_가동" → "영가실업" */
 function contactSiteName(title) {
-  return String(title || '').replace(/^(?:🚚|🟦|🔩|📟|📞|📦|🏗️?|\s)+/u, '').replace(/\s*(자재|모듈|구조물|인버터) 입고.*$/, '').replace(/\s*업체연락$/, '').trim();
+  return String(title || '').replace(/^(?:🚚|🟦|🔩|📟|📞|📦|🎛️?|🏗️?|\s)+/u, '').replace(/\s*(자재|모듈|구조물|인버터) 입고.*$/, '').replace(/\s*업체연락$/, '').trim();
 }
 function contactSiteBase(title) {
   return contactSiteName(title)
@@ -6063,7 +6065,7 @@ function buildMemoItemCard(key, idx, refreshFn) {
       partRow.style.justifyContent = 'center';
       partRow.style.gap = '6px';
       const now = deliveryPartsOf(origTitle);
-      [['🟦', '모듈'], ['📟', '인버터'], ['🔩', '구조물'], ['🏗️', '양중'], ['📦', '기타자재']].forEach(([ic, nm]) => {
+      [['🟦', '모듈'], ['📟', '인버터'], ['🔩', '구조물'], ['🎛️', '저압반'], ['🏗️', '양중'], ['📦', '기타자재']].forEach(([ic, nm]) => {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'cat-part-btn' + (now.includes(nm) ? ' active' : '');
@@ -8611,7 +8613,7 @@ function parseIncomingSheet(XLSX, ws) {
 }
 /* 졸린곰: 엑셀 입고를 현장·날짜별로 "🚚(자재 그림들) 현장 자재 입고" 하나로 합침.
    합친 일정은 importKeys(엑셀 줄 표시들)와 importParts(자재 그림들)를 가짐 */
-const PART_ORDER = ['🟦', '📟', '🔩', '🏗️', '📦'];
+const PART_ORDER = ['🟦', '📟', '🔩', '🎛️', '🏗️', '📦'];
 const KIND_ICON = { '모듈': '🟦', '인버터': '📟' };
 function mergedDeliveryTitle(site, parts) {
   return '🚚' + PART_ORDER.filter((p) => parts.includes(p)).join('') + ' ' + site + ' 자재 입고';
