@@ -8497,9 +8497,53 @@ function parseIncomingSheet(XLSX, ws) {
   }
   return out;
 }
+/* 졸린곰: 엑셀 입고를 현장·날짜별로 "🚚(자재 그림들) 현장 자재 입고" 하나로 합침.
+   합친 일정은 importKeys(엑셀 줄 표시들)와 importParts(자재 그림들)를 가짐 */
+const PART_ORDER = ['🟦', '📟', '🔩', '🏗️', '📦'];
+const KIND_ICON = { '모듈': '🟦', '인버터': '📟' };
+function mergedDeliveryTitle(site, parts) {
+  return '🚚' + PART_ORDER.filter((p) => parts.includes(p)).join('') + ' ' + site + ' 자재 입고';
+}
+function importKeysOf(it) { return it.importKeys || (it.importKey ? [it.importKey] : []); }
+function putMergedImport(dateKey, site, key, kind) {
+  const list = (memos[dateKey] = memos[dateKey] || []);
+  const icon = KIND_ICON[kind] || '📦';
+  const same = list.find((it) => it.importSite === site && it.importKeys);
+  if (same) {
+    if (!same.importKeys.includes(key)) same.importKeys.push(key);
+    if (!same.importParts.includes(icon)) same.importParts.push(icon);
+    same.title = mergedDeliveryTitle(site, same.importParts);
+    same.alarmFired = false;
+    return same;
+  }
+  const c = curCat('입고');
+  const it = { text: '', title: mergedDeliveryTitle(site, [icon]), groupId: null, start: null, end: null,
+    color: c ? c[2] : null, bgColor: c ? c[3] : null, isTodo: false, done: false, alarmTime: null, alarmFired: false,
+    isDday: false, ddayTarget: null, image: null, order: nextOrder(), createdAt: Date.now(),
+    importKey: key, importKeys: [key], importSite: site, importParts: [icon] };
+  list.push(it);
+  addContactTodoFor(dateKey, it);
+  return it;
+}
+// 합친 일정에서 엑셀 줄 하나를 빼냄 (다른 날로 옮길 때). 남는 게 없으면 일정을 지움
+function takeOutImport(found, key) {
+  const it = memos[found.key][found.idx];
+  const keys = importKeysOf(it);
+  if (keys.length <= 1) {
+    memos[found.key].splice(found.idx, 1);
+    if (!memos[found.key].length) delete memos[found.key];
+    return;
+  }
+  const kind = key.split('|').pop();
+  it.importKeys = keys.filter((k) => k !== key);
+  it.importKey = it.importKeys[0];
+  const icon = KIND_ICON[kind] || '📦';
+  if (!it.importKeys.some((k) => (KIND_ICON[k.split('|').pop()] || '📦') === icon)) it.importParts = (it.importParts || []).filter((p) => p !== icon);
+  it.title = mergedDeliveryTitle(it.importSite, it.importParts || []);
+}
 function findImported(importKey) {
   for (const k of Object.keys(memos)) {
-    const idx = memos[k].findIndex((it) => it.importKey === importKey);
+    const idx = memos[k].findIndex((it) => it.importKey === importKey || (it.importKeys && it.importKeys.includes(importKey)));
     if (idx !== -1) return { key: k, idx };
   }
   return null;
@@ -8632,6 +8676,18 @@ function openImportPreview(sheets, noteText) {
   ok.addEventListener('click', () => {
     let added = 0, moved = 0;
     rowsState.filter((st) => st.checked && st.status !== 'same').forEach((st) => {
+      if (currentAccount === '1') {
+        // 졸린곰: 같은 현장·같은 날은 자재 입고 하나로 (옮기는 경우도 새 날짜에서 합쳐짐)
+        if (st.status === 'move') {
+          const f = findImported(st.importKey);
+          if (f) takeOutImport(f, st.importKey);
+          moved++;
+        } else {
+          added++;
+        }
+        putMergedImport(st.date, st.name, st.importKey, st.kind);
+        return;
+      }
       if (st.status === 'move') {
         // 완료·배경색 등은 그대로 두고 날짜만 옮김 (글자색은 고른 색이 있으면 그 색으로)
         const [it] = memos[st.found.key].splice(st.found.idx, 1);
