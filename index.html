@@ -3457,7 +3457,7 @@ function addContactTodosToExisting(acc, flagKey) {
       }));
       // 이미 따로따로 만들어진 같은 현장·같은 날 할일도 하나로 합침
       const before = JSON.stringify(obj);
-      reconcileContactTodos(obj);
+      reconcileContactTodos(obj, acc);
       if (JSON.stringify(obj) !== before) n++;
       if (n) {
         localStorage.setItem(key, JSON.stringify(obj));
@@ -4182,8 +4182,8 @@ function makeContactTodo(deliveryKey, item, list) {
   const site = contactSiteName(item.title).replace(/[_\s,]+[^_\s,]{0,3}동([,\s&]*[^_\s,]{0,3}동)*$/, '');
   return {
     text: CONTACT_TEXT, title: '📞 ' + (site ? site + ' ' : '') + '업체연락', groupId: null, start: null, end: null,
-    // 입고 일정과 같은 색 (입고 일정에 색이 없으면 연한 노랑)
-    color: item.color || '#6b4e00', bgColor: item.bgColor || '#fff3cd', contactAutoBg: item.bgColor || '#fff3cd',
+    // 색은 저장할 때 맞춰짐 (졸린곰: 입고 일정과 같은 색 / 고민곰: 연한 노랑)
+    color: '#6b4e00', bgColor: '#fff3cd', contactAutoBg: '#fff3cd',
     isTodo: true, done: false,
     contactOf: deliveryKey, contactOfs: [deliveryKey], contactId: fid, contactSite: contactSiteBase(item.title), contactChecks: {},
     order: (list || []).reduce((mx, it) => Math.max(mx, it.order || 0), 0) + 1, createdAt: Date.now()
@@ -4210,8 +4210,9 @@ function addContactTodoFor(deliveryKey, item) {
    입고 일정을 다 지우면 할일도 지움. 할일만 지운 경우엔 다시 만들지 않음.
    (할일을 손으로 다른 날로 옮긴 건 그대로 둠 - 입고 날짜가 바뀔 때만 다시 계산)
    같은 날 같은 현장 할일이 두 개 이상 있으면 하나로 합침(체크한 건 합쳐서 유지) */
-function reconcileContactTodos(obj) {
+function reconcileContactTodos(obj, acc) {
   obj = obj || memos;
+  acc = acc || currentAccount;
   const rm = (k, it) => { obj[k] = (obj[k] || []).filter((x) => x !== it); if (!obj[k].length) delete obj[k]; };
   const origins = new Map(), todos = new Map();
   Object.keys(obj).forEach((k) => (obj[k] || []).forEach((it) => {
@@ -4246,8 +4247,12 @@ function reconcileContactTodos(obj) {
     it.contactOfs = dates;
     // 색은 (맨 먼저 들어오는) 입고 일정과 같게. 할일 색을 손으로 바꿔 둔 경우만 그대로 둠
     const first = os.slice().sort((a, b) => (a.k < b.k ? -1 : 1))[0].it;
+    // (졸린곰만. 고민곰은 원래 연한 노랑 그대로)
     const auto = it.contactAutoBg !== undefined ? it.bgColor === it.contactAutoBg : it.bgColor === '#fff3cd';
-    if (auto && first.bgColor) { it.bgColor = first.bgColor; it.color = first.color || it.color; it.contactAutoBg = first.bgColor; }
+    if (auto) {
+      if (acc === '1' && first.bgColor) { it.bgColor = first.bgColor; it.color = first.color || it.color; it.contactAutoBg = first.bgColor; }
+      else if (acc !== '1') { it.bgColor = '#fff3cd'; it.color = '#6b4e00'; it.contactAutoBg = '#fff3cd'; }
+    }
     // 할일 제목은 동 구분 없이 현장 이름만 (예: 📞 유한회사영가실업 업체연락)
     const nm = contactSiteName(it.title).replace(/[_\s,]+[^_\s,]{0,3}동([,\s&]*[^_\s,]{0,3}동)*$/, '');
     if (nm) it.title = '📞 ' + nm + ' 업체연락';
