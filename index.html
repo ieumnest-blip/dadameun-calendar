@@ -1706,6 +1706,32 @@
     background: #f5f8fa;
     margin-bottom: 10px;
   }
+  .search-mark-btn {
+    display: block; width: 100%; margin: 8px 0 10px; padding: 9px 12px; border-radius: 10px; cursor: pointer;
+    font-family: inherit; font-size: 15px; font-weight: bold; border: 1px solid #f0a060; background: #fff3e6; color: #a34d00;
+  }
+  /* 검색어 달력 표시: 맞는 일정은 주황 테두리로 반짝, 나머지는 흐리게 */
+  .month-block .search-dim { opacity: 0.25; }
+  .month-block .search-hit {
+    outline: 2.5px solid #ff7a00 !important; outline-offset: 1px;
+    box-shadow: 0 0 0 4px rgba(255, 140, 0, 0.28) !important; position: relative; z-index: 2;
+  }
+  .month-block td.search-hit-cell .day-num { background: #ffe08a; border-radius: 8px; }
+  .month-block .search-current { animation: searchPulse 0.7s ease-in-out 3; }
+  @keyframes searchPulse { 50% { box-shadow: 0 0 0 9px rgba(255, 122, 0, 0.45) !important; transform: scale(1.06); } }
+  .search-mark-bar {
+    position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    z-index: 5000; display: flex; align-items: center; gap: 8px; white-space: nowrap;
+    background: #33414d; color: #fff; border-radius: 999px; padding: 8px 10px 8px 16px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25); font-size: 15px; max-width: calc(100vw - 20px);
+  }
+  .search-mark-bar.hidden { display: none; }
+  .search-mark-bar .smb-q { overflow: hidden; text-overflow: ellipsis; max-width: 40vw; }
+  .search-mark-bar .smb-count { color: #ffd08a; }
+  .search-mark-bar button {
+    font-family: inherit; font-size: 15px; cursor: pointer; border: none; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.15); color: #fff; width: 34px; height: 34px; touch-action: manipulation;
+  }
   .search-result-item {
     background: #fff; border: 1px solid #dbe4ea;
     border-radius: 12px; padding: 10px 12px; margin-bottom: 8px;
@@ -2870,9 +2896,19 @@
   <div class="modal">
     <h3>🔍 검색</h3>
     <input type="text" id="searchInput" class="search-input" placeholder="찾을 내용을 입력하세요">
+    <button type="button" id="searchMarkBtn" class="search-mark-btn">📍 달력에 표시하기</button>
     <div id="searchResults"></div>
     <button class="close-btn" id="searchClose">닫기</button>
   </div>
+</div>
+
+<!-- 검색어를 달력에 표시하는 동안 아래에 뜨는 막대: 몇 개 찾았는지, 이전/다음, 끄기 -->
+<div class="search-mark-bar hidden" id="searchMarkBar">
+  <span class="smb-q">🔍 <b id="smbQuery"></b></span>
+  <span class="smb-count" id="smbCount"></span>
+  <button type="button" id="smbPrev" title="이전">◀</button>
+  <button type="button" id="smbNext" title="다음">▶</button>
+  <button type="button" id="smbClose" title="표시 끄기">✕</button>
 </div>
 
 <div class="modal-bg" id="pickerBg">
@@ -6188,13 +6224,131 @@ function renderSearchResults(query) {
     row.appendChild(textEl);
     row.addEventListener('click', () => {
       document.getElementById('searchBg').classList.remove('show');
-      const [y, m] = hit.dateKey.split('-').map(Number);
+      // 누른 결과로 가면서, 같은 검색어에 맞는 다른 일정도 달력에 같이 표시
+      startSearchMarks(query, hit.dateKey, hit.item);
       selectDate(hit.dateKey);
-      selectMonth(y, m - 1, true);
     });
     results.appendChild(row);
   });
 }
+/* ===== 검색어를 달력에 표시 =====
+   맞는 일정·기간 막대는 주황 테두리로 강조, 나머지는 흐리게. 아래 막대에서 ◀ ▶ 로 하나씩 찾아가고 ✕ 로 끔 */
+let searchMark = null; // { q, hits: [{k, item}], cur }
+function searchMatches(it, q) {
+  return !!q && ((it.title && it.title.toLowerCase().includes(q)) || (it.text && it.text.toLowerCase().includes(q)));
+}
+function startSearchMarks(query, focusKey, focusItem) {
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return;
+  const hits = [];
+  const seenGroups = new Set();
+  Object.keys(memos).sort().forEach((k) => (memos[k] || []).forEach((it) => {
+    if (!searchMatches(it, q)) return;
+    if (it.groupId) { if (seenGroups.has(it.groupId)) return; seenGroups.add(it.groupId); }
+    hits.push({ k, item: it });
+  }));
+  let cur = 0;
+  if (focusItem) {
+    const i = hits.findIndex((h) => h.item === focusItem || (focusItem.groupId && h.item.groupId === focusItem.groupId));
+    if (i >= 0) cur = i;
+  } else {
+    // 오늘 이후 첫 일정부터 (없으면 맨 마지막)
+    const tk = keyOf(today.getFullYear(), today.getMonth(), today.getDate());
+    const i = hits.findIndex((h) => h.k >= tk);
+    cur = i >= 0 ? i : Math.max(0, hits.length - 1);
+  }
+  searchMark = { q, raw: String(query).trim(), hits, cur };
+  document.getElementById('smbQuery').textContent = searchMark.raw;
+  document.getElementById('searchMarkBar').classList.remove('hidden');
+  goSearchMark(cur);
+}
+function stopSearchMarks() {
+  searchMark = null;
+  document.getElementById('searchMarkBar').classList.add('hidden');
+  applySearchMarks();
+}
+function goSearchMark(i) {
+  if (!searchMark) return;
+  const n = searchMark.hits.length;
+  document.getElementById('smbCount').textContent = n ? `${i + 1} / ${n}` : '없음';
+  if (!n) { applySearchMarks(); return; }
+  searchMark.cur = (i + n) % n;
+  document.getElementById('smbCount').textContent = `${searchMark.cur + 1} / ${n}`;
+  const h = searchMark.hits[searchMark.cur];
+  const [y, m] = h.k.split('-').map(Number);
+  if (y !== curYear) selectMonth(y, m - 1, true); else { curMonth = m - 1; scrollToMonth(y, m - 1, true); }
+  setTimeout(() => {
+    applySearchMarks();
+    const el = findSearchMarkEl(h);
+    if (el) {
+      el.classList.add('search-current');
+      el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
+      setTimeout(() => el.classList.remove('search-current'), 2200);
+    }
+  }, 350);
+}
+function findSearchMarkEl(h) {
+  const td = document.querySelector('.month-block td[data-date="' + h.k + '"]');
+  if (!td) return null;
+  const idx = (memos[h.k] || []).indexOf(h.item);
+  if (h.item.groupId) {
+    return [...document.querySelectorAll('.month-block .range-line-label')].find((l) => {
+      const it = (memos[l.dataset.date] || [])[Number(l.dataset.idx)];
+      return it && it.groupId === h.item.groupId;
+    }) || null;
+  }
+  return td.querySelector('.memo-preview[data-idx="' + idx + '"]');
+}
+function applySearchMarks() {
+  const q = searchMark ? searchMark.q : '';
+  document.querySelectorAll('.month-block .search-hit, .month-block .search-dim, .month-block .search-hit-cell').forEach((el) => {
+    el.classList.remove('search-hit', 'search-dim', 'search-hit-cell');
+  });
+  if (!q) return;
+  document.querySelectorAll('.month-block td[data-date]').forEach((td) => {
+    const items = memos[td.dataset.date] || [];
+    td.querySelectorAll('.memo-preview').forEach((p) => {
+      const it = items[Number(p.dataset.idx)];
+      const ok = it && searchMatches(it, q);
+      p.classList.add(ok ? 'search-hit' : 'search-dim');
+      if (ok) td.classList.add('search-hit-cell');
+    });
+  });
+  document.querySelectorAll('.month-block .range-line-label').forEach((l) => {
+    const it = (memos[l.dataset.date] || [])[Number(l.dataset.idx)];
+    const ok = it && searchMatches(it, q);
+    l.classList.add(ok ? 'search-hit' : 'search-dim');
+    const wrap = l.closest('.range-line');
+    if (wrap && !ok) wrap.classList.add('search-dim');
+  });
+}
+// 달력이 다시 그려질 때(달 이동·일정 수정 등)마다 표시를 다시 입힘
+(function watchCalendarForMarks() {
+  const wrap = document.getElementById('calendarWrap');
+  if (!wrap) return;
+  let pending = false;
+  new MutationObserver(() => {
+    if (!searchMark || pending) return;
+    pending = true;
+    requestAnimationFrame(() => { pending = false; applySearchMarks(); });
+  }).observe(wrap, { childList: true, subtree: true });
+})();
+document.getElementById('searchMarkBtn').addEventListener('click', () => {
+  const q = document.getElementById('searchInput').value;
+  if (!q.trim()) { document.getElementById('searchInput').focus(); return; }
+  document.getElementById('searchBg').classList.remove('show');
+  startSearchMarks(q);
+});
+document.getElementById('searchInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); document.getElementById('searchMarkBtn').click(); }
+});
+document.getElementById('smbPrev').addEventListener('click', () => searchMark && goSearchMark(searchMark.cur - 1));
+document.getElementById('smbNext').addEventListener('click', () => searchMark && goSearchMark(searchMark.cur + 1));
+document.getElementById('smbClose').addEventListener('click', stopSearchMarks);
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && searchMark && !document.querySelector('.modal-bg.show')) stopSearchMarks();
+});
+
 document.getElementById('searchBtn').addEventListener('click', () => {
   document.getElementById('searchBg').classList.add('show');
   document.getElementById('searchInput').value = '';
