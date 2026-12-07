@@ -4344,6 +4344,34 @@ function linkOrCreateContact(obj, deliveryKey, item) {
   }
   list.push(makeContactTodo(deliveryKey, item, list));
 }
+/* 기간 일정의 입고일(📦 입고일) → 업체연락 할일과 이어 줄 "가상 입고 일정"
+   제목은 🚚(자재 그림) 현장 자재 입고 모양으로 만들어서 보통 입고 일정과 똑같이 다룸 */
+function subDeliveryOrigins(obj) {
+  const groups = new Map(); // groupId → { item, subs: { 날짜 → [같은 입고일 복사본들] } }
+  Object.keys(obj).forEach((k) => (obj[k] || []).forEach((it) => {
+    if (!it || !it.groupId || !it.subDeliveries || !it.subDeliveries.length) return;
+    let g = groups.get(it.groupId);
+    if (!g) { g = { item: it, subs: new Map() }; groups.set(it.groupId, g); }
+    it.subDeliveries.forEach((s) => {
+      if (!s || !s.d) return;
+      if (!g.subs.has(s.d)) g.subs.set(s.d, []);
+      g.subs.get(s.d).push(s);
+    });
+  }));
+  const out = [];
+  groups.forEach((g) => {
+    const name = String(g.item.title || firstLine(g.item.text) || '').replace(/^[^\p{L}\p{N}(\[]+/u, '')
+      .split(/\s+/).filter((w) => w && !/\d/.test(w)).join(' ').trim();
+    g.subs.forEach((copies, d) => {
+      const s = copies[0];
+      out.push({
+        k: d, copies,
+        it: { title: '🚚' + SUB_PARTS().filter((x) => (s.p || []).includes(x)).join('') + ' ' + name + ' 자재 입고', color: g.item.color || null, bgColor: g.item.bgColor || null, contactId: s.cid || undefined, _sub: true }
+      });
+    });
+  });
+  return out;
+}
 function addContactTodoFor(deliveryKey, item) {
   linkOrCreateContact(memos, deliveryKey, item);
 }
@@ -4356,6 +4384,12 @@ function reconcileContactTodos(obj, acc) {
   acc = acc || currentAccount;
   const rm = (k, it) => { obj[k] = (obj[k] || []).filter((x) => x !== it); if (!obj[k].length) delete obj[k]; };
   const origins = new Map(), todos = new Map();
+  const subOs = subDeliveryOrigins(obj);
+  subOs.forEach((o) => {
+    if (!o.it.contactId) return;
+    if (!origins.has(o.it.contactId)) origins.set(o.it.contactId, []);
+    origins.get(o.it.contactId).push({ k: o.k, it: o.it });
+  });
   Object.keys(obj).forEach((k) => (obj[k] || []).forEach((it) => {
     if (!it || !it.contactId) return;
     if (it.contactOf) {
@@ -4407,6 +4441,8 @@ function reconcileContactTodos(obj, acc) {
     }
   });
   origins.forEach((os, id) => { if (!todos.has(id)) os.forEach((o) => delete o.it.contactId); });
+  // 기간 입고일: 합쳐지거나 지워진 결과를 기간의 모든 날짜 칸 복사본에 똑같이 적어 둠
+  subOs.forEach((o) => o.copies.forEach((s) => { if (o.it.contactId) s.cid = o.it.contactId; else delete s.cid; }));
 }
 function toggleContactPart(key, idx, part) {
   const it = memos[key] && memos[key][idx];
@@ -5246,9 +5282,17 @@ function setGroupSubDeliveries(groupId, list, key, idx) {
   const clean = list.filter((s) => s && s.d && s.p && s.p.length).sort((a, b) => a.d.localeCompare(b.d));
   Object.keys(memos).forEach((k) => (memos[k] || []).forEach((it) => {
     if (it.groupId !== groupId) return;
-    if (clean.length) it.subDeliveries = clean.map((s) => ({ d: s.d, p: s.p.slice() }));
+    if (clean.length) it.subDeliveries = clean.map((s) => Object.assign({ d: s.d, p: s.p.slice() }, s.cid ? { cid: s.cid } : {}, s.isNew ? { isNew: true } : {}));
     else delete it.subDeliveries;
   }));
+  // 새로 넣은 입고일(오늘 이후)은 평일 2일 전에 업체연락 할일을 만듦 (같은 날 같은 현장이면 하나로 묶임)
+  const now = new Date(), today = keyOf(now.getFullYear(), now.getMonth(), now.getDate());
+  subDeliveryOrigins(memos).forEach((o) => {
+    if (o.it.contactId || o.k < today || !o.copies.some((s) => s.isNew)) return;
+    linkOrCreateContact(memos, o.k, o.it);
+    o.copies.forEach((s) => { s.cid = o.it.contactId; });
+  });
+  Object.keys(memos).forEach((k) => (memos[k] || []).forEach((it) => (it.subDeliveries || []).forEach((s) => delete s.isNew)));
   saveMemos();
   renderCalendar();
   refreshMemoPopup(key, idx);
@@ -6376,10 +6420,10 @@ function buildMemoItemCard(key, idx, refreshFn) {
         if (field.value < item.start || field.value > item.end) { alert('기간 안의 날짜를 골라주세요.'); return; }
         if (!pick.length) { alert('들어오는 자재를 하나 이상 골라주세요.'); return; }
         // 같은 날짜가 이미 있으면 자재를 합침
-        const cur = (item.subDeliveries || []).map((x) => ({ d: x.d, p: x.p.slice() }));
+        const cur = (item.subDeliveries || []).map((x) => Object.assign({ d: x.d, p: x.p.slice() }, x.cid ? { cid: x.cid } : {}));
         const same = cur.find((x) => x.d === field.value);
         if (same) same.p = SUB_PARTS().filter((x) => same.p.includes(x) || pick.includes(x));
-        else cur.push({ d: field.value, p: SUB_PARTS().filter((x) => pick.includes(x)) });
+        else cur.push({ d: field.value, p: SUB_PARTS().filter((x) => pick.includes(x)), isNew: true });
         setGroupSubDeliveries(item.groupId, cur, key, idx);
       });
       const cancelBtn = document.createElement('button');
