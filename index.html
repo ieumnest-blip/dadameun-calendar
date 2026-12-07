@@ -833,6 +833,18 @@
     pointer-events: auto;
     cursor: pointer;
   }
+  /* 기간 일정 입고일 스티커: 말풍선 아래 테두리에 반쯤 걸쳐서 그 날짜 칸 가운데에 붙음 */
+  .range-sticker-row { position: relative; height: 12px; margin: 0 6px; pointer-events: none; }
+  .range-sticker {
+    position: absolute; top: -11px; transform: translateX(-50%); white-space: nowrap;
+    font-size: 19px; line-height: 1; pointer-events: auto; cursor: pointer;
+    filter: drop-shadow(1.2px 0 0 #fff) drop-shadow(-1.2px 0 0 #fff) drop-shadow(0 1.2px 0 #fff) drop-shadow(0 -1.2px 0 #fff) drop-shadow(0 1.5px 1.5px rgba(0,0,0,.35));
+  }
+  .range-sticker .mod-ico { margin: 0; }
+  .sub-dlv-list { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
+  .sub-dlv-item { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+  .sub-dlv-item button { margin-left: auto; }
+  .sub-dlv-parts { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 6px 0; }
   .range-extra {
     position: relative;
 
@@ -4834,6 +4846,25 @@ function buildMonthBlock(year, month) {
             label.textContent = seg.item.isTodo ? todoPrefix + (seg.item.title || firstLine(seg.item.text)) : (seg.item.title || firstLine(seg.item.text));
             if (todoTextClass(seg.item)) label.classList.add(todoTextClass(seg.item));
             wrap.appendChild(label);
+            // 입고일 스티커 (이 주 줄에 들어가는 날짜만)
+            const subs = (seg.item.subDeliveries || []).filter((s) => s && s.d >= seg.startK && s.d <= seg.endK && s.p && s.p.length);
+            if (subs.length) {
+              const srow = document.createElement('div');
+              srow.className = 'range-sticker-row';
+              const s0 = keyToDate(seg.startK);
+              subs.forEach((s) => {
+                const off = Math.round((keyToDate(s.d) - s0) / 864e5);
+                const st = document.createElement('span');
+                st.className = 'range-sticker';
+                st.style.left = ((off + 0.5) / seg.length * 100) + '%';
+                st.textContent = SUB_PARTS().filter((x) => s.p.includes(x)).join('');
+                st.title = Number(s.d.slice(5, 7)) + '/' + Number(s.d.slice(8)) + ' ' + SUB_PARTS().filter((x) => s.p.includes(x)).map((x) => subPartName(x)).join('·') + ' 입고';
+                const lk = seg.startK, li = label.dataset.idx;
+                st.addEventListener('click', (e) => { e.stopPropagation(); openItemPopup(lk, Number(li), st); });
+                srow.appendChild(st);
+              });
+              wrap.appendChild(srow);
+            }
             // seg 변수는 이 forEach 반복이 진행되면서 계속 재사용/변경되므로, 길게 누르기가
             // 실제로 발동하는(나중) 시점에 엉뚱한 값을 읽지 않도록 지금 값을 따로 붙잡아둠.
             const segItemForMove = seg.item;
@@ -5206,6 +5237,22 @@ function applyFollowDate(key, idx, dateKey) {
   renderCalendar();
   updateDdayWidget();
   refreshMemoPopup(key, idx);
+}
+
+/* 기간 일정의 입고일 목록을 그 기간의 모든 날짜 칸에 똑같이 저장 */
+function SUB_PARTS() { return ['🟦', '📟', '🔩', '🎛️', '🏗️', '📦']; }
+function subPartName(x) { return { '🟦': '모듈', '📟': '인버터', '🔩': '구조물', '🎛️': '저압반', '🏗️': '양중', '📦': '기타자재' }[x] || ''; }
+function setGroupSubDeliveries(groupId, list, key, idx) {
+  const clean = list.filter((s) => s && s.d && s.p && s.p.length).sort((a, b) => a.d.localeCompare(b.d));
+  Object.keys(memos).forEach((k) => (memos[k] || []).forEach((it) => {
+    if (it.groupId !== groupId) return;
+    if (clean.length) it.subDeliveries = clean.map((s) => ({ d: s.d, p: s.p.slice() }));
+    else delete it.subDeliveries;
+  }));
+  saveMemos();
+  renderCalendar();
+  refreshMemoPopup(key, idx);
+  setTimeout(() => { const b = document.querySelector('.memo-inline-editor-입고일'); if (!b) { const btn = [...document.querySelectorAll('#itemBg button')].find((x) => x.textContent.startsWith('📦 입고일')); if (btn) btn.click(); } }, 0);
 }
 
 /* 기간(그룹) 하나를 새 시작~종료일로 통째로 옮김 (내용/색상 등은 그대로 유지) */
@@ -6264,6 +6311,87 @@ function buildMemoItemCard(key, idx, refreshFn) {
     editPeriodBtn.textContent = '기간수정';
     editPeriodBtn.addEventListener('click', () => openPeriodEditor(item.start, item.end, (st, en) => applyMemoPeriod(key, idx, st, en)));
     actions.appendChild(editPeriodBtn);
+    // 📦 입고일: 기간 안에 모듈·구조물·저압반 등이 들어오는 날을 넣으면 기간 막대 아래에 스티커로 붙음
+    const subBtn = document.createElement('button');
+    const subCnt = (item.subDeliveries || []).length;
+    subBtn.textContent = '📦 입고일' + (subCnt ? ' ' + subCnt : '');
+    subBtn.title = '기간 안에 자재가 들어오는 날을 넣으면 달력 기간 막대에 스티커로 붙어요';
+    subBtn.addEventListener('click', () => {
+      const existing = div.querySelector('.memo-inline-editor-입고일');
+      if (existing) { existing.remove(); return; }
+      closeInlineExtras();
+      const wrap = document.createElement('div');
+      wrap.className = 'memo-inline-editor memo-inline-editor-입고일';
+      const list = document.createElement('div');
+      list.className = 'sub-dlv-list';
+      (item.subDeliveries || []).slice().sort((a, b) => a.d.localeCompare(b.d)).forEach((s) => {
+        const row = document.createElement('div');
+        row.className = 'sub-dlv-item';
+        const txt = document.createElement('span');
+        txt.textContent = Number(s.d.slice(5, 7)) + '/' + Number(s.d.slice(8)) + '  ' + SUB_PARTS().filter((x) => s.p.includes(x)).join('') + ' ' + SUB_PARTS().filter((x) => s.p.includes(x)).map((x) => subPartName(x)).join('·');
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'btn-inline-cancel';
+        del.textContent = '지우기';
+        del.addEventListener('click', () => setGroupSubDeliveries(item.groupId, (item.subDeliveries || []).filter((x) => x !== s), key, idx));
+        row.append(txt, del);
+        list.appendChild(row);
+      });
+      wrap.appendChild(list);
+      const row = document.createElement('div');
+      row.className = 'memo-inline-editor-row';
+      const f = document.createElement('div');
+      f.className = 'memo-inline-editor-datefield';
+      const lab = document.createElement('label');
+      lab.textContent = '입고일';
+      const field = document.createElement('input');
+      field.type = 'date';
+      field.className = 'memo-inline-editor-field';
+      field.min = item.start; field.max = item.end;
+      field.value = (key >= item.start && key <= item.end) ? key : item.start;
+      f.append(lab, field);
+      row.appendChild(f);
+      wrap.appendChild(row);
+      const parts = document.createElement('div');
+      parts.className = 'sub-dlv-parts';
+      SUB_PARTS().forEach((ic) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'cat-part-btn';
+        b.dataset.part = ic;
+        b.textContent = ic + ' ' + subPartName(ic);
+        b.addEventListener('click', (e) => { e.stopPropagation(); b.classList.toggle('active'); });
+        parts.appendChild(b);
+      });
+      wrap.appendChild(parts);
+      const actionsRow = document.createElement('div');
+      actionsRow.className = 'memo-inline-editor-actions';
+      const saveBtn = document.createElement('button');
+      saveBtn.type = 'button';
+      saveBtn.className = 'btn-inline-save';
+      saveBtn.textContent = '입고일 넣기';
+      saveBtn.addEventListener('click', () => {
+        const pick = [...parts.querySelectorAll('.cat-part-btn.active')].map((b) => b.dataset.part);
+        if (!field.value) { alert('입고일을 골라주세요.'); return; }
+        if (field.value < item.start || field.value > item.end) { alert('기간 안의 날짜를 골라주세요.'); return; }
+        if (!pick.length) { alert('들어오는 자재를 하나 이상 골라주세요.'); return; }
+        // 같은 날짜가 이미 있으면 자재를 합침
+        const cur = (item.subDeliveries || []).map((x) => ({ d: x.d, p: x.p.slice() }));
+        const same = cur.find((x) => x.d === field.value);
+        if (same) same.p = SUB_PARTS().filter((x) => same.p.includes(x) || pick.includes(x));
+        else cur.push({ d: field.value, p: SUB_PARTS().filter((x) => pick.includes(x)) });
+        setGroupSubDeliveries(item.groupId, cur, key, idx);
+      });
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'btn-inline-cancel';
+      cancelBtn.textContent = '닫기';
+      cancelBtn.addEventListener('click', () => wrap.remove());
+      actionsRow.append(saveBtn, cancelBtn);
+      wrap.appendChild(actionsRow);
+      div.appendChild(wrap);
+    });
+    actions.appendChild(subBtn);
   } else {
     // 하루짜리 일정을 여러 날에 걸친 기간 일정으로 바꾸기
     const toRangeBtn = document.createElement('button');
