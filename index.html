@@ -3466,9 +3466,39 @@ function addContactTodosToExisting(acc, flagKey) {
   } catch (e) { /* 실패하면 다음에 다시 시도 */ }
 }
 // 1회만: 이미 있는 입고 일정(오늘 이후)에도 붙임 - 고민곰 자재 입고 / 졸린곰 모듈 입고
+/* 1회만: 졸린곰에서 모듈 그림(🟦)으로 시작하는데 "모듈 입고" 글자가 없는 일정에 고민곰처럼 뒤에 " 모듈 입고" 를 붙임 */
+function addModuleSuffixToTitles() {
+  const flag = 'yearlyCalendarModuleSuffixFix1';
+  if (localStorage.getItem(flag)) return;
+  const pulled = Object.keys(sessionStorage).some((k) => k.startsWith('dadameunCloudPulled_'));
+  if (location.protocol !== 'file:' && typeof firebase !== 'undefined' && !pulled) return;
+  try {
+    const key = storageKeyFor('1');
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      const obj = JSON.parse(raw);
+      let n = 0;
+      Object.keys(obj).forEach((k) => (obj[k] || []).forEach((it) => {
+        if (!it || it.groupId) return;
+        // 엑셀에서 모듈로 들어왔는데 아직 🚚 로 되어 있는 것도 모듈 그림으로
+        if (/\|모듈$/.test(it.importKey || '') && /^🚚/.test(it.title || '')) { it.title = it.title.replace(/^🚚/, '🟦'); n++; }
+        if (/^🟦/.test(it.title || '') && !/모듈 입고/.test(it.title || '')) {
+          it.title = it.title.replace(/\s+$/, '') + ' 모듈 입고'; n++;
+        }
+      }));
+      if (n) {
+        localStorage.setItem(key, JSON.stringify(obj));
+        if (currentAccount === '1') { memos = loadMemosFor('1'); renderCalendar(); if (typeof renderSelectedAgenda === 'function') renderSelectedAgenda(); }
+        if (typeof cloudDocRef !== 'undefined' && cloudDocRef) pushToCloud(); else pinkFixNeedsPush = true;
+      }
+    }
+    localStorage.setItem(flag, '1');
+  } catch (e) { /* 실패하면 다음에 다시 시도 */ }
+}
 setTimeout(() => {
+  addModuleSuffixToTitles();
   addContactTodosToExisting('2', CONTACT_FIX_KEY);
-  addContactTodosToExisting('1', 'yearlyCalendarContactTodoFix1_acc1');
+  addContactTodosToExisting('1', 'yearlyCalendarContactTodoFix2_acc1'); // 모듈 입고 알아보는 조건을 넓혀서 한 번 더
 }, 0);
 let memos = loadMemosFor(currentAccount);
 
@@ -4121,7 +4151,10 @@ function isMaterialDelivery(it, acc) {
   // 고민곰: 🚚 … 자재 입고 / 졸린곰: 모듈 그림(🟦)·🚚 … 모듈 입고
   if (!it || it.groupId || it.contactOf) return false;
   const t = it.title || '';
-  if ((acc || currentAccount) === '1') return /^(🟦|🚚)/.test(t) && /모듈 입고/.test(t);
+  // 졸린곰: 제목 끝에 "모듈 입고" 가 없어도(현장 이름만 써 둔 경우) 모듈 그림으로 시작하거나 엑셀에서 모듈로 들어온 일정이면 모듈 입고로 봄
+  if ((acc || currentAccount) === '1') {
+    return /^🟦/.test(t) || (/^🚚/.test(t) && /모듈 입고/.test(t)) || /\|모듈$/.test(it.importKey || '');
+  }
   return /^🚚/.test(t) && /자재 입고/.test(t);
 }
 function makeContactTodo(deliveryKey, item, list) {
