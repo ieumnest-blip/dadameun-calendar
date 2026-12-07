@@ -3434,15 +3434,15 @@ const STRUCT_ICON_FIX_KEY = 'yearlyCalendarStructIconFix1';
     pinkFixNeedsPush = true;
   } catch (e) { /* 실패하면 다음에 다시 시도 */ }
 })();
-/* 1회만: 고민곰에 이미 들어 있는 자재 입고 일정(오늘 이후)에도 업체 연락 할일을 붙임 */
+/* 이미 들어 있는 입고 일정(오늘 이후)에도 업체 연락 할일을 붙임 */
 const CONTACT_FIX_KEY = 'yearlyCalendarContactTodoFix1';
 // 공휴일 목록 등이 다 준비된 뒤(스크립트 끝난 다음)에 실행
-setTimeout(function addContactTodosToExisting() {
-  if (localStorage.getItem(CONTACT_FIX_KEY)) return;
+function addContactTodosToExisting(acc, flagKey) {
+  if (localStorage.getItem(flagKey)) return;
   const pulled = Object.keys(sessionStorage).some((k) => k.startsWith('dadameunCloudPulled_'));
   if (location.protocol !== 'file:' && typeof firebase !== 'undefined' && !pulled) return;
   try {
-    const key = storageKeyFor('2');
+    const key = storageKeyFor(acc);
     const raw = localStorage.getItem(key);
     if (raw) {
       const obj = JSON.parse(raw);
@@ -3450,7 +3450,7 @@ setTimeout(function addContactTodosToExisting() {
       const todayK = keyOf(t.getFullYear(), t.getMonth(), t.getDate());
       let n = 0;
       Object.keys(obj).filter((k) => k >= todayK).forEach((k) => (obj[k] || []).slice().forEach((it) => {
-        if (!isMaterialDelivery(it) || it.contactId) return;
+        if (!isMaterialDelivery(it, acc) || it.contactId) return;
         const tk = workdaysBefore(k, 2);
         const list = (obj[tk] = obj[tk] || []);
         list.push(makeContactTodo(k, it, list));
@@ -3458,12 +3458,17 @@ setTimeout(function addContactTodosToExisting() {
       }));
       if (n) {
         localStorage.setItem(key, JSON.stringify(obj));
-        if (currentAccount === '2') { memos = loadMemosFor('2'); renderCalendar(); if (typeof renderSelectedAgenda === 'function') renderSelectedAgenda(); }
+        if (currentAccount === acc) { memos = loadMemosFor(acc); renderCalendar(); if (typeof renderSelectedAgenda === 'function') renderSelectedAgenda(); }
         if (typeof cloudDocRef !== 'undefined' && cloudDocRef) pushToCloud(); else pinkFixNeedsPush = true;
       }
     }
-    localStorage.setItem(CONTACT_FIX_KEY, '1');
+    localStorage.setItem(flagKey, '1');
   } catch (e) { /* 실패하면 다음에 다시 시도 */ }
+}
+// 1회만: 이미 있는 입고 일정(오늘 이후)에도 붙임 - 고민곰 자재 입고 / 졸린곰 모듈 입고
+setTimeout(() => {
+  addContactTodosToExisting('2', CONTACT_FIX_KEY);
+  addContactTodosToExisting('1', 'yearlyCalendarContactTodoFix1_acc1');
 }, 0);
 let memos = loadMemosFor(currentAccount);
 
@@ -4095,7 +4100,7 @@ const today = new Date();
 let curYear = today.getFullYear();
 let curMonth = today.getMonth(); // 0-indexed
 
-/* ===== 자재 입고 → 업체 연락 할일 (고민곰) =====
+/* ===== 입고 → 업체 연락 할일 (고민곰: 자재 입고 / 졸린곰: 모듈 입고) =====
    자재 입고 일정(🚚 … 자재 입고)마다 평일 기준 2일 전(토·일·공휴일 건너뜀)에
    "📞 현장 업체연락" 할일을 만들고, 모듈·인버터·구조물·저압반·기타자재를 하나씩 체크할 수 있게 함.
    입고 일정: contactId / 할일: contactOf(입고 날짜)·contactId·contactChecks */
@@ -4112,14 +4117,18 @@ function workdaysBefore(key, n) {
   while (left > 0) { d.setDate(d.getDate() - 1); if (isWorkday(d)) left--; }
   return keyOf(d.getFullYear(), d.getMonth(), d.getDate());
 }
-function isMaterialDelivery(it) {
-  return !!it && !it.groupId && !it.contactOf && /^🚚/.test(it.title || '') && /자재 입고/.test(it.title || '');
+function isMaterialDelivery(it, acc) {
+  // 고민곰: 🚚 … 자재 입고 / 졸린곰: 모듈 그림(🟦)·🚚 … 모듈 입고
+  if (!it || it.groupId || it.contactOf) return false;
+  const t = it.title || '';
+  if ((acc || currentAccount) === '1') return /^(🟦|🚚)/.test(t) && /모듈 입고/.test(t);
+  return /^🚚/.test(t) && /자재 입고/.test(t);
 }
 function makeContactTodo(deliveryKey, item, list) {
   const fid = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   item.contactId = fid;
   // 제목에서 🚚 와 "자재 입고 …시간" 을 빼고 현장 이름만
-  const site = String(item.title || '').replace(/^🚚\s*/, '').replace(/\s*자재 입고.*$/, '').trim();
+  const site = String(item.title || '').replace(/^(🚚|🟦)\s*/, '').replace(/\s*(자재|모듈) 입고.*$/, '').trim();
   return {
     text: CONTACT_TEXT, title: '📞 ' + (site ? site + ' ' : '') + '업체연락', groupId: null, start: null, end: null,
     color: '#6b4e00', bgColor: '#fff3cd', isTodo: true, done: false,
@@ -7340,7 +7349,7 @@ document.getElementById('addBtn').addEventListener('click', () => {
     memos[normalized].push({ text: rawText, title: titleValue, groupId: null, start: null, end: null, color: selectedColor, bgColor: selectedBgColor, isTodo: todoToggle.checked, done: false, alarmTime: alarmTimeValue, alarmFired: false, isDday: ddayValue, ddayTarget: ddayValue ? normalized : null, image: pendingImageData, order: nextOrder(), createdAt: Date.now() });
     // 고민곰 자재 입고면 평일 2일 전에 업체 연락 할일도 같이
     const added = memos[normalized][memos[normalized].length - 1];
-    if (currentAccount === '2' && isMaterialDelivery(added)) addContactTodoFor(normalized, added);
+    if (isMaterialDelivery(added)) addContactTodoFor(normalized, added); // 고민곰 자재 입고 · 졸린곰 모듈 입고
     saveMemos();
   } else {
     const untilKey = repeatUntilInput.value.trim() ? normalizeDate(repeatUntilInput.value) : null;
@@ -8471,6 +8480,9 @@ function openImportPreview(sheets, noteText) {
         // 졸린곰: 일정 종류 버튼과 똑같이 (모듈 = 모듈 그림 🟦 + 주황, 인버터 = 📟 + 청록)
         const kc = currentAccount === '1' ? curCat(st.kind === '인버터' ? '인버터' : '모듈') : null;
         (memos[st.date] = memos[st.date] || []).push({ text: '', title: (kc ? kc[0] : '🚚') + ' ' + st.name + ' ' + st.kind + ' 입고', groupId: null, start: null, end: null, color: kc ? kc[2] : (importColor || null), bgColor: kc ? kc[3] : null, isTodo: false, done: false, alarmTime: null, alarmFired: false, isDday: false, ddayTarget: null, image: null, order: nextOrder(), createdAt: Date.now(), importKey: st.importKey });
+        // 졸린곰 모듈 입고는 엑셀로 넣어도 평일 2일 전에 업체연락 할일을 같이 만듦
+        const newIt = memos[st.date][memos[st.date].length - 1];
+        if (currentAccount === '1' && isMaterialDelivery(newIt, '1')) addContactTodoFor(st.date, newIt);
         added++;
       }
     });
