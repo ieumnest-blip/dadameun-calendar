@@ -5992,7 +5992,29 @@ function buildMemoItemCard(key, idx, refreshFn) {
       emojiRow.parentNode.insertBefore(ar, emojiRow);
       emojiRow._alarmRow = ar;
     }
-    editing = { titleEl, bodyEl, createdTitle, origTitle, origBody, stop, emojiRow, timeInput, alarmInput };
+    // 자재 입고(예전 모듈·구조물·인버터 입고 포함)면 들어오는 자재를 다시 고를 수 있게
+    let partRow = null;
+    if (!createdTitle && isMaterialDelivery(item)) {
+      partRow = document.createElement('div');
+      partRow.className = 'input-row1 cat-time-row show memo-edit-part-row';
+      partRow.style.flexWrap = 'wrap';
+      partRow.style.justifyContent = 'center';
+      partRow.style.gap = '6px';
+      const now = deliveryPartsOf(origTitle);
+      [['🟦', '모듈'], ['📟', '인버터'], ['🔩', '구조물'], ['🏗️', '양중'], ['📦', '기타자재']].forEach(([ic, nm]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'cat-part-btn' + (now.includes(nm) ? ' active' : '');
+        b.dataset.part = ic;
+        b.textContent = ic + ' ' + nm;
+        ['mousedown', 'pointerdown'].forEach((ev) => b.addEventListener(ev, (e) => e.stopPropagation()));
+        b.addEventListener('click', (e) => { e.stopPropagation(); b.classList.toggle('active'); });
+        partRow.appendChild(b);
+      });
+      emojiRow.parentNode.insertBefore(partRow, emojiRow);
+      emojiRow._partRow = partRow;
+    }
+    editing = { titleEl, bodyEl, createdTitle, origTitle, origBody, stop, emojiRow, timeInput, alarmInput, partRow };
     const focusEl = focusWhich === 'title' ? titleEl : bodyEl;
     focusEl.focus();
     const r = document.createRange(); r.selectNodeContents(focusEl); r.collapse(false);
@@ -6009,6 +6031,7 @@ function buildMemoItemCard(key, idx, refreshFn) {
     emojiRow.remove();
     if (emojiRow._timeRow) emojiRow._timeRow.remove();
     if (emojiRow._alarmRow) emojiRow._alarmRow.remove();
+    if (emojiRow._partRow) emojiRow._partRow.remove();
     bodyEl.removeEventListener('click', stop);
     titleEl.removeAttribute('contenteditable'); bodyEl.removeAttribute('contenteditable');
     titleEl.classList.remove('memo-editing'); bodyEl.classList.remove('memo-editing');
@@ -6033,6 +6056,13 @@ function buildMemoItemCard(key, idx, refreshFn) {
       if (t === null) { alert('시간을 정확히 입력해주세요 (예: 1430, 9:30, 14).'); return; }
       const base = (splitCatTimeTitle(newTitle) || [newTitle.trim()])[0];
       newTitle = [base, toKoreanTime(t)].filter(Boolean).join(' ');
+    }
+    if (editing.partRow) {
+      // 고른 자재 그림으로 제목 앞을 다시 만듦: 🚚(그림들) 현장 자재 입고 …
+      const icons = [...editing.partRow.querySelectorAll('.cat-part-btn.active')].map((b) => b.dataset.part);
+      let rest = newTitle.replace(/^[^\p{L}\p{N}(\[]+/u, '').replace(/(모듈|인버터|구조물) 입고/, '자재 입고');
+      newTitle = '🚚' + PART_ORDER.filter((p) => icons.includes(p)).join('') + ' ' + rest;
+      if (item.importKeys) item.importParts = PART_ORDER.filter((p) => icons.includes(p));
     }
     let newAlarm;
     if (editing.alarmInput) {
