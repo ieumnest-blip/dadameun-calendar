@@ -1706,6 +1706,16 @@
     background: #f5f8fa;
     margin-bottom: 10px;
   }
+  .contact-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-top: 3px; }
+  .contact-chip {
+    font-family: inherit; font-size: 11px; line-height: 1.3; cursor: pointer; touch-action: manipulation;
+    border: 1px solid #e2c46a; background: #fff; border-radius: 5px; padding: 1px 3px; color: #6b4e00;
+  }
+  .contact-chip.on { background: #e6f4e8; border-color: #8cc79a; opacity: 0.55; text-decoration: line-through; }
+  .contact-chips .follow-from { flex-basis: 100%; }
+  .contact-chips.with-names { gap: 5px; margin: 8px 0 4px; }
+  .contact-chips.with-names .contact-chip { font-size: 13.5px; padding: 4px 8px; border-radius: 8px; }
+  .contact-chips.with-names .contact-chip.on { text-decoration: none; opacity: 0.75; }
   .follow-from { display: block; font-size: 0.78em; opacity: 0.75; font-weight: normal; margin-top: 2px; text-decoration: none !important; }
   .search-mark-btn {
     display: block; width: 100%; margin: 8px 0 10px; padding: 9px 12px; border-radius: 10px; cursor: pointer;
@@ -3412,6 +3422,37 @@ const STRUCT_ICON_FIX_KEY = 'yearlyCalendarStructIconFix1';
     pinkFixNeedsPush = true;
   } catch (e) { /* 실패하면 다음에 다시 시도 */ }
 })();
+/* 1회만: 고민곰에 이미 들어 있는 자재 입고 일정(오늘 이후)에도 업체 연락 할일을 붙임 */
+const CONTACT_FIX_KEY = 'yearlyCalendarContactTodoFix1';
+// 공휴일 목록 등이 다 준비된 뒤(스크립트 끝난 다음)에 실행
+setTimeout(function addContactTodosToExisting() {
+  if (localStorage.getItem(CONTACT_FIX_KEY)) return;
+  const pulled = Object.keys(sessionStorage).some((k) => k.startsWith('dadameunCloudPulled_'));
+  if (location.protocol !== 'file:' && typeof firebase !== 'undefined' && !pulled) return;
+  try {
+    const key = storageKeyFor('2');
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      const obj = JSON.parse(raw);
+      const t = new Date();
+      const todayK = keyOf(t.getFullYear(), t.getMonth(), t.getDate());
+      let n = 0;
+      Object.keys(obj).filter((k) => k >= todayK).forEach((k) => (obj[k] || []).slice().forEach((it) => {
+        if (!isMaterialDelivery(it) || it.contactId) return;
+        const tk = workdaysBefore(k, 2);
+        const list = (obj[tk] = obj[tk] || []);
+        list.push(makeContactTodo(k, it, list));
+        n++;
+      }));
+      if (n) {
+        localStorage.setItem(key, JSON.stringify(obj));
+        if (currentAccount === '2') { memos = loadMemosFor('2'); renderCalendar(); if (typeof renderSelectedAgenda === 'function') renderSelectedAgenda(); }
+        if (typeof cloudDocRef !== 'undefined' && cloudDocRef) pushToCloud(); else pinkFixNeedsPush = true;
+      }
+    }
+    localStorage.setItem(CONTACT_FIX_KEY, '1');
+  } catch (e) { /* 실패하면 다음에 다시 시도 */ }
+}, 0);
 let memos = loadMemosFor(currentAccount);
 
 function loadFreeMemo(acc) {
@@ -4042,7 +4083,99 @@ const today = new Date();
 let curYear = today.getFullYear();
 let curMonth = today.getMonth(); // 0-indexed
 
+/* ===== 자재 입고 → 업체 연락 할일 (고민곰) =====
+   자재 입고 일정(🚚 … 자재 입고)마다 평일 기준 2일 전(토·일·공휴일 건너뜀)에
+   "📞 현장 업체연락" 할일을 만들고, 모듈·인버터·구조물·저압반·기타자재를 하나씩 체크할 수 있게 함.
+   입고 일정: contactId / 할일: contactOf(입고 날짜)·contactId·contactChecks */
+const CONTACT_PARTS = [['모듈', '🟦'], ['인버터', '📟'], ['구조물', '🔩'], ['저압반', '🎛️'], ['기타자재', '📦']];
+const CONTACT_TEXT = '관련업체 연락하기 (모듈 & 인버터 & 구조물 & 저압반 & 기타자재)';
+function isWorkday(d) {
+  const w = d.getDay();
+  if (w === 0 || w === 6) return false;
+  try { return !HOLIDAYS[keyOf(d.getFullYear(), d.getMonth(), d.getDate())]; } catch (e) { return true; }
+}
+function workdaysBefore(key, n) {
+  const d = keyToDate(key);
+  let left = n;
+  while (left > 0) { d.setDate(d.getDate() - 1); if (isWorkday(d)) left--; }
+  return keyOf(d.getFullYear(), d.getMonth(), d.getDate());
+}
+function isMaterialDelivery(it) {
+  return !!it && !it.groupId && !it.contactOf && /^🚚/.test(it.title || '') && /자재 입고/.test(it.title || '');
+}
+function makeContactTodo(deliveryKey, item, list) {
+  const fid = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  item.contactId = fid;
+  // 제목에서 🚚 와 "자재 입고 …시간" 을 빼고 현장 이름만
+  const site = String(item.title || '').replace(/^🚚\s*/, '').replace(/\s*자재 입고.*$/, '').trim();
+  return {
+    text: CONTACT_TEXT, title: '📞 ' + (site ? site + ' ' : '') + '업체연락', groupId: null, start: null, end: null,
+    color: '#6b4e00', bgColor: '#fff3cd', isTodo: true, done: false,
+    contactOf: deliveryKey, contactId: fid, contactChecks: {},
+    order: (list || []).reduce((mx, it) => Math.max(mx, it.order || 0), 0) + 1, createdAt: Date.now()
+  };
+}
+function addContactTodoFor(deliveryKey, item) {
+  const k = workdaysBefore(deliveryKey, 2);
+  const list = (memos[k] = memos[k] || []);
+  list.push(makeContactTodo(deliveryKey, item, list));
+}
+/* 저장할 때마다 맞춰 줌: 입고 일정을 다른 날로 옮기면 할일도 새 날짜(평일 2일 전)로,
+   입고 일정을 지우면 할일도 지움. 할일만 지운 경우엔 다시 만들지 않음.
+   (할일을 손으로 다른 날로 옮긴 건 그대로 둠 - 입고 날짜가 바뀔 때만 다시 계산) */
+function reconcileContactTodos() {
+  const origins = new Map(), todos = new Map();
+  Object.keys(memos).forEach((k) => (memos[k] || []).forEach((it) => {
+    if (!it || !it.contactId) return;
+    if (it.contactOf) todos.set(it.contactId, { k, it }); else origins.set(it.contactId, { k, it });
+  }));
+  todos.forEach(({ k, it }, id) => {
+    const o = origins.get(id);
+    if (!o) { memos[k] = memos[k].filter((x) => x !== it); if (!memos[k].length) delete memos[k]; return; }
+    if (it.contactOf !== o.k) {
+      const nk = workdaysBefore(o.k, 2);
+      it.contactOf = o.k;
+      if (nk !== k) {
+        memos[k] = memos[k].filter((x) => x !== it); if (!memos[k].length) delete memos[k];
+        (memos[nk] = memos[nk] || []).push(it);
+      }
+    }
+  });
+  origins.forEach(({ it }, id) => { if (!todos.has(id)) delete it.contactId; });
+}
+function toggleContactPart(key, idx, part) {
+  const it = memos[key] && memos[key][idx];
+  if (!it || !it.contactOf) return;
+  it.contactChecks = it.contactChecks || {};
+  it.contactChecks[part] = !it.contactChecks[part];
+  it.done = CONTACT_PARTS.every(([p]) => it.contactChecks[p]); // 다섯 개 다 체크하면 할일도 완료
+  saveMemos();
+  renderCalendar();
+  if (typeof renderSelectedAgenda === 'function') renderSelectedAgenda();
+}
+/* 달력 칸·일정 창에 붙는 작은 체크 표시들 (withNames: 이름까지 크게) */
+function makeContactChips(key, idx, it, withNames) {
+  const box = document.createElement('div');
+  box.className = 'contact-chips' + (withNames ? ' with-names' : '');
+  CONTACT_PARTS.forEach(([p, icon]) => {
+    const c = document.createElement('button');
+    c.type = 'button';
+    const on = !!(it.contactChecks && it.contactChecks[p]);
+    c.className = 'contact-chip' + (on ? ' on' : '');
+    c.title = p + (on ? ' 연락 완료 (누르면 취소)' : ' 연락하기 (누르면 완료)');
+    c.textContent = withNames ? (on ? '☑ ' : '☐ ') + icon + ' ' + p : icon;
+    ['mousedown', 'pointerdown', 'touchstart'].forEach((ev) => c.addEventListener(ev, (e) => e.stopPropagation(), { passive: true }));
+    c.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); toggleContactPart(key, idx, p); });
+    box.appendChild(c);
+  });
+  const to = document.createElement('small');
+  to.className = 'follow-from';
+  to.textContent = '→ ' + Number(it.contactOf.slice(5, 7)) + '/' + Number(it.contactOf.slice(8)) + ' 입고';
+  box.appendChild(to);
+  return box;
+}
 function saveMemos() {
+  reconcileContactTodos();
   localStorage.setItem(storageKeyFor(currentAccount), JSON.stringify(memos));
   pushToCloud();
   if (typeof syncNativeAlarms === 'function') syncNativeAlarms();
@@ -4327,6 +4460,7 @@ function buildMonthBlock(year, month) {
               if (todoTextClass(it)) txt.classList.add(todoTextClass(it));
               if (it.color) txt.style.color = it.color;
               if (it.followOf) txt.appendChild(makeFollowFromEl(it));
+              if (it.contactOf) txt.appendChild(makeContactChips(k, itemIdx, it, false));
               prow.appendChild(cb);
               prow.appendChild(txt);
               list.appendChild(prow);
@@ -6026,6 +6160,7 @@ function buildMemoItemCard(key, idx, refreshFn) {
     delRow.appendChild(delRepeatBtn);
   }
 
+  if (item.contactOf) div.appendChild(makeContactChips(key, idx, item, true));
   div.appendChild(actions);
   // 날짜 표시 방법을 이 일정만 따로 고르기 (기간 일정은 달력 숫자 표시와 상관없어서 제외)
   if (!item.groupId) {
@@ -7191,6 +7326,9 @@ document.getElementById('addBtn').addEventListener('click', () => {
   if (repeatMode === 'none') {
     if (!memos[normalized]) memos[normalized] = [];
     memos[normalized].push({ text: rawText, title: titleValue, groupId: null, start: null, end: null, color: selectedColor, bgColor: selectedBgColor, isTodo: todoToggle.checked, done: false, alarmTime: alarmTimeValue, alarmFired: false, isDday: ddayValue, ddayTarget: ddayValue ? normalized : null, image: pendingImageData, order: nextOrder(), createdAt: Date.now() });
+    // 고민곰 자재 입고면 평일 2일 전에 업체 연락 할일도 같이
+    const added = memos[normalized][memos[normalized].length - 1];
+    if (currentAccount === '2' && isMaterialDelivery(added)) addContactTodoFor(normalized, added);
     saveMemos();
   } else {
     const untilKey = repeatUntilInput.value.trim() ? normalizeDate(repeatUntilInput.value) : null;
