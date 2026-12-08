@@ -834,11 +834,19 @@
     cursor: pointer;
   }
   /* 기간 일정 입고일 스티커: 말풍선 아래 테두리에 반쯤 걸쳐서 그 날짜 칸 가운데에 붙음 */
+  /* 입고일 스티커: 날짜 숫자 오른쪽 위에 뜬 작은 말풍선 안에 (꼬리가 날짜 숫자를 가리킴, 옆 날짜를 덜 가리게) */
   .range-sticker {
-    position: absolute; left: calc(100% + 1px); top: 50%; transform: translateY(-55%) rotate(-5deg); z-index: 4;
-    white-space: nowrap; font-size: 17px; line-height: 1; cursor: pointer; color: initial;
-    filter: drop-shadow(1.2px 0 0 #fff) drop-shadow(-1.2px 0 0 #fff) drop-shadow(0 1.2px 0 #fff) drop-shadow(0 -1.2px 0 #fff) drop-shadow(0 1.5px 1.5px rgba(0,0,0,.35));
+    position: absolute; left: calc(100% - 3px); bottom: calc(100% - 6px); transform: rotate(-3deg); transform-origin: left bottom; z-index: 4;
+    white-space: nowrap; font-size: 14px; line-height: 1; cursor: pointer; color: initial;
+    background: #fff; border: 1.5px solid #9bb3c4; border-radius: 8px; padding: 2px 3px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.18);
   }
+  .range-sticker::before, .range-sticker::after {
+    content: ''; position: absolute; width: 0; height: 0; border-style: solid;
+  }
+  /* 꼬리: 말풍선 왼쪽 아래에서 날짜 숫자 쪽(왼쪽 아래)으로 */
+  .range-sticker::before { left: 2px; bottom: -8px; border-width: 8px 8px 0 0; border-color: #9bb3c4 transparent transparent transparent; }
+  .range-sticker::after { left: 3.6px; bottom: -5px; border-width: 5.5px 5.5px 0 0; border-color: #fff transparent transparent transparent; }
   .range-sticker .mod-ico { margin: 0; }
   /* 확인일 점선 줄: 원래 일정과 확인 할일을 같은 줄에 두고 점선으로 이음 */
   .range-line.follow-line { display: grid; align-items: start; column-gap: 0; }
