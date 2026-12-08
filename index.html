@@ -834,10 +834,9 @@
     cursor: pointer;
   }
   /* 기간 일정 입고일 스티커: 말풍선 아래 테두리에 반쯤 걸쳐서 그 날짜 칸 가운데에 붙음 */
-  .range-sticker-row { position: relative; height: 12px; margin: 0 6px; pointer-events: none; }
   .range-sticker {
-    position: absolute; top: -11px; transform: translateX(-50%); white-space: nowrap;
-    font-size: 19px; line-height: 1; pointer-events: auto; cursor: pointer;
+    position: absolute; left: calc(100% + 1px); top: 50%; transform: translateY(-55%) rotate(-5deg); z-index: 4;
+    white-space: nowrap; font-size: 17px; line-height: 1; cursor: pointer; color: initial;
     filter: drop-shadow(1.2px 0 0 #fff) drop-shadow(-1.2px 0 0 #fff) drop-shadow(0 1.2px 0 #fff) drop-shadow(0 -1.2px 0 #fff) drop-shadow(0 1.5px 1.5px rgba(0,0,0,.35));
   }
   .range-sticker .mod-ico { margin: 0; }
@@ -4741,6 +4740,17 @@ function buildMonthBlock(year, month) {
         dNum.textContent = day;
         if (td.dataset.markIcon) dNum.style.setProperty('--mark-sticker', 'url("' + findSticker(td.dataset.markIcon).url + '")');
         td.appendChild(dNum);
+        // 기간 일정 입고일 스티커: 날짜 숫자 바로 뒤 (위쪽, 일정 글자를 가리지 않게)
+        const subsHere = SUB_STICKERS[k];
+        if (subsHere && subsHere.length) {
+          const st = document.createElement('span');
+          st.className = 'range-sticker';
+          st.textContent = SUB_PARTS().filter((x) => subsHere.some((o) => o.s.p.includes(x))).join('');
+          st.title = subsHere.map((o) => subDeliveryLabel(o.s) + (o.s.m ? ' - ' + o.s.m : '')).join('\n');
+          st.addEventListener('click', (e) => { e.stopPropagation(); showStickerTip(st, subsHere); });
+          ['mousedown', 'pointerdown', 'touchstart'].forEach((ev) => st.addEventListener(ev, (e) => e.stopPropagation(), { passive: true }));
+          dNum.appendChild(st);
+        }
 
         if (holidayName) {
           const mark = document.createElement('span');
@@ -4898,25 +4908,6 @@ function buildMonthBlock(year, month) {
             label.textContent = seg.item.isTodo ? todoPrefix + (seg.item.title || firstLine(seg.item.text)) : (seg.item.title || firstLine(seg.item.text));
             if (todoTextClass(seg.item)) label.classList.add(todoTextClass(seg.item));
             wrap.appendChild(label);
-            // 입고일 스티커 (이 주 줄에 들어가는 날짜만)
-            const subs = (seg.item.subDeliveries || []).filter((s) => s && s.d >= seg.startK && s.d <= seg.endK && s.p && s.p.length);
-            if (subs.length) {
-              const srow = document.createElement('div');
-              srow.className = 'range-sticker-row';
-              const s0 = keyToDate(seg.startK);
-              subs.forEach((s) => {
-                const off = Math.round((keyToDate(s.d) - s0) / 864e5);
-                const st = document.createElement('span');
-                st.className = 'range-sticker';
-                st.style.left = ((off + 0.5) / seg.length * 100) + '%';
-                st.textContent = SUB_PARTS().filter((x) => s.p.includes(x)).join('');
-                st.title = subDeliveryLabel(s) + (s.m ? ' - ' + s.m : '');
-                const lk = seg.startK, li = label.dataset.idx;
-                st.addEventListener('click', (e) => { e.stopPropagation(); showStickerTip(st, s, lk, Number(li)); });
-                srow.appendChild(st);
-              });
-              wrap.appendChild(srow);
-            }
             // seg 변수는 이 forEach 반복이 진행되면서 계속 재사용/변경되므로, 길게 누르기가
             // 실제로 발동하는(나중) 시점에 엉뚱한 값을 읽지 않도록 지금 값을 따로 붙잡아둠.
             const segItemForMove = seg.item;
@@ -5058,6 +5049,7 @@ function selectMonth(year, month, smooth) {
 }
 
 function renderCalendar() {
+  buildSubStickerMap();
   document.getElementById('monthYearLabel').textContent = `${curYear}년 ${curMonth + 1}월`;
 
   const wrap = document.getElementById('calendarWrap');
@@ -5296,7 +5288,7 @@ function subDeliveryLabel(s) {
   return Number(s.d.slice(5, 7)) + '/' + Number(s.d.slice(8)) + ' ' + SUB_PARTS().filter((x) => s.p.includes(x)).map((x) => subPartName(x)).join('·') + ' 입고';
 }
 /* 스티커를 누르면 그 아래에 작은 말풍선 (다시 누르거나 다른 곳을 누르면 닫힘) */
-function showStickerTip(el, s, key, idx) {
+function showStickerTip(el, list) {
   let tip = document.getElementById('stickerTip');
   if (!tip) {
     tip = document.createElement('div');
@@ -5309,15 +5301,20 @@ function showStickerTip(el, s, key, idx) {
   }
   if (tip._for === el && tip.classList.contains('show')) { tip.classList.remove('show'); tip._for = null; return; }
   tip.innerHTML = '';
-  const l1 = document.createElement('div');
-  l1.textContent = subDeliveryLabel(s);
-  tip.appendChild(l1);
-  if (s.m) { const l2 = document.createElement('div'); l2.className = 'tip-memo'; l2.textContent = s.m; tip.appendChild(l2); }
-  const open = document.createElement('span');
-  open.className = 'tip-open';
-  open.textContent = '일정 열기';
-  open.addEventListener('click', (e) => { e.stopPropagation(); tip.classList.remove('show'); openItemPopup(key, idx, el); });
-  tip.appendChild(open);
+  list.forEach((o, n) => {
+    const box = document.createElement('div');
+    if (n) box.style.cssText = 'margin-top:7px;padding-top:6px;border-top:1px solid rgba(255,255,255,.2)';
+    const l1 = document.createElement('div');
+    l1.textContent = subDeliveryLabel(o.s);
+    box.appendChild(l1);
+    if (o.s.m) { const l2 = document.createElement('div'); l2.className = 'tip-memo'; l2.textContent = o.s.m; box.appendChild(l2); }
+    const open = document.createElement('span');
+    open.className = 'tip-open';
+    open.textContent = '일정 열기';
+    open.addEventListener('click', (e) => { e.stopPropagation(); tip.classList.remove('show'); openItemPopup(o.key, o.idx, el); });
+    box.appendChild(open);
+    tip.appendChild(box);
+  });
   const r = el.getBoundingClientRect();
   tip.classList.add('show');
   const w = tip.offsetWidth;
@@ -5325,6 +5322,22 @@ function showStickerTip(el, s, key, idx) {
   tip.style.left = cx + 'px';
   tip.style.top = (r.bottom + 7) + 'px';
   tip._for = el;
+}
+/* 날짜 → 그날 들어오는 기간 입고일들 (달력 날짜 숫자 옆 스티커용) */
+let SUB_STICKERS = {};
+function buildSubStickerMap() {
+  SUB_STICKERS = {};
+  const seen = new Set();
+  Object.keys(memos).forEach((k) => (memos[k] || []).forEach((it, i) => {
+    if (!it || !it.groupId || !it.subDeliveries) return;
+    it.subDeliveries.forEach((s) => {
+      if (!s || !s.d || !s.p || !s.p.length || s.d < it.start || s.d > it.end) return;
+      const id = it.groupId + '|' + s.d;
+      if (seen.has(id)) return;
+      seen.add(id);
+      (SUB_STICKERS[s.d] = SUB_STICKERS[s.d] || []).push({ s, key: k, idx: i });
+    });
+  }));
 }
 function SUB_PARTS() { return ['🟦', '📟', '🔩', '🎛️', '🏗️', '📦']; }
 function subPartName(x) { return { '🟦': '모듈', '📟': '인버터', '🔩': '구조물', '🎛️': '저압반', '🏗️': '양중', '📦': '기타자재' }[x] || ''; }
