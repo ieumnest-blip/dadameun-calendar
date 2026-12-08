@@ -853,6 +853,10 @@
   #stickerTip .tip-memo { font-weight: 800; font-size: 13.5px; margin-top: 2px; word-break: keep-all; }
   #stickerTip .tip-open { display: inline-block; margin-top: 5px; font-size: 11.5px; color: #9fd0ff; text-decoration: underline; cursor: pointer; }
   .sub-dlv-memo { font-weight: 700; color: #2b5f8f; }
+  .sub-dlv-memo-row { display: flex !important; flex-direction: row !important; flex-wrap: nowrap !important; align-items: flex-end; gap: 6px; }
+  .sub-dlv-memo-row .memo-inline-editor-datefield { flex: 1 1 auto !important; width: auto !important; }
+  .sub-dlv-memo-row .memo-inline-editor-datefield { min-width: 0; }
+  .sub-dlv-memo-row .btn-inline-save { flex: 0 0 auto; white-space: nowrap; height: 38px; }
   .sub-dlv-list { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
   .sub-dlv-item { display: flex; align-items: center; gap: 6px; font-size: 14px; }
   .sub-dlv-item button { margin-left: auto; }
@@ -6487,7 +6491,7 @@ function buildMemoItemCard(key, idx, refreshFn) {
       memoField.placeholder = '예: 승림전자 가동';
       mf.append(mlab, memoField);
       mrow.appendChild(mf);
-      wrap.appendChild(mrow);
+      mrow.classList.add('sub-dlv-memo-row');
       const parts = document.createElement('div');
       parts.className = 'sub-dlv-parts';
       SUB_PARTS().forEach((ic) => {
@@ -6500,6 +6504,7 @@ function buildMemoItemCard(key, idx, refreshFn) {
         parts.appendChild(b);
       });
       wrap.appendChild(parts);
+      wrap.appendChild(mrow); // 자재 고른 다음 메모 쓰고 바로 옆 버튼으로 넣기
       const actionsRow = document.createElement('div');
       actionsRow.className = 'memo-inline-editor-actions';
       const saveBtn = document.createElement('button');
@@ -6533,7 +6538,9 @@ function buildMemoItemCard(key, idx, refreshFn) {
       cancelBtn.className = 'btn-inline-cancel';
       cancelBtn.textContent = '닫기';
       cancelBtn.addEventListener('click', () => wrap.remove());
-      actionsRow.append(saveBtn, cancelBtn);
+      mrow.appendChild(saveBtn);
+      memoField.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); saveBtn.click(); } });
+      actionsRow.append(cancelBtn);
       wrap.appendChild(actionsRow);
       div.appendChild(wrap);
     });
