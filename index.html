@@ -4410,10 +4410,11 @@ function deliveryPartsOf(title) {
 }
 function contactPartsFor(it) {
   const base = (!it.contactParts || !it.contactParts.length) ? CONTACT_PARTS : CONTACT_ALL.filter(([p]) => p === '사업주' || it.contactParts.includes(p));
-  // 졸린곰만: 사업주 바로 뒤에 청구서 체크 (항상)
+  // 졸린곰만: 사업주 → 모듈 다음에 청구서 체크 (항상, 모듈이 없으면 사업주 다음)
   if (currentAccount !== '1') return base;
   const out = base.slice();
-  const i = out.findIndex(([p]) => p === '사업주');
+  let i = out.findIndex(([p]) => p === '모듈');
+  if (i < 0) i = out.findIndex(([p]) => p === '사업주');
   out.splice(i + 1, 0, ['청구서', '🧾']);
   return out;
 }
