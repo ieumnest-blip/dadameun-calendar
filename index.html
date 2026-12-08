@@ -5032,7 +5032,11 @@ function buildMonthBlock(year, month) {
           st.dataset.icons = SUB_PARTS().filter((x) => subsHere.some((o) => o.s.p.includes(x))).join('');
           st.textContent = '🚚'; // 트럭 하나만 (자재는 누르면 설명에)
           st.title = subsHere.map((o) => subDeliveryLabel(o.s) + (o.s.m ? ' - ' + o.s.m : '')).join('\n');
-          st.addEventListener('click', (e) => { e.stopPropagation(); }); // 눌러도 설명 창은 안 띄움 (마우스를 올리면 짧은 설명만)
+          st.addEventListener('click', (e) => { e.stopPropagation(); }); // 눌러도 설명 창은 안 띄움
+          // 마우스를 갖다 대면 설명이 뜨고, 떼면 사라짐
+          st.removeAttribute('title');
+          st.addEventListener('mouseenter', () => showStickerTip(st, subsHere, true));
+          st.addEventListener('mouseleave', () => { const tp = document.getElementById('stickerTip'); if (tp) { tp.classList.remove('show'); tp._for = null; } });
           ['mousedown', 'pointerdown', 'touchstart'].forEach((ev) => st.addEventListener(ev, (e) => e.stopPropagation(), { passive: true }));
           dNum.appendChild(st);
         }
@@ -5585,7 +5589,7 @@ function subDeliveryLabel(s) {
   return Number(s.d.slice(5, 7)) + '/' + Number(s.d.slice(8)) + ' ' + SUB_PARTS().filter((x) => s.p.includes(x)).map((x) => subPartName(x)).join('·') + ' 입고';
 }
 /* 스티커를 누르면 그 아래에 작은 말풍선 (다시 누르거나 다른 곳을 누르면 닫힘) */
-function showStickerTip(el, list) {
+function showStickerTip(el, list, hover) {
   let tip = document.getElementById('stickerTip');
   if (!tip) {
     tip = document.createElement('div');
@@ -5596,7 +5600,8 @@ function showStickerTip(el, list) {
     window.addEventListener('scroll', hide, true);
     window.addEventListener('resize', hide);
   }
-  if (tip._for === el && tip.classList.contains('show')) { tip.classList.remove('show'); tip._for = null; return; }
+  if (!hover && tip._for === el && tip.classList.contains('show')) { tip.classList.remove('show'); tip._for = null; return; }
+  tip.style.pointerEvents = hover ? 'none' : '';
   tip.innerHTML = '';
   list.forEach((o, n) => {
     const box = document.createElement('div');
@@ -5609,7 +5614,7 @@ function showStickerTip(el, list) {
     open.className = 'tip-open';
     open.textContent = '일정 열기';
     open.addEventListener('click', (e) => { e.stopPropagation(); tip.classList.remove('show'); openItemPopup(o.key, o.idx, el); });
-    box.appendChild(open);
+    if (!hover) box.appendChild(open); // 마우스만 올렸을 때는 "일정 열기" 없이 설명만
     tip.appendChild(box);
   });
   const r = el.getBoundingClientRect();
