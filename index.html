@@ -4533,6 +4533,17 @@ function sameSiteItems(groupId, obj) {
   Object.keys(M).forEach((k) => (M[k] || []).forEach((it, i) => {
     if (it && it.contactOf && cids.has(it.contactId)) out.push({ k, i, it }); // 업체연락은 이 기간에 나온 입고와 묶인 것만
   }));
+  // 같은 현장의 다른 기간 일정도 (예: 무안/구조물공사 창에 무안/전기공사) - 이 기간 시작 2주 전 ~ 끝 30일 뒤 사이에 걸친 것만
+  const lateD = keyToDate(me.end); lateD.setDate(lateD.getDate() + 30);
+  const late = keyOf(lateD.getFullYear(), lateD.getMonth(), lateD.getDate());
+  rl.forEach((x) => {
+    if (x.gid === me.gid || x.start > late || x.end < me.from || x.core[0] !== me.core[0]) return;
+    const dx = x.core.match(/\d+/g), dm = me.core.match(/\d+/g);
+    if (dx && dm && !dx.some((d) => dm.includes(d))) return;
+    if (sameCharCount(x.core, me.core) < 2) return;
+    const i = (M[x.start] || []).findIndex((it) => it && it.groupId === x.gid);
+    out.push({ k: x.start, i, it: i >= 0 ? M[x.start][i] : x.item, range: true });
+  });
   return out.sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : 0));
 }
 /* 기간 일정과 같은 현장의 자재 입고 일정 → 기간의 입고일(스티커)로 자동 연결.
@@ -7189,8 +7200,9 @@ function buildMemoItemCard(key, idx, refreshFn) {
       box.appendChild(head);
       const wd = ['일', '월', '화', '수', '목', '금', '토'];
       const fmt = (k) => Number(k.slice(5, 7)) + '/' + Number(k.slice(8)) + ' (' + wd[keyToDate(k).getDay()] + ')';
-      const rows = links.map((o) => ({ k: o.k, label: fmt(o.k), it: o.it, i: o.i }));
-      rows.push({ k: item.start, label: Number(item.start.slice(5, 7)) + '/' + Number(item.start.slice(8)) + '~' + Number(item.end.slice(5, 7)) + '/' + Number(item.end.slice(8)), it: item, self: true });
+      const fmtR = (it) => Number(it.start.slice(5, 7)) + '/' + Number(it.start.slice(8)) + '~' + Number(it.end.slice(5, 7)) + '/' + Number(it.end.slice(8));
+      const rows = links.map((o) => ({ k: o.k, label: o.range ? fmtR(o.it) : fmt(o.k), it: o.it, i: o.i }));
+      rows.push({ k: item.start, label: fmtR(item), it: item, self: true });
       rows.sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : (a.self ? 1 : -1)));
       rows.forEach((r) => {
         const row = document.createElement('div');
@@ -7553,7 +7565,7 @@ function renderSearchResults(query) {
    맞는 일정·기간 막대는 주황 테두리로 강조, 나머지는 흐리게. 아래 막대에서 ◀ ▶ 로 하나씩 찾아가고 ✕ 로 끔 */
 let searchMark = null; // { q, hits: [{k, item}], cur }
 function searchMatches(it, q) {
-  if (searchMark && searchMark.items) return searchMark.items.has(it) || !!(it.groupId && it.groupId === searchMark.gid);
+  if (searchMark && searchMark.items) return searchMark.items.has(it) || !!(it.groupId && (it.groupId === searchMark.gid || (searchMark.gids && searchMark.gids.has(it.groupId))));
   return !!q && ((it.title && it.title.toLowerCase().includes(q)) || (it.text && it.text.toLowerCase().includes(q)));
 }
 function startSearchMarks(query, focusKey, focusItem) {
@@ -7591,7 +7603,7 @@ function startSiteMarks(groupId, label, focusItem) {
   if (rItem) hits.push({ k: rk, item: rItem });
   hits.sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : 0));
   const cur = Math.max(0, focusItem ? hits.findIndex((h) => h.item === focusItem) : 0);
-  searchMark = { q: '\u0000site', raw: '🔗 ' + label, hits, cur, items: new Set(list.map((o) => o.it)), gid: groupId };
+  searchMark = { q: '\u0000site', raw: '🔗 ' + label, hits, cur, items: new Set(list.map((o) => o.it)), gid: groupId, gids: new Set(list.filter((o) => o.it.groupId).map((o) => o.it.groupId)) };
   document.getElementById('smbQuery').textContent = searchMark.raw;
   document.getElementById('searchMarkBar').classList.remove('hidden');
   goSearchMark(cur);
