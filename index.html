@@ -7297,7 +7297,7 @@ function buildMemoItemCard(key, idx, refreshFn) {
       else { if (it.siteLink === gid) delete it.siteLink; it.siteUnlink = Array.from(new Set([...(it.siteUnlink || []), gid])); }
       saveMemos(); renderCalendar(); refreshMemoPopup(key, idx);
     };
-    if (links.length || others.length) {
+    if (links.length) {
       const siteName = siteCore(String(item.title || firstLine(item.text) || '').replace(/^[^\p{L}\p{N}]+/u, '').split(/[\s,_]/)[0]) || siteCore(item.title || firstLine(item.text)) || '같은 현장';
       const box = document.createElement('div');
       box.className = 'site-links';
@@ -7348,31 +7348,6 @@ function buildMemoItemCard(key, idx, refreshFn) {
         }
         box.appendChild(row);
       });
-      if (others.length) {
-        const oh = document.createElement('div');
-        oh.className = 'site-links-subhead';
-        oh.textContent = '📅 이 기간의 다른 일정';
-        box.appendChild(oh);
-        others.forEach((r) => {
-          const row = document.createElement('div');
-          row.className = 'site-links-row site-links-other';
-          const d = document.createElement('b');
-          d.textContent = fmt(r.k);
-          const chip = document.createElement('span');
-          chip.className = 'site-links-chip';
-          chip.textContent = (r.it.isTodo ? (r.it.done ? '☑ ' : '☐ ') : '') + (r.it.title || firstLine(r.it.text) || '');
-          if (r.it.bgColor) chip.style.background = r.it.bgColor;
-          if (r.it.color) chip.style.color = r.it.color;
-          const lb = document.createElement('button');
-          lb.type = 'button';
-          lb.className = 'site-link-toggle on';
-          lb.textContent = '연관일정으로';
-          lb.title = '이 기간의 연관일정으로 넣기';
-          lb.addEventListener('click', (e) => { e.stopPropagation(); setLink(r.it, true); });
-          row.append(d, chip, lb);
-          box.appendChild(row);
-        });
-      }
       div.appendChild(box);
     }
   }
