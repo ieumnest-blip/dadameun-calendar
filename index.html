@@ -613,7 +613,7 @@
   td:active:not(.empty) { background: #e2f3fb; }
 
   .day-num {
-    display: inline-block;
+    display: inline-block; cursor: pointer;
     width: 24px; height: 24px; line-height: 24px;
     position: relative;
   }
@@ -5116,6 +5116,11 @@ function buildMonthBlock(year, month) {
           if (dragMoved) { dragMoved = false; return; }
           document.getElementById('manageBg').classList.remove('show');
           selectDate(k);
+          // 날짜 숫자를 누르면 그날 일정 모아 보는 창 (빈 곳을 누르면 아래처럼 새 일정 추가)
+          if (!e.shiftKey && e.target.closest('.day-num') && !e.target.closest('.range-sticker')) {
+            openModal(k, e.currentTarget);
+            return;
+          }
           const previewEl = e.target.closest('.memo-preview, .range-line-label');
           if (e.shiftKey) {
             const dayItems = memos[k];
@@ -7501,7 +7506,7 @@ function openModal(key, anchorEl) {
   const prevTop = modalBgWasOpen ? prevModalEl.style.top : '';
   const prevLeft = modalBgWasOpen ? prevModalEl.style.left : '';
   const prevMargin = modalBgWasOpen ? prevModalEl.style.margin : '';
-  document.getElementById('modalDate').textContent = key + ' 메모';
+  { const d = keyToDate(key); document.getElementById('modalDate').textContent = (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + '일월화수목금토'[d.getDay()] + ') 일정'; }
   const list = document.getElementById('memoList');
   list.innerHTML = '';
   const items = memos[key] || [];
