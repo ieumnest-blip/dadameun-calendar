@@ -4537,9 +4537,9 @@ function siteRangesOf(obj) {
 /* 하루 일정 하나가 기간 일정 x 와 같은 현장이면 같은 글자 수(2 이상), 아니면 0 */
 /* 손으로 바꾼 연결: it.siteLink = 이 기간에 꼭 연관 / it.siteUnlink = [이 기간들과는 연관 아님] */
 function siteUnlinked(it, gid) { return !!(it.siteUnlink && it.siteUnlink.includes(gid)); }
-function siteScore(k, it, x) {
+function siteScore(k, it, x, lateEnd) {
   const core = siteCore(contactSiteName(it.title || firstLine(it.text)));
-  if (!core || k < x.from || k > x.end || x.core[0] !== core[0]) return 0;
+  if (!core || k < x.from || k > (lateEnd || x.end) || x.core[0] !== core[0]) return 0;
   const dx = x.core.match(/\d+/g), dc = core.match(/\d+/g);
   if (dx && dc && !dx.some((d) => dc.includes(d))) return 0;
   const c = sameCharCount(x.core, core);
@@ -4566,10 +4566,13 @@ function sameSiteItems(groupId, obj) {
   const me = rl.find((x) => x.gid === groupId);
   if (!me) return [];
   const out = [], cids = new Set();
+  const le = keyToDate(me.end); le.setDate(le.getDate() + 60);
+  const lateEnd = keyOf(le.getFullYear(), le.getMonth(), le.getDate());
   Object.keys(M).forEach((k) => (M[k] || []).forEach((it, i) => {
     if (!it || it.groupId || it.contactOf) return;
     // 같은 현장 기간이 여러 개여도(예: 무안 구조물 공사 · 무안/전기공사) 각 기간에 다 나오게
-    if (!siteScore(k, it, me)) return;
+    // 모아 보기는 기간이 끝난 뒤 60일까지 (전기공사·사용전검사처럼 공사 끝나고 하는 일정도 나오게)
+    if (!siteScore(k, it, me, lateEnd)) return;
     out.push({ k, i, it });
     if (it.contactId) cids.add(it.contactId);
   }));
