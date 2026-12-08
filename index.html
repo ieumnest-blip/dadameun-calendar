@@ -834,24 +834,14 @@
     cursor: pointer;
   }
   /* 기간 일정 입고일 스티커: 말풍선 아래 테두리에 반쯤 걸쳐서 그 날짜 칸 가운데에 붙음 */
-  /* 입고일 스티커(졸린곰): 날짜 숫자 오른쪽에 세운 달걀 모양 말풍선. 짧은 꼬리가 숫자 오른쪽 아래를 가리킴.
-     말풍선이 있는 주는 위쪽 여백을 늘려서(sticker-row) 위 칸 일정을 가리지 않음 */
+  /* 입고 표시(졸린곰): 날짜 숫자 오른쪽 위에 작은 트럭 🚚 하나. 누르면 어떤 자재가 언제 들어오는지 설명이 뜸 */
   .range-sticker {
-    position: absolute; left: calc(100% - 3px); bottom: 7px; z-index: 4;
-    width: 45px; height: 46px; box-sizing: border-box; padding: 0 0 4px 7px; /* 그림이 말풍선 동그라미 가운데에 오게 (꼬리 쪽만큼 오른쪽·위로) */
-    display: flex; align-items: center; justify-content: center; gap: 0;
-    white-space: nowrap; font-size: 14px; line-height: 1; cursor: pointer; color: initial;
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 102'%3E%3Cpath d='M58,4 C84,4 96,26 96,52 C96,80 80,98 58,98 C49,98 41,96 35,92 C29,95 19,96 10,94 C7,93.4 7,90.6 10,89.6 C16,88 21,84 24,79 C15,66 17,42 22,30 C28,14 42,4 58,4 Z' fill='%23fff' stroke='%23fff' stroke-width='9' stroke-linejoin='round'/%3E%3Cpath d='M58,4 C84,4 96,26 96,52 C96,80 80,98 58,98 C49,98 41,96 35,92 C29,95 19,96 10,94 C7,93.4 7,90.6 10,89.6 C16,88 21,84 24,79 C15,66 17,42 22,30 C28,14 42,4 58,4 Z' fill='%23fff' stroke='%231f1b19' stroke-width='2.6' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / contain;
-    transform: rotate(-12deg); transform-origin: left bottom;
-    filter: drop-shadow(0 0 1.5px rgba(0,0,0,.2));
+    position: absolute; left: calc(100% - 5px); bottom: 52%; z-index: 4;
+    font-size: 14px; line-height: 1; cursor: pointer; color: initial; white-space: nowrap;
+    filter: drop-shadow(0 1px 1px rgba(0,0,0,.25));
   }
-  .range-sticker .mod-ico { width: 1em; }
-  .range-sticker .sticker-more { position: absolute; top: 4px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: #e0562b; }
-  #calendarWrap tr.sticker-row > td { padding-top: 28px; }
-  @media (max-width: 1099px) {
-    .range-sticker { width: 35px; height: 36px; bottom: 5px; padding: 0 0 3px 5px; font-size: 11px; }
-    #calendarWrap tr.sticker-row > td { padding-top: 20px; }
-  }
+  .range-sticker:hover { transform: scale(1.2); transform-origin: left bottom; }
+  @media (max-width: 1099px) { .range-sticker { font-size: 12px; left: calc(100% - 4px); } }
   .range-sticker .mod-ico { margin: 0; }
   /* 확인일 점선 줄: 원래 일정과 확인 할일을 같은 줄에 두고 점선으로 이음 */
   .range-line.follow-line { display: grid; align-items: start; column-gap: 0; }
@@ -5039,8 +5029,8 @@ function buildMonthBlock(year, month) {
         if (subsHere && subsHere.length) {
           const st = document.createElement('span');
           st.className = 'range-sticker';
-          st.textContent = SUB_PARTS().filter((x) => subsHere.some((o) => o.s.p.includes(x))).join('');
-          st.dataset.icons = st.textContent;
+          st.dataset.icons = SUB_PARTS().filter((x) => subsHere.some((o) => o.s.p.includes(x))).join('');
+          st.textContent = '🚚'; // 트럭 하나만 (자재는 누르면 설명에)
           st.title = subsHere.map((o) => subDeliveryLabel(o.s) + (o.s.m ? ' - ' + o.s.m : '')).join('\n');
           st.addEventListener('click', (e) => { e.stopPropagation(); showStickerTip(st, subsHere); });
           ['mousedown', 'pointerdown', 'touchstart'].forEach((ev) => st.addEventListener(ev, (e) => e.stopPropagation(), { passive: true }));
@@ -5359,26 +5349,7 @@ function renderCalendar() {
   requestAnimationFrame(() => { fitRangeStickers(); adjustRangeLaneHeights(); scheduleFollowDraw(); });
 }
 /* 말풍선이 다음 날짜 숫자에 닿지 않게: 칸 폭에서 숫자 폭을 뺀 만큼(숫자~다음 숫자 사이)에 맞춰 그림 크기를 줄임 */
-function fitRangeStickers() {
-  document.querySelectorAll('#calendarWrap tr.sticker-row').forEach((tr) => tr.classList.remove('sticker-row'));
-  document.querySelectorAll('#calendarWrap .range-sticker').forEach((st) => {
-    const tr = st.closest('tr');
-    if (tr) tr.classList.add('sticker-row');
-    // 말풍선 크기는 그대로, 안에 든 그림만 개수에 맞게 줄임 (3개 넘으면 2개 + 빨간 점)
-    const full = st.dataset.icons || '';
-    const list = Array.from(full.replace(/️/g, '')).filter((c) => c.trim());
-    const w = st.getBoundingClientRect().width || 45;
-    const inner = w * 0.52;
-    let show = list, more = false;
-    if (list.length > 3) { show = list.slice(0, 2); more = true; }
-    if (st.dataset.shown !== show.join('') + (more ? '+' : '')) {
-      st.textContent = show.join('');
-      if (more) { const m = document.createElement('span'); m.className = 'sticker-more'; st.appendChild(m); }
-      st.dataset.shown = show.join('') + (more ? '+' : '');
-    }
-    st.style.fontSize = Math.max(8, Math.min(w * 0.32, inner / Math.max(1, show.length))) + 'px';
-  });
-}
+function fitRangeStickers() { /* 트럭 하나만 쓰면서 크기 맞춤은 필요 없어짐 */ }
 window.addEventListener('resize', () => requestAnimationFrame(fitRangeStickers));
 
 /* 기간 막대는 처음엔 "한 줄"이라 가정한 추정 높이로 배치해두고,
