@@ -3130,6 +3130,43 @@ function getLastAppliedUpdate() {
   return Number(localStorage.getItem('dadameunLastAppliedUpdate') || 0);
 }
 
+/* 다른 기기에서 바뀐 내용이 오면 새로고침해서 반영하는데, 일정을 쓰는 중(창이 열려 있거나 글자 칸에
+   커서가 있을 때)에는 쓰던 글자가 날아가지 않게 다 쓰고 창을 닫을 때까지 기다렸다가 새로고침 */
+let reloadWaitTimer = null;
+function userIsEditing() {
+  if (document.querySelector('.modal-bg.show, #quickAddBg.show, #itemBg.show')) return true;
+  const a = document.activeElement;
+  return !!(a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable));
+}
+function reloadWhenIdle() {
+  if (!userIsEditing()) { location.reload(); return; }
+  // 이미 열린 일정 창(수정 중일 수 있음)은 일정 순서가 바뀌면 엉뚱한 일정을 고칠 수 있어서 예전처럼 바로 새로고침
+  if (!document.querySelector('#quickAddBg.show') && document.querySelector('.modal-bg.show')) { location.reload(); return; }
+  // 일정 추가 창에 쓰는 중: 바뀐 일정은 지금 바로 받아서 달력에 반영해 두고(내가 저장해도 덮이지 않게),
+  // 쓰던 창은 그대로 둔 채 다 쓰고 닫으면 새로고침
+  try {
+    memos = loadMemosFor(currentAccount);
+    renderCalendar();
+    if (typeof updateDdayWidget === 'function') updateDdayWidget();
+    if (typeof renderSelectedAgenda === 'function') renderSelectedAgenda();
+  } catch (e) { location.reload(); return; }
+  if (reloadWaitTimer) return;
+  let note = document.getElementById('syncWaitNote');
+  if (!note) {
+    note = document.createElement('div');
+    note.id = 'syncWaitNote';
+    note.textContent = '🔄 다른 기기에서 바뀐 내용이 있어요. 지금 쓰는 걸 마치고 창을 닫으면 반영돼요.';
+    note.style.cssText = 'position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:9999;background:#33414d;color:#fff;border-radius:999px;padding:7px 14px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.2);max-width:calc(100vw - 20px);pointer-events:none';
+    document.body.appendChild(note);
+  }
+  reloadWaitTimer = setInterval(() => {
+    if (userIsEditing()) return;
+    clearInterval(reloadWaitTimer);
+    // 내가 방금 저장한 게 있으면 먼저 올리고 새로고침 (쓴 일정이 덮이지 않게)
+    try { if (pushTimer) flushPendingCloudPush(); } catch (e) {}
+    setTimeout(() => location.reload(), 1200);
+  }, 700);
+}
 let pushTimer = null;
 function doPushToCloudNow() {
   if (!cloudDocRef) return;
@@ -3179,7 +3216,7 @@ document.addEventListener('visibilitychange', () => {
     if ((remote.updatedAt || 0) > getLastAppliedUpdate()) {
       applyCloudData(remote.data);
       recordAppliedUpdate(remote.updatedAt);
-      location.reload();
+      reloadWhenIdle();
     }
   }).catch((e) => console.warn('클라우드 재확인 실패', e));
 });
@@ -3206,7 +3243,7 @@ function startCloudSyncForUser(uid) {
       if (remote.updatedBy === CLIENT_ID) return; // 내가 방금 쓴 변경은 무시
       applyCloudData(remote.data);
       recordAppliedUpdate(remote.updatedAt);
-      location.reload();
+      reloadWhenIdle();
     });
     return;
   }
