@@ -2169,6 +2169,14 @@
     font-size: 12px;
     flex-shrink: 0;
   }
+  /* 일정 확인 칸 오른쪽 아래 작은 분홍 하트: 누르면 오늘로 (위쪽 ㅇㄴ 구름 버튼과 같음) */
+  .banner-today-heart {
+    position: absolute; right: 10px; bottom: 6px;
+    border: 0; background: transparent; padding: 2px; cursor: pointer;
+    font-size: 9px; line-height: 1; transition: transform .15s;
+  }
+  .banner-today-heart:hover { transform: scale(1.3); }
+  .banner-today-heart:active { transform: scale(0.9); }
   .banner-date {
     display: block;
     margin-left: 56px;
@@ -2793,6 +2801,7 @@
       </div>
     </div>
     <span class="banner-date" id="bannerTodayDate"></span>
+    <button type="button" class="banner-today-heart" id="bannerTodayHeart" title="오늘로 가기">💗</button>
   </div>
   <div class="dday-widget" id="ddayWidget" style="display:none;"></div>
   <div class="memo-freebox-wrap movable-block" id="installMemoWrap" style="display:none;">
@@ -9519,6 +9528,10 @@ document.getElementById('calNavNext').addEventListener('click', () => {
   document.getElementById('nextMonth').click();
 });
 
+document.getElementById('bannerTodayHeart').addEventListener('click', (e) => {
+  e.stopPropagation();
+  document.getElementById('todayJumpBtn').click();
+});
 document.getElementById('todayJumpBtn').addEventListener('click', () => {
   const t = new Date();
   // 달력을 켜 둔 채 날짜가 바뀌었어도 진짜 오늘로 맞추고,
