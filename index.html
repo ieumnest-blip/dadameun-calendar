@@ -834,17 +834,25 @@
     cursor: pointer;
   }
   /* 기간 일정 입고일 스티커: 말풍선 아래 테두리에 반쯤 걸쳐서 그 날짜 칸 가운데에 붙음 */
-  /* 입고일 스티커: 날짜 숫자와 다음 날짜 숫자 사이 빈 공간에, 숫자를 가리키는 타원 말풍선 안에.
-     날짜 숫자 줄 높이 안에만 있어서 위아래 일정을 가리지 않고, 공간이 좁으면 그림을 줄여서 맞춤(fitRangeStickers) */
+  /* 입고일 스티커(졸린곰): 날짜 숫자 오른쪽에 세운 달걀 모양 말풍선. 짧은 꼬리가 숫자 오른쪽 아래를 가리킴.
+     말풍선이 있는 주는 위쪽 여백을 늘려서(sticker-row) 위 칸 일정을 가리지 않음 */
   .range-sticker {
-    /* 날짜 숫자 오른쪽 조금 위에 둥근 말풍선, 꼬리는 왼쪽 아래로 휘어 내려와 숫자를 가리킴 */
-    position: absolute; left: calc(100% - 3px); bottom: 0; z-index: 4;
-    display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; font-size: 15px; line-height: 1; cursor: pointer; color: initial;
-    padding: 2px 8px 9px 15px; height: 32px; min-width: 34px; box-sizing: border-box;
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 80' preserveAspectRatio='none'%3E%3Cellipse cx='61' cy='38' rx='36' ry='31' fill='%23eadfce'/%3E%3Cellipse cx='59' cy='35' rx='36' ry='31' fill='%23fff' stroke='%234a3b35' stroke-width='1.1' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M30,52 Q19,67 2,75 Q22,76 39,63' fill='%23fff' stroke='%234a3b35' stroke-width='1.1' stroke-linejoin='round' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") no-repeat center / 100% 100%;
+    position: absolute; left: calc(100% - 3px); bottom: 7px; z-index: 4;
+    width: 45px; height: 46px; box-sizing: border-box; padding: 0 0 6px 9px;
+    display: flex; align-items: center; justify-content: center; gap: 0;
+    white-space: nowrap; font-size: 14px; line-height: 1; cursor: pointer; color: initial;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 102'%3E%3Cpath d='M58,4 C84,4 96,26 96,52 C96,80 80,98 58,98 C49,98 41,96 35,92 C29,95 19,96 10,94 C7,93.4 7,90.6 10,89.6 C16,88 21,84 24,79 C15,66 17,42 22,30 C28,14 42,4 58,4 Z' fill='%23fff' stroke='%23fff' stroke-width='9' stroke-linejoin='round'/%3E%3Cpath d='M58,4 C84,4 96,26 96,52 C96,80 80,98 58,98 C49,98 41,96 35,92 C29,95 19,96 10,94 C7,93.4 7,90.6 10,89.6 C16,88 21,84 24,79 C15,66 17,42 22,30 C28,14 42,4 58,4 Z' fill='%23fff' stroke='%231f1b19' stroke-width='2.6' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / contain;
+    transform: rotate(-12deg); transform-origin: left bottom;
+    filter: drop-shadow(0 0 1.5px rgba(0,0,0,.2));
+  }
+  .range-sticker .mod-ico { width: 1em; }
+  .range-sticker .sticker-more { position: absolute; top: 4px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: #e0562b; }
+  #calendarWrap tr.sticker-row > td { padding-top: 28px; }
+  @media (max-width: 1099px) {
+    .range-sticker { width: 35px; height: 36px; bottom: 5px; padding: 0 0 5px 7px; font-size: 11px; }
+    #calendarWrap tr.sticker-row > td { padding-top: 20px; }
   }
   .range-sticker .mod-ico { margin: 0; }
-  .range-sticker .sticker-more { position: absolute; top: 1px; right: 3px; width: 5px; height: 5px; border-radius: 50%; background: #e0562b; }
   /* 확인일 점선 줄: 원래 일정과 확인 할일을 같은 줄에 두고 점선으로 이음 */
   .range-line.follow-line { display: grid; align-items: start; column-gap: 0; }
   .follow-line .follow-dash {
@@ -5312,39 +5320,27 @@ function renderCalendar() {
   for (let m = 0; m < 12; m++) {
     wrap.appendChild(buildMonthBlock(curYear, m));
   }
-  requestAnimationFrame(() => { adjustRangeLaneHeights(); fitRangeStickers(); scheduleFollowDraw(); });
+  requestAnimationFrame(() => { fitRangeStickers(); adjustRangeLaneHeights(); scheduleFollowDraw(); });
 }
 /* 말풍선이 다음 날짜 숫자에 닿지 않게: 칸 폭에서 숫자 폭을 뺀 만큼(숫자~다음 숫자 사이)에 맞춰 그림 크기를 줄임 */
 function fitRangeStickers() {
+  document.querySelectorAll('#calendarWrap tr.sticker-row').forEach((tr) => tr.classList.remove('sticker-row'));
   document.querySelectorAll('#calendarWrap .range-sticker').forEach((st) => {
-    const dn = st.parentElement, td = dn && dn.closest('td');
-    if (!td) return;
-    st.style.fontSize = '';
-    const cellW = td.getBoundingClientRect().width, numW = dn.getBoundingClientRect().width;
-    const avail = cellW - numW - 4; // 이 숫자 오른쪽 끝 ~ 다음 칸 숫자 왼쪽 끝
-    const n = Math.max(1, Array.from(String(st.dataset.icons || st.textContent).replace(/\uFE0F/g, '')).filter((c) => c.trim()).length);
-    // 칸이 좁아 그림이 너무 작아지면(10px 미만) 첫 그림만 보이고 나머지는 "+개수"로
-    const full = st.dataset.full || (st.dataset.full = st.dataset.icons || '');
-    const list = Array.from(full.replace(/\uFE0F/g, '')).filter((c) => c.trim());
-    let fs = Math.min(15, (avail - 25) / n);
-    const cut = fs < 10 && list.length > 1;
-    if (cut) {
-      // 좁은 칸(휴대폰): 첫 그림 하나만 (누르면 말풍선 설명에 다 나옴). 나머지가 있다는 표시로 오른쪽 위에 작은 점
-      st.textContent = list[0];
-      const more = document.createElement('span');
-      more.className = 'sticker-more';
-      more.title = '+' + (list.length - 1);
-      st.appendChild(more);
-    } else if (st.dataset.cut) st.textContent = full;
-    st.dataset.cut = cut ? '1' : '';
-    const padL = (cut || fs < 12) ? 12 : 15, padR = cut ? 5 : 8;
-    if (cut) fs = avail - padL - padR - 2;
-    fs = Math.max(9, Math.min(15, fs));
-    st.style.fontSize = fs + 'px';
-    st.style.height = Math.max(24, Math.min(32, fs + 17)) + 'px';
-    st.style.minWidth = Math.min(34, avail) + 'px';
-    st.style.paddingRight = padR + 'px';
-    st.style.paddingLeft = padL + 'px';
+    const tr = st.closest('tr');
+    if (tr) tr.classList.add('sticker-row');
+    // 말풍선 크기는 그대로, 안에 든 그림만 개수에 맞게 줄임 (3개 넘으면 2개 + 빨간 점)
+    const full = st.dataset.icons || '';
+    const list = Array.from(full.replace(/️/g, '')).filter((c) => c.trim());
+    const w = st.getBoundingClientRect().width || 45;
+    const inner = w * 0.62;
+    let show = list, more = false;
+    if (list.length > 3) { show = list.slice(0, 2); more = true; }
+    if (st.dataset.shown !== show.join('') + (more ? '+' : '')) {
+      st.textContent = show.join('');
+      if (more) { const m = document.createElement('span'); m.className = 'sticker-more'; st.appendChild(m); }
+      st.dataset.shown = show.join('') + (more ? '+' : '');
+    }
+    st.style.fontSize = Math.max(8, Math.min(w * 0.32, inner / Math.max(1, show.length))) + 'px';
   });
 }
 window.addEventListener('resize', () => requestAnimationFrame(fitRangeStickers));
@@ -5362,6 +5358,11 @@ function adjustRangeLaneHeights() {
     // 공휴일 글자 아래로 내려와야 겹치지 않음 - 실제 렌더된 높이를 측정해 행 전체의
     // 시작 top 기준값을 보정한다.
     let rowTop0 = LANE_TOP0;
+    // 입고 말풍선이 있는 주는 칸 위 여백이 늘어난 만큼 기간 막대도 내림
+    if (tr.classList.contains('sticker-row')) {
+      const dn = tr.querySelector('.day-num');
+      if (dn) rowTop0 += Math.max(0, dn.offsetTop - 3);
+    }
     Array.from(tr.children).forEach((td) => {
       if (!td.classList.contains('holiday')) return;
       const dayNum = td.querySelector('.day-num');
