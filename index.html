@@ -5809,7 +5809,6 @@ function itemsWithFollow(k) { return FOLLOW_VIRT[k] ? (memos[k] || []).concat(FO
 let SUB_STICKERS = {};
 function buildSubStickerMap() {
   SUB_STICKERS = {};
-  if (currentAccount !== '1') return; // 고민곰은 달력에 입고 말풍선(스티커)을 안 붙임
   const seen = new Set();
   // 같은 현장 자재 입고 일정(연결된 입고일): 그 입고 일정 날짜 숫자 옆에 스티커, 누르면 그 입고 일정을 엶
   try {
@@ -7348,8 +7347,8 @@ function buildMemoItemCard(key, idx, refreshFn) {
         row.append(d, chip);
         chip.title = '누르면 달력에서 반짝';
         chip.addEventListener('click', (e) => { e.stopPropagation(); flashFrom(r.it); });
-        // 달력 기간에 스티커로 표시할지 (졸린곰) - 자재 입고는 기본 표시, 나머지는 눌러서 켬
-        if (currentAccount === '1' && !r.self && !r.it.groupId && !r.it.contactOf) {
+        // 달력 날짜에 스티커로 표시할지 (졸린곰·고민곰) - 자재 입고는 기본 표시, 나머지는 눌러서 켬
+        if (!r.self && !r.it.groupId && !r.it.contactOf) {
           const on = rangeStickerOn(r.it);
           const sb = document.createElement('button');
           sb.type = 'button';
