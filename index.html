@@ -858,9 +858,15 @@
   .site-links-head span { flex: 1; min-width: 0; }
   .site-links-flash { flex: 0 0 auto; border: 0; border-radius: 999px; padding: 4px 10px; background: #ffe7c7; color: #a34d00; font-weight: 800; font-size: 12.5px; cursor: pointer; font-family: inherit; }
   .site-links-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; cursor: pointer; }
-  .site-links-row.self { cursor: default; }
   .site-links-row b { flex: 0 0 auto; min-width: 66px; font-size: 12px; color: #555; }
-  .site-links-chip { border-radius: 7px; padding: 3px 7px; font-size: 13px; background: #fff; word-break: keep-all; }
+  .site-links-chip { position: relative; border-radius: 7px; padding: 3px 14px 3px 7px; font-size: 13px; background: #fff; word-break: keep-all; cursor: pointer; }
+  .site-links-chip:hover { filter: brightness(0.96); }
+  .site-links-spark {
+    position: absolute; top: -8px; right: -7px; width: 20px; height: 20px; border-radius: 50%;
+    background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.25); display: flex; align-items: center; justify-content: center;
+    font-size: 12px; line-height: 1;
+  }
+  .site-links-row { padding-top: 4px; }
   .sub-dlv-memo-row { display: flex !important; flex-direction: row !important; flex-wrap: nowrap !important; align-items: flex-end; gap: 6px; }
   .sub-dlv-memo-row .memo-inline-editor-datefield { flex: 1 1 auto !important; width: auto !important; }
   .sub-dlv-memo-row .memo-inline-editor-datefield { min-width: 0; }
@@ -6851,15 +6857,12 @@ function buildMemoItemCard(key, idx, refreshFn) {
       head.className = 'site-links-head';
       const ht = document.createElement('span');
       ht.textContent = '🔗 같은 현장 일정 (' + siteName + ')';
-      const flash = document.createElement('button');
-      flash.type = 'button';
-      flash.className = 'site-links-flash';
-      flash.textContent = '✨ 달력에서 반짝';
-      flash.addEventListener('click', () => {
+      head.append(ht);
+      // 일정을 누르면 창을 닫고 달력에서 그 일정부터 같은 현장 일정들을 반짝
+      const flashFrom = (it) => {
         document.getElementById('itemBg').classList.remove('show');
-        startSiteMarks(item.groupId, siteName);
-      });
-      head.append(ht, flash);
+        startSiteMarks(item.groupId, siteName, it);
+      };
       box.appendChild(head);
       const wd = ['일', '월', '화', '수', '목', '금', '토'];
       const fmt = (k) => Number(k.slice(5, 7)) + '/' + Number(k.slice(8)) + ' (' + wd[keyToDate(k).getDay()] + ')';
@@ -6876,8 +6879,14 @@ function buildMemoItemCard(key, idx, refreshFn) {
         chip.textContent = (r.it.isTodo ? (r.it.done ? '☑ ' : '☐ ') : '') + (r.it.title || firstLine(r.it.text) || '') + (r.self ? '  (이 일정)' : '');
         if (r.it.bgColor) chip.style.background = r.it.bgColor;
         if (r.it.color) chip.style.color = r.it.color;
+        const spark = document.createElement('span');
+        spark.className = 'site-links-spark';
+        spark.textContent = '✨';
+        spark.title = '달력에서 반짝';
+        chip.appendChild(spark);
         row.append(d, chip);
-        if (!r.self) row.addEventListener('click', () => openItemPopup(r.k, r.i));
+        chip.title = '누르면 달력에서 반짝';
+        chip.addEventListener('click', (e) => { e.stopPropagation(); flashFrom(r.it); });
         box.appendChild(row);
       });
       div.appendChild(box);
@@ -7250,17 +7259,18 @@ function startSearchMarks(query, focusKey, focusItem) {
   goSearchMark(cur);
 }
 /* 같은 현장 반짝: 기간 일정과 같은 현장 일정들을 검색 표시처럼 강조 (아래 막대 ◀ ▶ 로 하나씩) */
-function startSiteMarks(groupId, label) {
+function startSiteMarks(groupId, label, focusItem) {
   const list = sameSiteItems(groupId);
   let rk = null, rItem = null;
   Object.keys(memos).sort().some((k) => (memos[k] || []).some((it) => { if (it.groupId === groupId) { rk = it.start || k; rItem = it; return true; } return false; }));
   const hits = list.map((o) => ({ k: o.k, item: o.it }));
   if (rItem) hits.push({ k: rk, item: rItem });
   hits.sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : 0));
-  searchMark = { q: '\u0000site', raw: '🔗 ' + label, hits, cur: 0, items: new Set(list.map((o) => o.it)), gid: groupId };
+  const cur = Math.max(0, focusItem ? hits.findIndex((h) => h.item === focusItem) : 0);
+  searchMark = { q: '\u0000site', raw: '🔗 ' + label, hits, cur, items: new Set(list.map((o) => o.it)), gid: groupId };
   document.getElementById('smbQuery').textContent = searchMark.raw;
   document.getElementById('searchMarkBar').classList.remove('hidden');
-  goSearchMark(0);
+  goSearchMark(cur);
 }
 function stopSearchMarks() {
   searchMark = null;
