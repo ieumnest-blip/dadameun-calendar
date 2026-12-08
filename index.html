@@ -889,6 +889,8 @@
   .site-links-flash { flex: 0 0 auto; border: 0; border-radius: 999px; padding: 4px 10px; background: #ffe7c7; color: #a34d00; font-weight: 800; font-size: 12.5px; cursor: pointer; font-family: inherit; }
   .site-links-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 4px 0; cursor: pointer; padding-top: 4px; }
   .site-links-row .site-links-chip { flex: 1 1 120px; min-width: 0; }
+  .site-sticker-btn { flex: 0 0 auto; width: 22px; height: 22px; margin-left: -4px; padding: 0; border: 1px dashed #c9bff0; border-radius: 50%; background: #fff; font-size: 12px; line-height: 1; cursor: pointer; opacity: .4; filter: grayscale(1); }
+  .site-sticker-btn.on { opacity: 1; filter: none; border: 1.5px solid #5b4bb0; background: #f1edff; }
   .site-link-toggle { flex: 0 0 auto; margin-left: auto; border: 1px solid #c9bff0; background: #fff; color: #5b4bb0; border-radius: 999px; padding: 2px 8px; font-size: 11.5px; font-weight: 700; cursor: pointer; font-family: inherit; white-space: nowrap; }
   .site-link-toggle.on { background: #5b4bb0; color: #fff; border-color: #5b4bb0; }
   .site-links-subhead { margin: 10px 0 4px; padding-top: 8px; border-top: 1px dashed #d6cff5; font-weight: 800; font-size: 13px; color: #666; }
@@ -7347,20 +7349,21 @@ function buildMemoItemCard(key, idx, refreshFn) {
         row.append(d, chip);
         chip.title = '누르면 달력에서 반짝';
         chip.addEventListener('click', (e) => { e.stopPropagation(); flashFrom(r.it); });
-        // 달력 날짜에 스티커로 표시할지 (졸린곰·고민곰) - 자재 입고는 기본 표시, 나머지는 눌러서 켬
+        // 달력 날짜에 스티커로 표시할지 (졸린곰·고민곰): 날짜 바로 옆 작은 아이콘. 켜지면 진하게, 꺼지면 흐리게
         if (!r.self && !r.it.groupId && !r.it.contactOf) {
           const on = rangeStickerOn(r.it);
+          const t0 = String(r.it.title || firstLine(r.it.text) || '');
           const sb = document.createElement('button');
           sb.type = 'button';
-          sb.className = 'site-link-toggle' + (on ? ' on' : '');
-          sb.textContent = on ? '스티커 ✓' : '스티커';
+          sb.className = 'site-sticker-btn' + (on ? ' on' : '');
+          sb.textContent = isDeliveryEvent(r.it) ? '🚚' : ((t0.match(/^\p{Extended_Pictographic}\uFE0F?/u) || [''])[0] || '📌');
           sb.title = on ? '달력 날짜에 스티커로 표시 중 (누르면 끔)' : '누르면 달력 날짜에 스티커로 표시';
           sb.addEventListener('click', (e) => {
             e.stopPropagation();
             r.it.rangeSticker = !on;
             saveMemos(); renderCalendar(); refreshMemoPopup(key, idx);
           });
-          row.appendChild(sb);
+          d.after(sb);
         }
         box.appendChild(row);
       });
