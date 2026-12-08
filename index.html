@@ -874,6 +874,8 @@
     font-size: 18px; pointer-events: none; /* 동그라미 없이 아이콘만, 테두리 안쪽으로 조금 더 */
   }
   .site-links-row { padding-top: 4px; }
+  .sub-dlv-dup { font-size: 11.5px; color: #b26a00; }
+  .sub-dlv-linked { background: #f1f6ff; border-radius: 8px; padding: 3px 6px; }
   .sub-dlv-memo-row { display: flex !important; flex-direction: row !important; flex-wrap: nowrap !important; align-items: flex-end; gap: 6px; }
   .sub-dlv-memo-row .memo-inline-editor-datefield { flex: 1 1 auto !important; width: auto !important; }
   .sub-dlv-memo-row .memo-inline-editor-datefield { min-width: 0; }
@@ -4434,10 +4436,14 @@ function subDeliveryOrigins(obj) {
     });
   }));
   const out = [];
-  groups.forEach((g) => {
+  groups.forEach((g, gid) => {
     const name = String(g.item.title || firstLine(g.item.text) || '').replace(/^[^\p{L}\p{N}(\[]+/u, '')
-      .split(/\s+/).filter((w) => w && !/\d/.test(w)).join(' ').trim();
+      .split(/\s+/).filter((w) => w && !/\d/.test(w)).join(' ').replace(/[,.·\s]+$/, '').trim();
+    // 같은 날 연결된 자재 입고 일정이 있으면 그 일정의 업체연락을 쓰고, 직접 넣은 입고일 쪽 연락은 만들지 않음 (두 번 생기지 않게)
+    let linkedDates = new Set();
+    try { linkedDates = new Set(linkedDeliveriesOf(gid, obj).map((s) => s.d)); } catch (e) {}
     g.subs.forEach((copies, d) => {
+      if (linkedDates.has(d)) { out.push({ k: d, copies, it: { _sub: true, _skip: true } }); return; }
       const s = copies[0];
       const nm = (s.m || '').trim() || name;
       out.push({
@@ -4497,21 +4503,36 @@ function siteRangeFor(k, it, rl) {
   return r;
 }
 /* 기간 일정 하나와 같은 현장인 하루 일정들 (업체연락 할일은 그 입고에 묶인 것) - 날짜순 */
-function sameSiteItems(groupId) {
-  const rl = siteRangesOf(memos);
+function sameSiteItems(groupId, obj) {
+  const M = obj || memos;
+  const rl = siteRangesOf(M);
   const me = rl.find((x) => x.gid === groupId);
   if (!me) return [];
   const out = [], cids = new Set();
-  Object.keys(memos).forEach((k) => (memos[k] || []).forEach((it, i) => {
+  Object.keys(M).forEach((k) => (M[k] || []).forEach((it, i) => {
     if (!it || it.groupId || it.contactOf) return;
     if (siteRangeFor(k, it, rl) !== me) return;
     out.push({ k, i, it });
     if (it.contactId) cids.add(it.contactId);
   }));
-  Object.keys(memos).forEach((k) => (memos[k] || []).forEach((it, i) => {
+  Object.keys(M).forEach((k) => (M[k] || []).forEach((it, i) => {
     if (it && it.contactOf && (cids.has(it.contactId) || siteRangeFor(k, it, rl) === me)) out.push({ k, i, it });
   }));
   return out.sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : 0));
+}
+/* 기간 일정과 같은 현장의 자재 입고 일정 → 기간의 입고일(스티커)로 자동 연결.
+   저장해 두는 게 아니라 볼 때마다 입고 일정에서 바로 읽어서, 입고 일정을 고치면(날짜·자재·이름) 그대로 따라감 */
+function isDeliveryEvent(it) {
+  if (!it || it.groupId || it.contactOf || it.isTodo) return false;
+  const t = String(it.title || firstLine(it.text) || '');
+  return /입고/.test(t) || /^(🚚|🟦|🔩|📟)/.test(t);
+}
+function linkedDeliveriesOf(groupId, obj) {
+  return sameSiteItems(groupId, obj).filter((o) => isDeliveryEvent(o.it)).map((o) => {
+    const t = o.it.title || firstLine(o.it.text) || '';
+    const parts = deliveryPartsOf(t).map((n) => ({ '모듈': '🟦', '인버터': '📟', '구조물': '🔩', '저압반': '🎛️', '양중': '🏗️', '기타자재': '📦' })[n]).filter(Boolean);
+    return { d: o.k, p: parts.length ? SUB_PARTS().filter((x) => parts.includes(x)) : ['📦'], m: contactSiteName(t), linked: true, key: o.k, idx: o.i, it: o.it };
+  });
 }
 function applySiteColors(obj, acc) {
   if ((acc || currentAccount) !== '1') return;
@@ -5656,6 +5677,18 @@ let SUB_STICKERS = {};
 function buildSubStickerMap() {
   SUB_STICKERS = {};
   const seen = new Set();
+  // 같은 현장 자재 입고 일정(연결된 입고일): 그 입고 일정 날짜 숫자 옆에 스티커, 누르면 그 입고 일정을 엶
+  try {
+    const gs = new Set();
+    Object.keys(memos).forEach((k) => (memos[k] || []).forEach((it) => { if (it && it.groupId) gs.add(it.groupId); }));
+    gs.forEach((gid) => linkedDeliveriesOf(gid).forEach((s) => {
+      const id = gid + '|' + s.d + '|L' + s.idx;
+      if (seen.has(id)) return;
+      seen.add(id);
+      seen.add(gid + '|' + s.d); // 같은 날 직접 넣은 입고일은 겹치니 빼고
+      (SUB_STICKERS[s.d] = SUB_STICKERS[s.d] || []).push({ s, key: s.key, idx: s.idx });
+    }));
+  } catch (e) {}
   Object.keys(memos).forEach((k) => (memos[k] || []).forEach((it, i) => {
     if (!it || !it.groupId || !it.subDeliveries) return;
     it.subDeliveries.forEach((s) => {
@@ -5679,7 +5712,7 @@ function setGroupSubDeliveries(groupId, list, key, idx) {
   // 새로 넣은 입고일(오늘 이후)은 평일 2일 전에 업체연락 할일을 만듦 (같은 날 같은 현장이면 하나로 묶임)
   const now = new Date(), today = keyOf(now.getFullYear(), now.getMonth(), now.getDate());
   subDeliveryOrigins(memos).forEach((o) => {
-    if (o.it.contactId || o.k < today || !o.copies.some((s) => s.isNew)) return;
+    if (o.it._skip || o.it.contactId || o.k < today || !o.copies.some((s) => s.isNew)) return;
     linkOrCreateContact(memos, o.k, o.it);
     o.copies.forEach((s) => { s.cid = o.it.contactId; });
   });
@@ -6748,7 +6781,8 @@ function buildMemoItemCard(key, idx, refreshFn) {
     actions.appendChild(editPeriodBtn);
     // 📦 입고일: 기간 안에 모듈·구조물·저압반 등이 들어오는 날을 넣으면 기간 막대 아래에 스티커로 붙음
     const subBtn = document.createElement('button');
-    const subCnt = (item.subDeliveries || []).length;
+    let subCnt = (item.subDeliveries || []).length;
+    try { subCnt += linkedDeliveriesOf(item.groupId).length; } catch (e) {}
     subBtn.textContent = '📦 입고일' + (subCnt ? ' ' + subCnt : '');
     subBtn.title = '기간 안에 자재가 들어오는 날을 넣으면 달력 기간 막대에 스티커로 붙어요';
     subBtn.addEventListener('click', () => {
@@ -6759,12 +6793,31 @@ function buildMemoItemCard(key, idx, refreshFn) {
       wrap.className = 'memo-inline-editor memo-inline-editor-입고일';
       const list = document.createElement('div');
       list.className = 'sub-dlv-list';
+      // 🔗 같은 현장 자재 입고 일정 (자동 연결: 입고 일정을 고치면 여기도 따라 바뀜)
+      const linkedList = linkedDeliveriesOf(item.groupId);
+      const linkedDays = new Set(linkedList.map((s) => s.d));
+      linkedList.forEach((s) => {
+        const row = document.createElement('div');
+        row.className = 'sub-dlv-item sub-dlv-linked';
+        const txt = document.createElement('span');
+        txt.textContent = '🔗 ' + Number(s.d.slice(5, 7)) + '/' + Number(s.d.slice(8)) + '  ' + s.p.join('') + ' ' + s.p.map((x) => subPartName(x)).join('·');
+        const mm = document.createElement('span'); mm.className = 'sub-dlv-memo'; mm.textContent = ' ' + s.m; txt.appendChild(mm);
+        const open = document.createElement('button');
+        open.type = 'button';
+        open.className = 'btn-inline-cancel';
+        open.textContent = '입고 일정 열기';
+        open.title = '연결된 자재 입고 일정 - 그 일정에서 고치면 여기도 바뀌어요';
+        open.addEventListener('click', () => openItemPopup(s.key, s.idx));
+        row.append(txt, open);
+        list.appendChild(row);
+      });
       (item.subDeliveries || []).slice().sort((a, b) => a.d.localeCompare(b.d)).forEach((s) => {
         const row = document.createElement('div');
         row.className = 'sub-dlv-item';
         const txt = document.createElement('span');
         txt.textContent = Number(s.d.slice(5, 7)) + '/' + Number(s.d.slice(8)) + '  ' + SUB_PARTS().filter((x) => s.p.includes(x)).join('') + ' ' + SUB_PARTS().filter((x) => s.p.includes(x)).map((x) => subPartName(x)).join('·');
         if (s.m) { const mm = document.createElement('span'); mm.className = 'sub-dlv-memo'; mm.textContent = ' ' + s.m; txt.appendChild(mm); }
+        if (linkedDays.has(s.d)) { const dup = document.createElement('span'); dup.className = 'sub-dlv-dup'; dup.textContent = ' (🔗 입고 일정과 같은 날 - 지워도 돼요)'; txt.appendChild(dup); }
         const fix = document.createElement('button');
         fix.type = 'button';
         fix.className = 'btn-inline-cancel';
