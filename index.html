@@ -5587,6 +5587,7 @@ function drawFollowConnectors() {
     const td = wrap.querySelector('td[data-date="' + k + '"]');
     return td && td.querySelector('.memo-list .memo-preview[data-idx="' + idx + '"]');
   };
+  const allPrev = [...wrap.querySelectorAll('.memo-list .memo-preview, .range-line-label')].map((e) => e.getBoundingClientRect());
   FOLLOW_PAIRS.forEach(({ O, F, ko, kf, rev }) => {
     const a = elOf(ko, O), b = elOf(kf, F);
     if (!a || !b) return;
@@ -5607,7 +5608,13 @@ function drawFollowConnectors() {
     const d = Math.max(22, Math.min(90, dist * 0.4));
     let c1x = x1 + pa.nx * d, c1y = y1 + pa.ny * d, c2x = x2 + pb.nx * d, c2y = y2 + pb.ny * d;
     // 같은 줄에서 옆으로 잇는데 사이에 칸이 있으면 그 칸 일정들 위로 살짝 둥글게
-    if (pa.ny === 0 && pb.ny === 0 && Math.abs(x2 - x1) > ra.width * 0.8) { c1y -= 30; c2y -= 30; }
+    // (사이 칸이 비어 있으면 곧은 점선)
+    if (pa.ny === 0 && pb.ny === 0 && Math.abs(x2 - x1) > ra.width * 0.8) {
+      const lo = Math.min(pa.x, pb.x), hi = Math.max(pa.x, pb.x), yy = (pa.y + pb.y) / 2;
+      const same = (r, q) => Math.abs(r.left - q.left) < 1 && Math.abs(r.top - q.top) < 1;
+      const blocked = allPrev.some((r) => !same(r, ra) && !same(r, rb) && r.right > lo + 2 && r.left < hi - 2 && r.top - 4 < yy && r.bottom + 4 > yy);
+      if (blocked) { c1y -= 30; c2y -= 30; }
+    }
     const path = document.createElementNS(NS, 'path');
     path.setAttribute('d', `M${x1},${y1} C${c1x},${c1y} ${c2x},${c2y} ${x2},${y2}`);
     path.setAttribute('fill', 'none');
