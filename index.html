@@ -5619,7 +5619,7 @@ function drawFollowConnectors() {
     path.setAttribute('opacity', '0.75');
     svg.appendChild(path);
     // 화살촉과 작은 점 (rev: 업체연락처럼 앞 날짜 쪽을 가리킴)
-    const L = 7;
+    const L = 10.5; // 화살촉 크기 (예전 7의 1.5배)
     const head = (hx, hy, fromX, fromY) => {
       const ang = Math.atan2(hy - fromY, hx - fromX);
       const ah = document.createElementNS(NS, 'path');
