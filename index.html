@@ -840,6 +840,13 @@
     filter: drop-shadow(1.2px 0 0 #fff) drop-shadow(-1.2px 0 0 #fff) drop-shadow(0 1.2px 0 #fff) drop-shadow(0 -1.2px 0 #fff) drop-shadow(0 1.5px 1.5px rgba(0,0,0,.35));
   }
   .range-sticker .mod-ico { margin: 0; }
+  /* 확인일 점선 줄: 원래 일정과 확인 할일을 같은 줄에 두고 점선으로 이음 */
+  .range-line.follow-line { display: grid; align-items: start; column-gap: 0; }
+  .follow-line .follow-dash {
+    position: absolute; top: 11px; height: 0; border-top: 2px dashed var(--line-color); opacity: .75; z-index: 0; pointer-events: none;
+  }
+  .follow-line .follow-chip { position: relative; z-index: 1; margin: 0 2px; grid-row: 1; pointer-events: auto; cursor: pointer; }
+  .follow-line .follow-spacer { height: 22px; grid-column: 1 / -1; }
   /* 스티커를 누르면 뜨는 작은 말풍선: 언제 무엇이 + 메모(현장명) */
   #stickerTip {
     position: fixed; z-index: 9999; display: none; max-width: 230px;
@@ -4765,7 +4772,7 @@ function buildMonthBlock(year, month) {
       // order 값(사용자가 위/아래로 바꿀 수 있는 값) 순서대로 lane을 배정해서
       // 사용자가 순서를 바꾸면 실제로 위/아래(어느 막대가 위 lane인지)가 바뀌게 함.
       const newGroupsToday = [];
-      (memos[k] || []).forEach((it) => {
+      itemsWithFollow(k).forEach((it) => {
         if (!it.groupId || laneOf.has(it.groupId)) return;
         if (newGroupsToday.some((g) => g.groupId === it.groupId)) return;
         newGroupsToday.push(it);
@@ -4800,7 +4807,7 @@ function buildMonthBlock(year, month) {
         // (이 달에도 걸쳐 있는 기간만. 날짜 숫자나 하루짜리 일정은 안 보임)
         const realDate = new Date(year, month, 1 - firstDay + row * 7 + col); // 이 칸 자리의 실제 날짜
         const gk = keyOf(realDate.getFullYear(), realDate.getMonth(), realDate.getDate());
-        const ghostRange = (memos[gk] || []).filter((it) => it.groupId && laneOf.has(it.groupId));
+        const ghostRange = itemsWithFollow(gk).filter((it) => it.groupId && laneOf.has(it.groupId));
         if (ghostRange.length) {
           let ml = -1;
           ghostRange.forEach((it) => { ml = Math.max(ml, laneOf.get(it.groupId) || 0); });
@@ -4814,7 +4821,7 @@ function buildMonthBlock(year, month) {
 
         const k = keyOf(year, month, day);
         const items = memos[k] || [];
-        const rangeItems = items.filter((it) => it.groupId);
+        const rangeItems = itemsWithFollow(k).filter((it) => it.groupId);
         const normalItems = items.filter((it) => !it.groupId).sort((a, b) => (a.order || 0) - (b.order || 0));
         const holidayName = HOLIDAYS[k];
         if (normalItems.length > 0) {
@@ -4871,13 +4878,14 @@ function buildMonthBlock(year, month) {
         }
 
         // 기간 막대들 아래로, 하루짜리 항목들을 꽉 찬 색상 막대로 순서대로 쌓음
-        if (normalItems.length > 0) {
+        const listItems = normalItems.filter((it) => !FOLLOW_HIDE.has(it)); // 확인일로 이어진 건 점선 줄에 따로 그림
+        if (listItems.length > 0) {
           const list = document.createElement('div');
           list.className = 'memo-list';
           if (maxLaneToday >= 0) {
             list.style.marginTop = (LANE_TOP0 + (maxLaneToday + 1) * LANE_STEP) + 'px';
           }
-          normalItems.forEach((it) => {
+          listItems.forEach((it) => {
             const itemIdx = items.indexOf(it);
             if (it.isTodo) {
               const prow = document.createElement('div');
@@ -4986,7 +4994,9 @@ function buildMonthBlock(year, month) {
           seg.endK = cell.k;
           seg.endCol = c;
         } else {
-          if (seg) {
+          if (seg && seg.item._fl) {
+            seg.startTd.appendChild(makeFollowSegment(seg, lane));
+          } else if (seg) {
             const wrap = document.createElement('div');
             wrap.className = 'range-line';
             wrap.dataset.lane = lane;
@@ -5157,6 +5167,7 @@ function selectMonth(year, month, smooth) {
 
 function renderCalendar() {
   buildSubStickerMap();
+  buildFollowLinks();
   document.getElementById('monthYearLabel').textContent = `${curYear}년 ${curMonth + 1}월`;
 
   const wrap = document.getElementById('calendarWrap');
@@ -5430,6 +5441,86 @@ function showStickerTip(el, list) {
   tip.style.top = (r.bottom + 7) + 'px';
   tip._for = el;
 }
+/* 확인일이 있는 일정 ↔ 확인일 할일을 점선으로 잇기:
+   두 일정을 기간 막대처럼 한 줄(lane)에 놓고 사이를 점선으로 이음 (주·달이 바뀌어도 같은 줄) */
+let FOLLOW_VIRT = {}, FOLLOW_HIDE = new Set();
+function buildFollowLinks() {
+  FOLLOW_VIRT = {}; FOLLOW_HIDE = new Set();
+  Object.keys(memos).forEach((ko) => (memos[ko] || []).forEach((O) => {
+    if (!O || O.groupId || O.followOf || O.contactOf || !O.followDate || !O.followId) return;
+    const kf = O.followDate;
+    if (!(kf > ko)) return;
+    const F = (memos[kf] || []).find((x) => x && x.followOf && x.followId === O.followId && !x.groupId);
+    if (!F) return;
+    const span = Math.round((keyToDate(kf) - keyToDate(ko)) / 864e5);
+    if (span > 120) return;
+    const v = { groupId: 'follow:' + O.followId, start: ko, end: kf, order: O.order || 0, color: O.color, bgColor: O.bgColor, _fl: { O, F, ko, kf } };
+    const d = keyToDate(ko);
+    for (let i = 0; i <= span; i++) {
+      const k = keyOf(d.getFullYear(), d.getMonth(), d.getDate());
+      (FOLLOW_VIRT[k] = FOLLOW_VIRT[k] || []).push(v);
+      d.setDate(d.getDate() + 1);
+    }
+    FOLLOW_HIDE.add(O); FOLLOW_HIDE.add(F);
+  }));
+}
+/* 확인일 점선 줄 한 토막(한 주 안): 칸마다 한 칸 폭, 원래 일정·확인 할일이 있는 칸에만 작은 막대 */
+function makeFollowSegment(seg, lane) {
+  const fl = seg.item._fl;
+  const wrap = document.createElement('div');
+  wrap.className = 'range-line follow-line';
+  wrap.dataset.lane = lane;
+  wrap.dataset.startCol = seg.startCol;
+  wrap.dataset.endCol = seg.endCol;
+  wrap.style.top = (LANE_TOP0 + lane * LANE_STEP) + 'px';
+  wrap.style.width = (seg.length * 100) + '%';
+  const col = fl.O.color || fl.F.color || '#5b7f99';
+  wrap.style.setProperty('--line-color', col);
+  wrap.style.gridTemplateColumns = 'repeat(' + seg.length + ', 1fr)';
+  const s0 = keyToDate(seg.startK);
+  const colOf = (k) => Math.round((keyToDate(k) - s0) / 864e5);
+  const hasO = fl.ko >= seg.startK && fl.ko <= seg.endK, hasF = fl.kf >= seg.startK && fl.kf <= seg.endK;
+  // 점선: 원래 일정 칸 가운데(또는 줄 왼쪽 끝) → 확인일 칸 가운데(또는 줄 오른쪽 끝)
+  const dash = document.createElement('div');
+  dash.className = 'follow-dash';
+  const a = hasO ? (colOf(fl.ko) + 0.5) / seg.length * 100 : 0;
+  const b = hasF ? (colOf(fl.kf) + 0.5) / seg.length * 100 : 100;
+  dash.style.left = a + '%';
+  dash.style.width = Math.max(0, b - a) + '%';
+  wrap.appendChild(dash);
+  const chip = (it, k, c) => {
+    const idx = (memos[k] || []).indexOf(it);
+    const el = document.createElement('div');
+    el.className = 'memo-preview follow-chip' + (it.isTodo ? ' todo-preview' : '');
+    el.dataset.idx = idx;
+    el.dataset.date = k;
+    el.style.gridColumn = String(c + 1);
+    if (it.bgColor) el.style.backgroundColor = it.bgColor;
+    if (it.isTodo) {
+      let cb;
+      if (it.todoState) cb = makeTodoMark(it, () => setMemoTodoState(k, idx, null));
+      else {
+        cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = !!it.done;
+        cb.addEventListener('click', (ev) => { ev.stopPropagation(); toggleMemoTodoDone(k, idx, cb.checked); });
+      }
+      el.appendChild(cb);
+    }
+    const txt = document.createElement('span');
+    txt.textContent = (it.alarmTime ? '⏰ ' : '') + previewLabel(it);
+    if (todoTextClass(it)) txt.classList.add(todoTextClass(it));
+    if (it.color) txt.style.color = it.color;
+    el.appendChild(txt);
+    attachLongPressMove(el, () => ({ type: 'normal', key: k, idx, text: it.text }));
+    wrap.appendChild(el);
+  };
+  if (hasO) chip(fl.O, fl.ko, colOf(fl.ko));
+  if (hasF) chip(fl.F, fl.kf, colOf(fl.kf));
+  if (!hasO && !hasF) { const sp = document.createElement('div'); sp.className = 'follow-spacer'; wrap.appendChild(sp); }
+  return wrap;
+}
+function itemsWithFollow(k) { return FOLLOW_VIRT[k] ? (memos[k] || []).concat(FOLLOW_VIRT[k]) : (memos[k] || []); }
 /* 날짜 → 그날 들어오는 기간 입고일들 (달력 날짜 숫자 옆 스티커용) */
 let SUB_STICKERS = {};
 function buildSubStickerMap() {
@@ -7307,7 +7398,7 @@ function findSearchMarkEl(h) {
       return it && it.groupId === h.item.groupId;
     }) || null;
   }
-  return td.querySelector('.memo-preview[data-idx="' + idx + '"]');
+  return td.querySelector('.memo-preview:not([data-date])[data-idx="' + idx + '"]') || document.querySelector('.month-block .memo-preview[data-date="' + h.k + '"][data-idx="' + idx + '"]');
 }
 function applySearchMarks() {
   const q = searchMark ? searchMark.q : '';
@@ -7318,7 +7409,7 @@ function applySearchMarks() {
   document.querySelectorAll('.month-block td[data-date]').forEach((td) => {
     const items = memos[td.dataset.date] || [];
     td.querySelectorAll('.memo-preview').forEach((p) => {
-      const it = items[Number(p.dataset.idx)];
+      const it = (p.dataset.date ? (memos[p.dataset.date] || []) : items)[Number(p.dataset.idx)];
       const ok = it && searchMatches(it, q);
       p.classList.add(ok ? 'search-hit' : 'search-dim');
       if (ok) td.classList.add('search-hit-cell');
