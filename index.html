@@ -1483,7 +1483,7 @@
       z-index: 55;
     }
     #itemBg .modal {
-      width: 280px;
+      width: var(--item-w, 280px);
       max-width: 92vw;
       border-radius: 16px;
       border: 2px solid #3d8fc0;
@@ -6844,7 +6844,7 @@ function buildMemoItemCard(key, idx, refreshFn) {
   if (item.groupId && currentAccount === '1') {
     const links = sameSiteItems(item.groupId);
     if (links.length) {
-      const siteName = siteCore(item.title || firstLine(item.text)) || '같은 현장';
+      const siteName = siteCore(String(item.title || firstLine(item.text) || '').replace(/^[^\p{L}\p{N}]+/u, '').split(/[\s,_]/)[0]) || siteCore(item.title || firstLine(item.text)) || '같은 현장';
       const box = document.createElement('div');
       box.className = 'site-links';
       const head = document.createElement('div');
@@ -7554,6 +7554,58 @@ function makeDraggable(modalEl) {
 makeDraggable(document.getElementById('quickAddModal'));
 makeDraggable(document.querySelector('#modalBg .modal'));
 makeDraggable(document.querySelector('#itemBg .modal'));
+
+/* 일정 창(#itemBg) 너비 조절 (PC): 창의 왼쪽·오른쪽 가장자리를 끌면 너비가 바뀜. 바꾼 너비는 기억해 둠 */
+(function makeItemPopupResizable() {
+  const modalEl = document.querySelector('#itemBg .modal');
+  if (!modalEl) return;
+  const EDGE = 9;
+  const isPC = () => window.matchMedia('(min-width: 1100px)').matches;
+  try { const w = Number(localStorage.getItem('itemPopupWidth')); if (w >= 260) modalEl.style.setProperty('--item-w', w + 'px'); } catch (e) {}
+  const edgeOf = (e) => {
+    if (!isPC()) return null;
+    const r = modalEl.getBoundingClientRect();
+    if (e.clientY < r.top || e.clientY > r.bottom) return null;
+    if (Math.abs(e.clientX - r.left) <= EDGE) return 'left';
+    if (Math.abs(e.clientX - r.right) <= EDGE) return 'right';
+    return null;
+  };
+  let rs = null;
+  modalEl.addEventListener('mousemove', (e) => {
+    if (rs) return;
+    modalEl.style.cursor = edgeOf(e) ? 'ew-resize' : '';
+  });
+  modalEl.addEventListener('mouseleave', () => { if (!rs) modalEl.style.cursor = ''; });
+  modalEl.addEventListener('mousedown', (e) => {
+    const side = edgeOf(e);
+    if (!side) return;
+    e.stopImmediatePropagation(); // 창 옮기기(드래그) 대신 너비 조절
+    e.preventDefault();
+    const r = modalEl.getBoundingClientRect();
+    modalEl.style.position = 'fixed';
+    modalEl.style.margin = '0';
+    modalEl.style.top = r.top + 'px';
+    modalEl.style.left = r.left + 'px';
+    modalEl.style.bottom = 'auto';
+    rs = { side, x: e.clientX, left: r.left, w: r.width };
+    document.body.style.cursor = 'ew-resize';
+  }, true);
+  document.addEventListener('mousemove', (e) => {
+    if (!rs) return;
+    const dx = e.clientX - rs.x;
+    const maxW = window.innerWidth - 16;
+    let w = rs.side === 'right' ? rs.w + dx : rs.w - dx;
+    w = Math.max(260, Math.min(w, maxW));
+    modalEl.style.setProperty('--item-w', w + 'px');
+    if (rs.side === 'left') modalEl.style.left = Math.max(4, rs.left + (rs.w - w)) + 'px';
+  });
+  document.addEventListener('mouseup', () => {
+    if (!rs) return;
+    rs = null;
+    document.body.style.cursor = '';
+    try { localStorage.setItem('itemPopupWidth', String(Math.round(modalEl.getBoundingClientRect().width))); } catch (e) {}
+  });
+})();
 
 /* 왼쪽 가장자리를 드래그해서 너비를 조절 (오른쪽 위치는 고정된 채로 왼쪽 경계만 이동) */
 function makeLeftResizable(modalEl, handleEl) {
