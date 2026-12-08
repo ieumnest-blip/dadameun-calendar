@@ -5593,22 +5593,21 @@ function drawFollowConnectors() {
     const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
     if (!ra.width || !rb.width) return;
     const col = O.color || F.color || '#5b7f99';
-    const x1 = ra.right - wr.left, y1 = ra.top + Math.min(ra.height / 2, 14) - wr.top;
-    let x2, y2, c1x, c1y, c2x, c2y;
-    if (rb.left >= ra.right - 4 && rb.top < ra.bottom && rb.bottom > ra.top) {
-      // 같은 줄 오른쪽: 옆으로 바로
-      x2 = rb.left - wr.left; y2 = rb.top + Math.min(rb.height / 2, 14) - wr.top;
-      const dx = Math.max(20, (x2 - x1) * 0.3);
-      // 바로 옆 칸이면 곧게, 사이에 칸이 있으면 그 칸 일정들 위로 살짝 둥글게 넘어감
-      const lift = (x2 - x1) > ra.width * 0.8 ? 30 : 0;
-      c1x = x1 + dx; c1y = y1 - lift; c2x = x2 - dx; c2y = y2 - lift;
-    } else {
-      // 다른 줄: 오른쪽으로 나가서 확인 할일 위쪽 가운데로 내려옴
-      x2 = rb.left + rb.width / 2 - wr.left; y2 = rb.top - wr.top - 1;
-      const dy = Math.max(30, Math.abs(y2 - y1) * 0.45);
-      c1x = x1 + Math.max(30, Math.min(80, Math.abs(x2 - x1) * 0.4)); c1y = y1;
-      c2x = x2; c2y = y2 + (y2 > y1 ? -dy : dy);
-    }
+    // 이을 자리: 상대가 아래에 있으면 일정 칸 밑 가운데, 위에 있으면 위 가운데, 옆에 있으면 옆 (일정 글자를 덜 가리게)
+    const anchor = (r, o) => {
+      const ocx = o.left + o.width / 2, ocy = o.top + o.height / 2;
+      if (ocy > r.bottom) return { x: r.left + r.width / 2, y: r.bottom + 1, nx: 0, ny: 1 };
+      if (ocy < r.top) return { x: r.left + r.width / 2, y: r.top - 1, nx: 0, ny: -1 };
+      if (ocx > r.right) return { x: r.right, y: r.top + Math.min(r.height / 2, 14), nx: 1, ny: 0 };
+      return { x: r.left, y: r.top + Math.min(r.height / 2, 14), nx: -1, ny: 0 };
+    };
+    const pa = anchor(ra, rb), pb = anchor(rb, ra);
+    const x1 = pa.x - wr.left, y1 = pa.y - wr.top, x2 = pb.x - wr.left, y2 = pb.y - wr.top;
+    const dist = Math.hypot(x2 - x1, y2 - y1);
+    const d = Math.max(22, Math.min(90, dist * 0.4));
+    let c1x = x1 + pa.nx * d, c1y = y1 + pa.ny * d, c2x = x2 + pb.nx * d, c2y = y2 + pb.ny * d;
+    // 같은 줄에서 옆으로 잇는데 사이에 칸이 있으면 그 칸 일정들 위로 살짝 둥글게
+    if (pa.ny === 0 && pb.ny === 0 && Math.abs(x2 - x1) > ra.width * 0.8) { c1y -= 30; c2y -= 30; }
     const path = document.createElementNS(NS, 'path');
     path.setAttribute('d', `M${x1},${y1} C${c1x},${c1y} ${c2x},${c2y} ${x2},${y2}`);
     path.setAttribute('fill', 'none');
