@@ -4392,7 +4392,7 @@ function subDeliveryOrigins(obj) {
 }
 /* 졸린곰: 기간 일정과 같은 현장의 하루 일정은 (기간 안 날짜면) 기간 일정 글자색으로 글자, 같은 색을 연하게 배경으로.
    같은 현장 = 공사·입고·모듈 같은 흔한 말과 날짜 숫자를 뺀 현장 이름끼리 첫 글자가 같고,
-   순서대로 같은 글자가 3개 이상 (예: 한빛2 ↔ 한빛케이에스이_2공장 → 한·빛·2)
+   순서대로 같은 글자가 2개 이상 (예: 한빛2 ↔ 한빛케이에스이_2공장, 승림 ↔ 승림전자). 번호가 둘 다 있는데 다르면 다른 현장
    원래 색은 siteOrig 에 남겨 두고, 기간이 없어지면 되돌림. 손으로 색을 바꾼 일정은 건드리지 않음. */
 const SITE_COMMON = ['기타자재', '자재', '입고', '구조물', '공사', '착공', '완료', '준공', '모듈', '인버터', '저압반', '양중', '한전', '미팅', '사용전', '검사', '설치', '실측', '현장', '업체연락', '연락', '청구', '입금', '계약금', '중도금', '잔금', '사다리', '확인', '협의중', '오전', '오후'];
 function siteCore(s) {
@@ -4418,15 +4418,18 @@ function applySiteColors(obj, acc) {
   Object.keys(obj).forEach((k) => (obj[k] || []).forEach((it) => {
     if (!it || !it.groupId || ranges.has(it.groupId) || !it.color || !it.start || !it.end) return;
     const core = siteCore(it.title || firstLine(it.text));
-    if (core.length >= 3 || /\d/.test(core) && core.length >= 2) ranges.set(it.groupId, { start: it.start, end: it.end, color: it.color, core });
+    if (core.length >= 2) ranges.set(it.groupId, { start: it.start, end: it.end, color: it.color, core });
   }));
   const rl = Array.from(ranges.values());
   Object.keys(obj).forEach((k) => (obj[k] || []).forEach((it) => {
     if (!it || it.groupId || it.contactOf || it.siteKeep) return;
     const core = siteCore(contactSiteName(it.title || firstLine(it.text)));
-    let r = null, best = 2;
+    let r = null, best = 1;
     if (core) rl.forEach((x) => {
       if (k < x.start || k > x.end || x.core[0] !== core[0]) return;
+      // 둘 다 숫자(공장·동 번호)가 있는데 서로 다르면 다른 현장 (한빛2 ↔ 한빛케이에스이_1공장)
+      const dx = x.core.match(/\d+/g), dc = core.match(/\d+/g);
+      if (dx && dc && !dx.some((d) => dc.includes(d))) return;
       const c = sameCharCount(x.core, core);
       if (c > best) { best = c; r = x; }
     });
