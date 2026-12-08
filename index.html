@@ -5032,7 +5032,7 @@ function buildMonthBlock(year, month) {
           st.dataset.icons = SUB_PARTS().filter((x) => subsHere.some((o) => o.s.p.includes(x))).join('');
           st.textContent = '🚚'; // 트럭 하나만 (자재는 누르면 설명에)
           st.title = subsHere.map((o) => subDeliveryLabel(o.s) + (o.s.m ? ' - ' + o.s.m : '')).join('\n');
-          st.addEventListener('click', (e) => { e.stopPropagation(); showStickerTip(st, subsHere); });
+          st.addEventListener('click', (e) => { e.stopPropagation(); }); // 눌러도 설명 창은 안 띄움 (마우스를 올리면 짧은 설명만)
           ['mousedown', 'pointerdown', 'touchstart'].forEach((ev) => st.addEventListener(ev, (e) => e.stopPropagation(), { passive: true }));
           dNum.appendChild(st);
         }
