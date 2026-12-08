@@ -7051,6 +7051,7 @@ function openItemPopup(key, idx, anchorEl) {
   const prevMargin = wasOpen ? modalEl.style.margin : '';
 
   if (anchorEl) lastItemAnchor = anchorEl;
+  if (!wasOpen && window.applyItemPopupWidth) applyItemPopupWidth(); // 탭(졸린곰/고민곰)마다 기억한 너비
   const item = memos[key] && memos[key][idx];
   const content = document.getElementById('itemContent');
   content.innerHTML = '';
@@ -7571,7 +7572,13 @@ makeDraggable(document.querySelector('#itemBg .modal'));
   if (!modalEl) return;
   const EDGE = 9;
   const isPC = () => window.matchMedia('(min-width: 1100px)').matches;
-  try { const w = Number(localStorage.getItem('itemPopupWidth')); if (w >= 260) modalEl.style.setProperty('--item-w', w + 'px'); } catch (e) {}
+  // 졸린곰·고민곰 따로 기억 (예전에 하나로 기억해 둔 너비가 있으면 그걸 처음 값으로)
+  window.applyItemPopupWidth = () => {
+    let w = 0;
+    try { w = Number(localStorage.getItem('itemPopupWidth_' + currentAccount) || localStorage.getItem('itemPopupWidth')); } catch (e) {}
+    if (w >= 260) modalEl.style.setProperty('--item-w', w + 'px'); else modalEl.style.removeProperty('--item-w');
+  };
+  applyItemPopupWidth();
   const edgeOf = (e) => {
     if (!isPC()) return null;
     const r = modalEl.getBoundingClientRect();
@@ -7613,7 +7620,7 @@ makeDraggable(document.querySelector('#itemBg .modal'));
     if (!rs) return;
     rs = null;
     document.body.style.cursor = '';
-    try { localStorage.setItem('itemPopupWidth', String(Math.round(modalEl.getBoundingClientRect().width))); } catch (e) {}
+    try { localStorage.setItem('itemPopupWidth_' + currentAccount, String(Math.round(modalEl.getBoundingClientRect().width))); } catch (e) {}
   });
 })();
 
