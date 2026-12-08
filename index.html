@@ -847,6 +847,7 @@
   }
   .follow-line .follow-chip { position: relative; z-index: 1; margin: 0 2px; grid-row: 1; pointer-events: auto; cursor: pointer; }
   .follow-line .follow-spacer { height: 22px; grid-column: 1 / -1; }
+  #followSvg { position: fixed; z-index: 3; pointer-events: none; overflow: hidden; }
   /* 스티커를 누르면 뜨는 작은 말풍선: 언제 무엇이 + 메모(현장명) */
   #stickerTip {
     position: fixed; z-index: 9999; display: none; max-width: 230px;
@@ -5175,7 +5176,7 @@ function renderCalendar() {
   for (let m = 0; m < 12; m++) {
     wrap.appendChild(buildMonthBlock(curYear, m));
   }
-  requestAnimationFrame(adjustRangeLaneHeights);
+  requestAnimationFrame(() => { adjustRangeLaneHeights(); scheduleFollowDraw(); });
 }
 
 /* 기간 막대는 처음엔 "한 줄"이라 가정한 추정 높이로 배치해두고,
@@ -5443,9 +5444,9 @@ function showStickerTip(el, list) {
 }
 /* 확인일이 있는 일정 ↔ 확인일 할일을 점선으로 잇기:
    두 일정을 기간 막대처럼 한 줄(lane)에 놓고 사이를 점선으로 이음 (주·달이 바뀌어도 같은 줄) */
-let FOLLOW_VIRT = {}, FOLLOW_HIDE = new Set();
+let FOLLOW_VIRT = {}, FOLLOW_HIDE = new Set(), FOLLOW_PAIRS = [];
 function buildFollowLinks() {
-  FOLLOW_VIRT = {}; FOLLOW_HIDE = new Set();
+  FOLLOW_VIRT = {}; FOLLOW_HIDE = new Set(); FOLLOW_PAIRS = [];
   Object.keys(memos).forEach((ko) => (memos[ko] || []).forEach((O) => {
     if (!O || O.groupId || O.followOf || O.contactOf || !O.followDate || !O.followId) return;
     const kf = O.followDate;
@@ -5453,15 +5454,8 @@ function buildFollowLinks() {
     const F = (memos[kf] || []).find((x) => x && x.followOf && x.followId === O.followId && !x.groupId);
     if (!F) return;
     const span = Math.round((keyToDate(kf) - keyToDate(ko)) / 864e5);
-    if (span > 120) return;
-    const v = { groupId: 'follow:' + O.followId, start: ko, end: kf, order: O.order || 0, color: O.color, bgColor: O.bgColor, _fl: { O, F, ko, kf } };
-    const d = keyToDate(ko);
-    for (let i = 0; i <= span; i++) {
-      const k = keyOf(d.getFullYear(), d.getMonth(), d.getDate());
-      (FOLLOW_VIRT[k] = FOLLOW_VIRT[k] || []).push(v);
-      d.setDate(d.getDate() + 1);
-    }
-    FOLLOW_HIDE.add(O); FOLLOW_HIDE.add(F);
+    // 두 일정은 원래 칸에 그대로 두고, 화면 위에 두 일정을 바로 잇는 점선을 그림 (drawFollowConnectors)
+    FOLLOW_PAIRS.push({ O, F, ko, kf });
   }));
 }
 /* 확인일 점선 줄 한 토막(한 주 안): 칸마다 한 칸 폭, 원래 일정·확인 할일이 있는 칸에만 작은 막대 */
@@ -5520,6 +5514,78 @@ function makeFollowSegment(seg, lane) {
   if (!hasO && !hasF) { const sp = document.createElement('div'); sp.className = 'follow-spacer'; wrap.appendChild(sp); }
   return wrap;
 }
+/* 확인일 연결선: 원래 일정 → 확인 할일을 곡선 점선으로 바로 이음 (달력 화면 위에 겹쳐 그림, 달력 밖은 잘림) */
+function drawFollowConnectors() {
+  let svg = document.getElementById('followSvg');
+  const wrap = document.getElementById('calendarWrap');
+  if (!svg) {
+    svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.id = 'followSvg';
+    document.body.appendChild(svg);
+  }
+  svg.innerHTML = '';
+  if (!wrap || wrap.classList.contains('hidden') || !FOLLOW_PAIRS.length) { svg.style.display = 'none'; return; }
+  const wr = wrap.getBoundingClientRect();
+  if (!wr.width || !wr.height) { svg.style.display = 'none'; return; }
+  svg.style.display = '';
+  svg.style.left = wr.left + 'px'; svg.style.top = wr.top + 'px';
+  svg.setAttribute('width', wr.width); svg.setAttribute('height', wr.height);
+  const NS = 'http://www.w3.org/2000/svg';
+  const elOf = (k, it) => {
+    const idx = (memos[k] || []).indexOf(it);
+    const td = wrap.querySelector('td[data-date="' + k + '"]');
+    return td && td.querySelector('.memo-list .memo-preview[data-idx="' + idx + '"]');
+  };
+  FOLLOW_PAIRS.forEach(({ O, F, ko, kf }) => {
+    const a = elOf(ko, O), b = elOf(kf, F);
+    if (!a || !b) return;
+    const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+    if (!ra.width || !rb.width) return;
+    const col = O.color || F.color || '#5b7f99';
+    const x1 = ra.right - wr.left, y1 = ra.top + Math.min(ra.height / 2, 14) - wr.top;
+    let x2, y2, c1x, c1y, c2x, c2y;
+    if (rb.left >= ra.right - 4 && rb.top < ra.bottom && rb.bottom > ra.top) {
+      // 같은 줄 오른쪽: 옆으로 바로
+      x2 = rb.left - wr.left; y2 = rb.top + Math.min(rb.height / 2, 14) - wr.top;
+      const dx = Math.max(30, (x2 - x1) * 0.4);
+      c1x = x1 + dx; c1y = y1; c2x = x2 - dx; c2y = y2;
+    } else {
+      // 다른 줄: 오른쪽으로 나가서 확인 할일 위쪽 가운데로 내려옴
+      x2 = rb.left + rb.width / 2 - wr.left; y2 = rb.top - wr.top - 1;
+      const dy = Math.max(30, Math.abs(y2 - y1) * 0.45);
+      c1x = x1 + Math.max(30, Math.min(80, Math.abs(x2 - x1) * 0.4)); c1y = y1;
+      c2x = x2; c2y = y2 + (y2 > y1 ? -dy : dy);
+    }
+    const path = document.createElementNS(NS, 'path');
+    path.setAttribute('d', `M${x1},${y1} C${c1x},${c1y} ${c2x},${c2y} ${x2},${y2}`);
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', col);
+    path.setAttribute('stroke-width', '2');
+    path.setAttribute('stroke-dasharray', '6 5');
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('opacity', '0.75');
+    svg.appendChild(path);
+    // 끝에 작은 화살촉, 시작에 작은 점
+    const ang = Math.atan2(y2 - c2y, x2 - c2x);
+    const ah = document.createElementNS(NS, 'path');
+    const L = 7;
+    ah.setAttribute('d', `M${x2},${y2} L${x2 - L * Math.cos(ang - 0.45)},${y2 - L * Math.sin(ang - 0.45)} L${x2 - L * Math.cos(ang + 0.45)},${y2 - L * Math.sin(ang + 0.45)} Z`);
+    ah.setAttribute('fill', col);
+    svg.appendChild(ah);
+    const dot = document.createElementNS(NS, 'circle');
+    dot.setAttribute('cx', x1); dot.setAttribute('cy', y1); dot.setAttribute('r', '3'); dot.setAttribute('fill', col);
+    svg.appendChild(dot);
+  });
+}
+let followDrawPending = false;
+function scheduleFollowDraw() {
+  if (followDrawPending) return;
+  followDrawPending = true;
+  requestAnimationFrame(() => { followDrawPending = false; try { drawFollowConnectors(); } catch (e) {} });
+}
+window.addEventListener('resize', scheduleFollowDraw);
+window.addEventListener('scroll', scheduleFollowDraw, true);
+try { new ResizeObserver(scheduleFollowDraw).observe(document.getElementById('calendarWrap')); } catch (e) {}
 function itemsWithFollow(k) { return FOLLOW_VIRT[k] ? (memos[k] || []).concat(FOLLOW_VIRT[k]) : (memos[k] || []); }
 /* 날짜 → 그날 들어오는 기간 입고일들 (달력 날짜 숫자 옆 스티커용) */
 let SUB_STICKERS = {};
@@ -6936,8 +7002,8 @@ function buildMemoItemCard(key, idx, refreshFn) {
 
   if (item.contactOf) div.appendChild(makeContactChips(key, idx, item, true));
   div.appendChild(actions);
-  // 🔗 졸린곰: 기간 일정과 같은 현장 일정 모아 보기 (+ 달력에서 반짝)
-  if (item.groupId && currentAccount === '1') {
+  // 🔗 기간 일정과 같은 현장 일정 모아 보기 (+ 달력에서 반짝) - 졸린곰·고민곰 둘 다 (색 맞춤은 졸린곰만)
+  if (item.groupId) {
     const links = sameSiteItems(item.groupId);
     if (links.length) {
       const siteName = siteCore(String(item.title || firstLine(item.text) || '').replace(/^[^\p{L}\p{N}]+/u, '').split(/[\s,_]/)[0]) || siteCore(item.title || firstLine(item.text)) || '같은 현장';
