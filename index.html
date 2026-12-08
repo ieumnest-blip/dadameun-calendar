@@ -853,6 +853,14 @@
   #stickerTip .tip-memo { font-weight: 800; font-size: 13.5px; margin-top: 2px; word-break: keep-all; }
   #stickerTip .tip-open { display: inline-block; margin-top: 5px; font-size: 11.5px; color: #9fd0ff; text-decoration: underline; cursor: pointer; }
   .sub-dlv-memo { font-weight: 700; color: #2b5f8f; }
+  .site-links { margin-top: 10px; padding: 10px; border-radius: 12px; background: #f6f4ff; border: 1.5px solid #d6cff5; }
+  .site-links-head { display: flex; align-items: center; gap: 8px; font-weight: 800; color: #3b2a8f; margin-bottom: 6px; font-size: 14px; }
+  .site-links-head span { flex: 1; min-width: 0; }
+  .site-links-flash { flex: 0 0 auto; border: 0; border-radius: 999px; padding: 4px 10px; background: #ffe7c7; color: #a34d00; font-weight: 800; font-size: 12.5px; cursor: pointer; font-family: inherit; }
+  .site-links-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; cursor: pointer; }
+  .site-links-row.self { cursor: default; }
+  .site-links-row b { flex: 0 0 auto; min-width: 66px; font-size: 12px; color: #555; }
+  .site-links-chip { border-radius: 7px; padding: 3px 7px; font-size: 13px; background: #fff; word-break: keep-all; }
   .sub-dlv-memo-row { display: flex !important; flex-direction: row !important; flex-wrap: nowrap !important; align-items: flex-end; gap: 6px; }
   .sub-dlv-memo-row .memo-inline-editor-datefield { flex: 1 1 auto !important; width: auto !important; }
   .sub-dlv-memo-row .memo-inline-editor-datefield { min-width: 0; }
@@ -4392,7 +4400,7 @@ function subDeliveryOrigins(obj) {
 }
 /* 졸린곰: 기간 일정과 같은 현장의 하루 일정은 (기간 안 날짜면) 기간 일정 글자색으로 글자, 같은 색을 연하게 배경으로.
    같은 현장 = 공사·입고·모듈 같은 흔한 말과 날짜 숫자를 뺀 현장 이름끼리 첫 글자가 같고,
-   순서대로 같은 글자가 2개 이상 (예: 한빛2 ↔ 한빛케이에스이_2공장, 승림 ↔ 승림전자). 번호가 둘 다 있는데 다르면 다른 현장
+   (기간 시작 2주 전 ~ 기간 끝 날짜에 있는 일정만) 순서대로 같은 글자가 2개 이상 (예: 한빛2 ↔ 한빛케이에스이_2공장, 승림 ↔ 승림전자). 번호가 둘 다 있는데 다르면 다른 현장
    원래 색은 siteOrig 에 남겨 두고, 기간이 없어지면 되돌림. 손으로 색을 바꾼 일정은 건드리지 않음. */
 const SITE_COMMON = ['기타자재', '자재', '입고', '구조물', '공사', '착공', '완료', '준공', '모듈', '인버터', '저압반', '양중', '한전', '미팅', '사용전', '검사', '설치', '실측', '현장', '업체연락', '연락', '청구', '입금', '계약금', '중도금', '잔금', '사다리', '확인', '협의중', '오전', '오후'];
 function siteCore(s) {
@@ -4412,27 +4420,55 @@ function sameCharCount(a, b) { // 순서대로 같은 글자 수 (가장 긴 공
   }
   return prev[n];
 }
-function applySiteColors(obj, acc) {
-  if ((acc || currentAccount) !== '1') return;
+const SITE_LEAD_DAYS = 14; // 기간 시작 2주 전부터 같은 현장으로 봄 (예: 11/27 입고 → 12/1 착공)
+function siteRangesOf(obj) {
   const ranges = new Map();
   Object.keys(obj).forEach((k) => (obj[k] || []).forEach((it) => {
-    if (!it || !it.groupId || ranges.has(it.groupId) || !it.color || !it.start || !it.end) return;
+    if (!it || !it.groupId || ranges.has(it.groupId) || !it.start || !it.end) return;
     const core = siteCore(it.title || firstLine(it.text));
-    if (core.length >= 2) ranges.set(it.groupId, { start: it.start, end: it.end, color: it.color, core });
+    if (core.length < 2) return;
+    const d = keyToDate(it.start); d.setDate(d.getDate() - SITE_LEAD_DAYS);
+    ranges.set(it.groupId, { gid: it.groupId, start: it.start, from: keyOf(d.getFullYear(), d.getMonth(), d.getDate()), end: it.end, color: it.color, core, item: it });
   }));
-  const rl = Array.from(ranges.values());
+  return Array.from(ranges.values());
+}
+/* 하루 일정 하나가 어느 기간 일정과 같은 현장인지 (없으면 null) */
+function siteRangeFor(k, it, rl) {
+  const core = siteCore(contactSiteName(it.title || firstLine(it.text)));
+  let r = null, best = 1;
+  if (core) rl.forEach((x) => {
+    if (k < x.from || k > x.end || x.core[0] !== core[0]) return;
+    // 둘 다 숫자(공장·동 번호)가 있는데 서로 다르면 다른 현장 (한빛2 ↔ 한빛케이에스이_1공장)
+    const dx = x.core.match(/\d+/g), dc = core.match(/\d+/g);
+    if (dx && dc && !dx.some((d) => dc.includes(d))) return;
+    const c = sameCharCount(x.core, core);
+    if (c > best || (c === best && r && k >= x.start && k <= x.end)) { best = c; r = x; }
+  });
+  return r;
+}
+/* 기간 일정 하나와 같은 현장인 하루 일정들 (업체연락 할일은 그 입고에 묶인 것) - 날짜순 */
+function sameSiteItems(groupId) {
+  const rl = siteRangesOf(memos);
+  const me = rl.find((x) => x.gid === groupId);
+  if (!me) return [];
+  const out = [], cids = new Set();
+  Object.keys(memos).forEach((k) => (memos[k] || []).forEach((it, i) => {
+    if (!it || it.groupId || it.contactOf) return;
+    if (siteRangeFor(k, it, rl) !== me) return;
+    out.push({ k, i, it });
+    if (it.contactId) cids.add(it.contactId);
+  }));
+  Object.keys(memos).forEach((k) => (memos[k] || []).forEach((it, i) => {
+    if (it && it.contactOf && (cids.has(it.contactId) || siteRangeFor(k, it, rl) === me)) out.push({ k, i, it });
+  }));
+  return out.sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : 0));
+}
+function applySiteColors(obj, acc) {
+  if ((acc || currentAccount) !== '1') return;
+  const rl = siteRangesOf(obj).filter((x) => x.color);
   Object.keys(obj).forEach((k) => (obj[k] || []).forEach((it) => {
     if (!it || it.groupId || it.contactOf || it.siteKeep) return;
-    const core = siteCore(contactSiteName(it.title || firstLine(it.text)));
-    let r = null, best = 1;
-    if (core) rl.forEach((x) => {
-      if (k < x.start || k > x.end || x.core[0] !== core[0]) return;
-      // 둘 다 숫자(공장·동 번호)가 있는데 서로 다르면 다른 현장 (한빛2 ↔ 한빛케이에스이_1공장)
-      const dx = x.core.match(/\d+/g), dc = core.match(/\d+/g);
-      if (dx && dc && !dx.some((d) => dc.includes(d))) return;
-      const c = sameCharCount(x.core, core);
-      if (c > best) { best = c; r = x; }
-    });
+    const r = siteRangeFor(k, it, rl);
     if (it.siteAuto && ((it.color || null) !== it.siteAuto.c || (it.bgColor || null) !== it.siteAuto.b)) {
       // 손으로 색을 바꿈 → 앞으로 이 일정은 그대로 둠
       delete it.siteAuto; delete it.siteOrig; it.siteKeep = true; return;
@@ -6804,6 +6840,49 @@ function buildMemoItemCard(key, idx, refreshFn) {
 
   if (item.contactOf) div.appendChild(makeContactChips(key, idx, item, true));
   div.appendChild(actions);
+  // 🔗 졸린곰: 기간 일정과 같은 현장 일정 모아 보기 (+ 달력에서 반짝)
+  if (item.groupId && currentAccount === '1') {
+    const links = sameSiteItems(item.groupId);
+    if (links.length) {
+      const siteName = siteCore(item.title || firstLine(item.text)) || '같은 현장';
+      const box = document.createElement('div');
+      box.className = 'site-links';
+      const head = document.createElement('div');
+      head.className = 'site-links-head';
+      const ht = document.createElement('span');
+      ht.textContent = '🔗 같은 현장 일정 (' + siteName + ')';
+      const flash = document.createElement('button');
+      flash.type = 'button';
+      flash.className = 'site-links-flash';
+      flash.textContent = '✨ 달력에서 반짝';
+      flash.addEventListener('click', () => {
+        document.getElementById('itemBg').classList.remove('show');
+        startSiteMarks(item.groupId, siteName);
+      });
+      head.append(ht, flash);
+      box.appendChild(head);
+      const wd = ['일', '월', '화', '수', '목', '금', '토'];
+      const fmt = (k) => Number(k.slice(5, 7)) + '/' + Number(k.slice(8)) + ' (' + wd[keyToDate(k).getDay()] + ')';
+      const rows = links.map((o) => ({ k: o.k, label: fmt(o.k), it: o.it, i: o.i }));
+      rows.push({ k: item.start, label: Number(item.start.slice(5, 7)) + '/' + Number(item.start.slice(8)) + '~' + Number(item.end.slice(5, 7)) + '/' + Number(item.end.slice(8)), it: item, self: true });
+      rows.sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : (a.self ? 1 : -1)));
+      rows.forEach((r) => {
+        const row = document.createElement('div');
+        row.className = 'site-links-row' + (r.self ? ' self' : '');
+        const d = document.createElement('b');
+        d.textContent = r.label;
+        const chip = document.createElement('span');
+        chip.className = 'site-links-chip';
+        chip.textContent = (r.it.isTodo ? (r.it.done ? '☑ ' : '☐ ') : '') + (r.it.title || firstLine(r.it.text) || '') + (r.self ? '  (이 일정)' : '');
+        if (r.it.bgColor) chip.style.background = r.it.bgColor;
+        if (r.it.color) chip.style.color = r.it.color;
+        row.append(d, chip);
+        if (!r.self) row.addEventListener('click', () => openItemPopup(r.k, r.i));
+        box.appendChild(row);
+      });
+      div.appendChild(box);
+    }
+  }
   // 날짜 표시 방법을 이 일정만 따로 고르기 (기간 일정은 달력 숫자 표시와 상관없어서 제외)
   if (!item.groupId) {
     const markRow = document.createElement('div');
@@ -7141,9 +7220,11 @@ function renderSearchResults(query) {
    맞는 일정·기간 막대는 주황 테두리로 강조, 나머지는 흐리게. 아래 막대에서 ◀ ▶ 로 하나씩 찾아가고 ✕ 로 끔 */
 let searchMark = null; // { q, hits: [{k, item}], cur }
 function searchMatches(it, q) {
+  if (searchMark && searchMark.items) return searchMark.items.has(it) || !!(it.groupId && it.groupId === searchMark.gid);
   return !!q && ((it.title && it.title.toLowerCase().includes(q)) || (it.text && it.text.toLowerCase().includes(q)));
 }
 function startSearchMarks(query, focusKey, focusItem) {
+  searchMark = null;
   const q = String(query || '').trim().toLowerCase();
   if (!q) return;
   const hits = [];
@@ -7167,6 +7248,19 @@ function startSearchMarks(query, focusKey, focusItem) {
   document.getElementById('smbQuery').textContent = searchMark.raw;
   document.getElementById('searchMarkBar').classList.remove('hidden');
   goSearchMark(cur);
+}
+/* 같은 현장 반짝: 기간 일정과 같은 현장 일정들을 검색 표시처럼 강조 (아래 막대 ◀ ▶ 로 하나씩) */
+function startSiteMarks(groupId, label) {
+  const list = sameSiteItems(groupId);
+  let rk = null, rItem = null;
+  Object.keys(memos).sort().some((k) => (memos[k] || []).some((it) => { if (it.groupId === groupId) { rk = it.start || k; rItem = it; return true; } return false; }));
+  const hits = list.map((o) => ({ k: o.k, item: o.it }));
+  if (rItem) hits.push({ k: rk, item: rItem });
+  hits.sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : 0));
+  searchMark = { q: '\u0000site', raw: '🔗 ' + label, hits, cur: 0, items: new Set(list.map((o) => o.it)), gid: groupId };
+  document.getElementById('smbQuery').textContent = searchMark.raw;
+  document.getElementById('searchMarkBar').classList.remove('hidden');
+  goSearchMark(0);
 }
 function stopSearchMarks() {
   searchMark = null;
