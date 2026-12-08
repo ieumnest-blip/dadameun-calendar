@@ -887,7 +887,12 @@
   .site-links-head { display: flex; align-items: center; gap: 8px; font-weight: 800; color: #3b2a8f; margin-bottom: 6px; font-size: 14px; }
   .site-links-head span { flex: 1; min-width: 0; }
   .site-links-flash { flex: 0 0 auto; border: 0; border-radius: 999px; padding: 4px 10px; background: #ffe7c7; color: #a34d00; font-weight: 800; font-size: 12.5px; cursor: pointer; font-family: inherit; }
-  .site-links-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; cursor: pointer; }
+  .site-links-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 4px 0; cursor: pointer; padding-top: 4px; }
+  .site-links-row .site-links-chip { flex: 1 1 120px; min-width: 0; }
+  .site-link-toggle { flex: 0 0 auto; margin-left: auto; border: 1px solid #c9bff0; background: #fff; color: #5b4bb0; border-radius: 999px; padding: 2px 8px; font-size: 11.5px; font-weight: 700; cursor: pointer; font-family: inherit; white-space: nowrap; }
+  .site-link-toggle.on { background: #5b4bb0; color: #fff; border-color: #5b4bb0; }
+  .site-links-subhead { margin: 10px 0 4px; padding-top: 8px; border-top: 1px dashed #d6cff5; font-weight: 800; font-size: 13px; color: #666; }
+  .site-links-other .site-links-chip { opacity: .75; padding-right: 7px; }
   .site-links-row b { flex: 0 0 auto; min-width: 66px; font-size: 12px; color: #555; }
   .site-links-chip { position: relative; border-radius: 7px; padding: 3px 18px 3px 7px; font-size: 13px; background: #fff; word-break: keep-all; cursor: pointer; }
   .site-links-chip:hover { filter: brightness(0.96); }
@@ -895,7 +900,6 @@
     position: absolute; top: -6px; right: -3px; line-height: 1;
     font-size: 18px; pointer-events: none; /* 동그라미 없이 아이콘만, 테두리 안쪽으로 조금 더 */
   }
-  .site-links-row { padding-top: 4px; }
   .sub-dlv-dup { font-size: 11.5px; color: #b26a00; }
   .sub-dlv-none { font-size: 13px; color: #888; }
   .sub-dlv-newhead { font-weight: 800; font-size: 13.5px; color: #7a3300; margin: 8px 0 2px; }
@@ -4525,7 +4529,11 @@ function siteRangesOf(obj) {
   return Array.from(ranges.values());
 }
 /* 하루 일정 하나가 기간 일정 x 와 같은 현장이면 같은 글자 수(2 이상), 아니면 0 */
+/* 손으로 바꾼 연결: it.siteLink = 이 기간에 꼭 연관 / it.siteUnlink = [이 기간들과는 연관 아님] */
+function siteUnlinked(it, gid) { return !!(it.siteUnlink && it.siteUnlink.includes(gid)); }
 function siteScore(k, it, x) {
+  if (siteUnlinked(it, x.gid)) return 0;
+  if (it.siteLink === x.gid) return 99;
   const core = siteCore(contactSiteName(it.title || firstLine(it.text)));
   if (!core || k < x.from || k > x.end || x.core[0] !== core[0]) return 0;
   const dx = x.core.match(/\d+/g), dc = core.match(/\d+/g);
@@ -4535,9 +4543,11 @@ function siteScore(k, it, x) {
 }
 /* 하루 일정 하나가 어느 기간 일정과 같은 현장인지 (없으면 null) */
 function siteRangeFor(k, it, rl) {
+  if (it.siteLink) { const f = rl.find((x) => x.gid === it.siteLink); if (f) return f; }
   const core = siteCore(contactSiteName(it.title || firstLine(it.text)));
   let r = null, best = 1;
   if (core) rl.forEach((x) => {
+    if (siteUnlinked(it, x.gid)) return;
     if (k < x.from || k > x.end || x.core[0] !== core[0]) return;
     // 둘 다 숫자(공장·동 번호)가 있는데 서로 다르면 다른 현장 (한빛2 ↔ 한빛케이에스이_1공장)
     const dx = x.core.match(/\d+/g), dc = core.match(/\d+/g);
@@ -7071,119 +7081,6 @@ function buildMemoItemCard(key, idx, refreshFn) {
     editPeriodBtn.textContent = '기간수정';
     editPeriodBtn.addEventListener('click', () => openPeriodEditor(item.start, item.end, (st, en) => applyMemoPeriod(key, idx, st, en)));
     actions.appendChild(editPeriodBtn);
-    // 📦 입고일: 이 기간과 같은 현장의 자재 입고 일정을 모아 봄 (자동 연결, 보기 전용)
-    //   새 입고는 여기서 "자재 입고 일정"을 바로 만들면 됨 → 업체연락 할일도 같이 생기고 기간에도 자동으로 붙음
-    const subBtn = document.createElement('button');
-    let subCnt = 0;
-    try { subCnt = linkedDeliveriesOf(item.groupId).length; } catch (e) {}
-    subBtn.textContent = '📦 입고일' + (subCnt ? ' ' + subCnt : '');
-    subBtn.title = '이 현장의 자재 입고 일정을 모아 보고, 새 자재 입고 일정도 여기서 만들 수 있어요';
-    subBtn.addEventListener('click', () => {
-      const existing = div.querySelector('.memo-inline-editor-입고일');
-      if (existing) { existing.remove(); return; }
-      closeInlineExtras();
-      const wrap = document.createElement('div');
-      wrap.className = 'memo-inline-editor memo-inline-editor-입고일';
-      const list = document.createElement('div');
-      list.className = 'sub-dlv-list';
-      const linkedList = linkedDeliveriesOf(item.groupId);
-      if (!linkedList.length) {
-        const none = document.createElement('div');
-        none.className = 'sub-dlv-none';
-        none.textContent = '아직 이 현장의 자재 입고 일정이 없어요.';
-        list.appendChild(none);
-      }
-      linkedList.forEach((s) => {
-        const row = document.createElement('div');
-        row.className = 'sub-dlv-item sub-dlv-linked';
-        const txt = document.createElement('span');
-        txt.textContent = '🔗 ' + Number(s.d.slice(5, 7)) + '/' + Number(s.d.slice(8)) + '  ' + s.p.join('') + ' ' + s.p.map((x) => subPartName(x)).join('·');
-        const mm = document.createElement('span'); mm.className = 'sub-dlv-memo'; mm.textContent = ' ' + s.m; txt.appendChild(mm);
-        const open = document.createElement('button');
-        open.type = 'button';
-        open.className = 'btn-inline-cancel';
-        open.textContent = '열기';
-        open.title = '이 자재 입고 일정을 열어서 날짜·자재·이름을 고치면 여기도 바뀌어요';
-        open.addEventListener('click', () => openItemPopup(s.key, s.idx));
-        row.append(txt, open);
-        list.appendChild(row);
-      });
-      wrap.appendChild(list);
-      const head = document.createElement('div');
-      head.className = 'sub-dlv-newhead';
-      head.textContent = '🚚 새 자재 입고 일정 만들기';
-      wrap.appendChild(head);
-      const row = document.createElement('div');
-      row.className = 'memo-inline-editor-row';
-      const f = document.createElement('div');
-      f.className = 'memo-inline-editor-datefield';
-      const lab = document.createElement('label');
-      lab.textContent = '입고일';
-      const field = document.createElement('input');
-      field.type = 'date';
-      field.className = 'memo-inline-editor-field';
-      field.value = (key >= item.start && key <= item.end) ? key : item.start;
-      f.append(lab, field);
-      row.appendChild(f);
-      wrap.appendChild(row);
-      const parts = document.createElement('div');
-      parts.className = 'sub-dlv-parts';
-      SUB_PARTS().forEach((ic) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'cat-part-btn';
-        b.dataset.part = ic;
-        b.textContent = ic + ' ' + subPartName(ic);
-        b.addEventListener('click', (e) => { e.stopPropagation(); b.classList.toggle('active'); });
-        parts.appendChild(b);
-      });
-      wrap.appendChild(parts);
-      // 현장 이름 (기본: 기간 일정 첫 낱말) - 기간과 같은 현장으로 이어지게
-      const rangeWord = String(item.title || firstLine(item.text) || '').replace(/^[^\p{L}\p{N}]+/u, '').split(/[\s,]/)[0] || '';
-      const mrow = document.createElement('div');
-      mrow.className = 'memo-inline-editor-row sub-dlv-memo-row';
-      const mf = document.createElement('div');
-      mf.className = 'memo-inline-editor-datefield';
-      const mlab = document.createElement('label');
-      mlab.textContent = '현장 이름';
-      const memoField = document.createElement('input');
-      memoField.type = 'text';
-      memoField.className = 'memo-inline-editor-field';
-      memoField.value = rangeWord;
-      memoField.placeholder = '예: 승림전자 가동';
-      mf.append(mlab, memoField);
-      mrow.appendChild(mf);
-      const saveBtn = document.createElement('button');
-      saveBtn.type = 'button';
-      saveBtn.className = 'btn-inline-save';
-      saveBtn.textContent = '만들기';
-      saveBtn.addEventListener('click', () => {
-        const pick = [...parts.querySelectorAll('.cat-part-btn.active')].map((b) => b.dataset.part);
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(field.value)) { alert('입고일을 골라주세요.'); return; }
-        if (!pick.length) { alert('들어오는 자재를 하나 이상 골라주세요.'); return; }
-        const it = makeDeliveryEventFor(item, field.value, pick, memoField.value.trim());
-        (memos[field.value] = memos[field.value] || []).push(it);
-        if (isMaterialDelivery(it)) addContactTodoFor(field.value, it);
-        saveMemos();
-        renderCalendar();
-        refreshMemoPopup(key, idx);
-        setTimeout(() => { const btn = [...document.querySelectorAll('#itemBg button')].find((x) => x.textContent.startsWith('📦 입고일')); if (btn && !document.querySelector('.memo-inline-editor-입고일')) btn.click(); }, 0);
-      });
-      mrow.appendChild(saveBtn);
-      memoField.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); saveBtn.click(); } });
-      wrap.appendChild(mrow);
-      const actionsRow = document.createElement('div');
-      actionsRow.className = 'memo-inline-editor-actions';
-      const cancelBtn = document.createElement('button');
-      cancelBtn.type = 'button';
-      cancelBtn.className = 'btn-inline-cancel';
-      cancelBtn.textContent = '닫기';
-      cancelBtn.addEventListener('click', () => wrap.remove());
-      actionsRow.append(cancelBtn);
-      wrap.appendChild(actionsRow);
-      div.appendChild(wrap);
-    });
-    actions.appendChild(subBtn);
   } else {
     // 하루짜리 일정을 여러 날에 걸친 기간 일정으로 바꾸기
     const toRangeBtn = document.createElement('button');
@@ -7384,7 +7281,23 @@ function buildMemoItemCard(key, idx, refreshFn) {
   // 🔗 기간 일정과 같은 현장 일정 모아 보기 (+ 달력에서 반짝) - 졸린곰·고민곰 둘 다 (색 맞춤은 졸린곰만)
   if (item.groupId) {
     const links = sameSiteItems(item.groupId);
-    if (links.length) {
+    // 이 기간(2주 전~끝) 안에 있는데 연관일정이 아닌 일정들 → "연관일정으로" 바꿀 수 있게
+    const linkedSet = new Set(links.map((o) => o.it));
+    const others = [];
+    try {
+      const me = siteRangesOf(memos).find((x) => x.gid === item.groupId);
+      if (me) Object.keys(memos).sort().forEach((k) => {
+        if (k < me.from || k > me.end) return;
+        (memos[k] || []).forEach((it, i) => { if (it && !it.groupId && !it.contactOf && !linkedSet.has(it)) others.push({ k, i, it }); });
+      });
+    } catch (e) {}
+    const setLink = (it, on) => {
+      const gid = item.groupId;
+      if (on) { it.siteLink = gid; if (it.siteUnlink) { it.siteUnlink = it.siteUnlink.filter((g) => g !== gid); if (!it.siteUnlink.length) delete it.siteUnlink; } }
+      else { if (it.siteLink === gid) delete it.siteLink; it.siteUnlink = Array.from(new Set([...(it.siteUnlink || []), gid])); }
+      saveMemos(); renderCalendar(); refreshMemoPopup(key, idx);
+    };
+    if (links.length || others.length) {
       const siteName = siteCore(String(item.title || firstLine(item.text) || '').replace(/^[^\p{L}\p{N}]+/u, '').split(/[\s,_]/)[0]) || siteCore(item.title || firstLine(item.text)) || '같은 현장';
       const box = document.createElement('div');
       box.className = 'site-links';
@@ -7423,8 +7336,43 @@ function buildMemoItemCard(key, idx, refreshFn) {
         row.append(d, chip);
         chip.title = '누르면 달력에서 반짝';
         chip.addEventListener('click', (e) => { e.stopPropagation(); flashFrom(r.it); });
+        // 연관일정 → 일정 (이 기간과 연결 끊기). 업체연락 할일은 입고를 따라가니 버튼 없음
+        if (!r.self && !r.it.groupId && !r.it.contactOf) {
+          const ub = document.createElement('button');
+          ub.type = 'button';
+          ub.className = 'site-link-toggle';
+          ub.textContent = '일정으로';
+          ub.title = '이 기간의 연관일정에서 빼기 (색·트럭 표시도 원래대로)';
+          ub.addEventListener('click', (e) => { e.stopPropagation(); setLink(r.it, false); });
+          row.appendChild(ub);
+        }
         box.appendChild(row);
       });
+      if (others.length) {
+        const oh = document.createElement('div');
+        oh.className = 'site-links-subhead';
+        oh.textContent = '📅 이 기간의 다른 일정';
+        box.appendChild(oh);
+        others.forEach((r) => {
+          const row = document.createElement('div');
+          row.className = 'site-links-row site-links-other';
+          const d = document.createElement('b');
+          d.textContent = fmt(r.k);
+          const chip = document.createElement('span');
+          chip.className = 'site-links-chip';
+          chip.textContent = (r.it.isTodo ? (r.it.done ? '☑ ' : '☐ ') : '') + (r.it.title || firstLine(r.it.text) || '');
+          if (r.it.bgColor) chip.style.background = r.it.bgColor;
+          if (r.it.color) chip.style.color = r.it.color;
+          const lb = document.createElement('button');
+          lb.type = 'button';
+          lb.className = 'site-link-toggle on';
+          lb.textContent = '연관일정으로';
+          lb.title = '이 기간의 연관일정으로 넣기';
+          lb.addEventListener('click', (e) => { e.stopPropagation(); setLink(r.it, true); });
+          row.append(d, chip, lb);
+          box.appendChild(row);
+        });
+      }
       div.appendChild(box);
     }
   }
