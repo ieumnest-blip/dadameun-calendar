@@ -841,6 +841,19 @@
     filter: drop-shadow(1.2px 0 0 #fff) drop-shadow(-1.2px 0 0 #fff) drop-shadow(0 1.2px 0 #fff) drop-shadow(0 -1.2px 0 #fff) drop-shadow(0 1.5px 1.5px rgba(0,0,0,.35));
   }
   .range-sticker .mod-ico { margin: 0; }
+  /* 스티커를 누르면 뜨는 작은 말풍선: 언제 무엇이 + 메모(현장명) */
+  #stickerTip {
+    position: fixed; z-index: 9999; display: none; max-width: 230px;
+    background: #2f3640; color: #fff; border-radius: 10px; padding: 7px 10px 8px;
+    font-size: 12.5px; line-height: 1.45; box-shadow: 0 4px 14px rgba(0,0,0,.25); transform: translateX(-50%);
+  }
+  #stickerTip.show { display: block; }
+  #stickerTip::after { content: ''; position: absolute; left: 50%; top: -6px; transform: translateX(-50%); border: 6px solid transparent; border-top: 0; border-bottom-color: #2f3640; }
+  #stickerTip, #stickerTip * { color: #fff !important; font-family: 'Pretendard', 'Noto Sans KR', 'Malgun Gothic', -apple-system, sans-serif !important; }
+  #stickerTip .tip-open { color: #9fd0ff !important; }
+  #stickerTip .tip-memo { font-weight: 800; font-size: 13.5px; margin-top: 2px; word-break: keep-all; }
+  #stickerTip .tip-open { display: inline-block; margin-top: 5px; font-size: 11.5px; color: #9fd0ff; text-decoration: underline; cursor: pointer; }
+  .sub-dlv-memo { font-weight: 700; color: #2b5f8f; }
   .sub-dlv-list { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
   .sub-dlv-item { display: flex; align-items: center; gap: 6px; font-size: 14px; }
   .sub-dlv-item button { margin-left: auto; }
@@ -4364,9 +4377,10 @@ function subDeliveryOrigins(obj) {
       .split(/\s+/).filter((w) => w && !/\d/.test(w)).join(' ').trim();
     g.subs.forEach((copies, d) => {
       const s = copies[0];
+      const nm = (s.m || '').trim() || name;
       out.push({
         k: d, copies,
-        it: { title: '🚚' + SUB_PARTS().filter((x) => (s.p || []).includes(x)).join('') + ' ' + name + ' 자재 입고', color: g.item.color || null, bgColor: g.item.bgColor || null, contactId: s.cid || undefined, _sub: true }
+        it: { title: '🚚' + SUB_PARTS().filter((x) => (s.p || []).includes(x)).join('') + ' ' + nm + ' 자재 입고', color: g.item.color || null, bgColor: g.item.bgColor || null, contactId: s.cid || undefined, _sub: true }
       });
     });
   });
@@ -4431,6 +4445,8 @@ function reconcileContactTodos(obj, acc) {
       if (acc === '1' && first.bgColor) { it.bgColor = first.bgColor; it.color = first.color || it.color; it.contactAutoBg = first.bgColor; }
       else if (acc !== '1') { it.bgColor = '#fff3cd'; it.color = '#6b4e00'; it.contactAutoBg = '#fff3cd'; }
     }
+    // 기간 입고일에서만 온 할일은 메모(현장명)를 고치면 할일 이름도 따라 바뀜
+    if (os.every((o) => o.it._sub)) { it.title = '📞 ' + contactSiteName(first.title) + ' 업체연락'; it.contactSite = contactSiteBase(first.title); }
     // 할일 제목은 동 구분 없이 현장 이름만 (예: 📞 유한회사영가실업 업체연락)
     const nm = contactSiteName(it.title).replace(/[_\s,]+[^_\s,]{0,3}동([,\s&]*[^_\s,]{0,3}동)*$/, '');
     if (nm) it.title = '📞 ' + nm + ' 업체연락';
@@ -4894,9 +4910,9 @@ function buildMonthBlock(year, month) {
                 st.className = 'range-sticker';
                 st.style.left = ((off + 0.5) / seg.length * 100) + '%';
                 st.textContent = SUB_PARTS().filter((x) => s.p.includes(x)).join('');
-                st.title = Number(s.d.slice(5, 7)) + '/' + Number(s.d.slice(8)) + ' ' + SUB_PARTS().filter((x) => s.p.includes(x)).map((x) => subPartName(x)).join('·') + ' 입고';
+                st.title = subDeliveryLabel(s) + (s.m ? ' - ' + s.m : '');
                 const lk = seg.startK, li = label.dataset.idx;
-                st.addEventListener('click', (e) => { e.stopPropagation(); openItemPopup(lk, Number(li), st); });
+                st.addEventListener('click', (e) => { e.stopPropagation(); showStickerTip(st, s, lk, Number(li)); });
                 srow.appendChild(st);
               });
               wrap.appendChild(srow);
@@ -5276,13 +5292,47 @@ function applyFollowDate(key, idx, dateKey) {
 }
 
 /* 기간 일정의 입고일 목록을 그 기간의 모든 날짜 칸에 똑같이 저장 */
+function subDeliveryLabel(s) {
+  return Number(s.d.slice(5, 7)) + '/' + Number(s.d.slice(8)) + ' ' + SUB_PARTS().filter((x) => s.p.includes(x)).map((x) => subPartName(x)).join('·') + ' 입고';
+}
+/* 스티커를 누르면 그 아래에 작은 말풍선 (다시 누르거나 다른 곳을 누르면 닫힘) */
+function showStickerTip(el, s, key, idx) {
+  let tip = document.getElementById('stickerTip');
+  if (!tip) {
+    tip = document.createElement('div');
+    tip.id = 'stickerTip';
+    document.body.appendChild(tip);
+    const hide = () => { tip.classList.remove('show'); tip._for = null; };
+    document.addEventListener('click', (e) => { if (!tip.contains(e.target)) hide(); });
+    window.addEventListener('scroll', hide, true);
+    window.addEventListener('resize', hide);
+  }
+  if (tip._for === el && tip.classList.contains('show')) { tip.classList.remove('show'); tip._for = null; return; }
+  tip.innerHTML = '';
+  const l1 = document.createElement('div');
+  l1.textContent = subDeliveryLabel(s);
+  tip.appendChild(l1);
+  if (s.m) { const l2 = document.createElement('div'); l2.className = 'tip-memo'; l2.textContent = s.m; tip.appendChild(l2); }
+  const open = document.createElement('span');
+  open.className = 'tip-open';
+  open.textContent = '일정 열기';
+  open.addEventListener('click', (e) => { e.stopPropagation(); tip.classList.remove('show'); openItemPopup(key, idx, el); });
+  tip.appendChild(open);
+  const r = el.getBoundingClientRect();
+  tip.classList.add('show');
+  const w = tip.offsetWidth;
+  const cx = Math.min(Math.max(r.left + r.width / 2, w / 2 + 6), window.innerWidth - w / 2 - 6);
+  tip.style.left = cx + 'px';
+  tip.style.top = (r.bottom + 7) + 'px';
+  tip._for = el;
+}
 function SUB_PARTS() { return ['🟦', '📟', '🔩', '🎛️', '🏗️', '📦']; }
 function subPartName(x) { return { '🟦': '모듈', '📟': '인버터', '🔩': '구조물', '🎛️': '저압반', '🏗️': '양중', '📦': '기타자재' }[x] || ''; }
 function setGroupSubDeliveries(groupId, list, key, idx) {
   const clean = list.filter((s) => s && s.d && s.p && s.p.length).sort((a, b) => a.d.localeCompare(b.d));
   Object.keys(memos).forEach((k) => (memos[k] || []).forEach((it) => {
     if (it.groupId !== groupId) return;
-    if (clean.length) it.subDeliveries = clean.map((s) => Object.assign({ d: s.d, p: s.p.slice() }, s.cid ? { cid: s.cid } : {}, s.isNew ? { isNew: true } : {}));
+    if (clean.length) it.subDeliveries = clean.map((s) => Object.assign({ d: s.d, p: s.p.slice() }, s.m ? { m: s.m } : {}, s.cid ? { cid: s.cid } : {}, s.isNew ? { isNew: true } : {}));
     else delete it.subDeliveries;
   }));
   // 새로 넣은 입고일(오늘 이후)은 평일 2일 전에 업체연락 할일을 만듦 (같은 날 같은 현장이면 하나로 묶임)
@@ -6373,15 +6423,29 @@ function buildMemoItemCard(key, idx, refreshFn) {
         row.className = 'sub-dlv-item';
         const txt = document.createElement('span');
         txt.textContent = Number(s.d.slice(5, 7)) + '/' + Number(s.d.slice(8)) + '  ' + SUB_PARTS().filter((x) => s.p.includes(x)).join('') + ' ' + SUB_PARTS().filter((x) => s.p.includes(x)).map((x) => subPartName(x)).join('·');
+        if (s.m) { const mm = document.createElement('span'); mm.className = 'sub-dlv-memo'; mm.textContent = ' ' + s.m; txt.appendChild(mm); }
+        const fix = document.createElement('button');
+        fix.type = 'button';
+        fix.className = 'btn-inline-cancel';
+        fix.textContent = '고치기';
+        fix.addEventListener('click', () => {
+          editingSub = s;
+          field.value = s.d;
+          memoField.value = s.m || '';
+          parts.querySelectorAll('.cat-part-btn').forEach((b) => b.classList.toggle('active', s.p.includes(b.dataset.part)));
+          saveBtn.textContent = '바꾸기';
+          memoField.focus();
+        });
         const del = document.createElement('button');
         del.type = 'button';
         del.className = 'btn-inline-cancel';
         del.textContent = '지우기';
         del.addEventListener('click', () => setGroupSubDeliveries(item.groupId, (item.subDeliveries || []).filter((x) => x !== s), key, idx));
-        row.append(txt, del);
+        row.append(txt, fix, del);
         list.appendChild(row);
       });
       wrap.appendChild(list);
+      let editingSub = null;
       const row = document.createElement('div');
       row.className = 'memo-inline-editor-row';
       const f = document.createElement('div');
@@ -6396,6 +6460,21 @@ function buildMemoItemCard(key, idx, refreshFn) {
       f.append(lab, field);
       row.appendChild(f);
       wrap.appendChild(row);
+      // 메모(현장명): 스티커를 누르면 같이 보이고, 업체연락 할일 이름으로도 씀
+      const mrow = document.createElement('div');
+      mrow.className = 'memo-inline-editor-row';
+      const mf = document.createElement('div');
+      mf.className = 'memo-inline-editor-datefield';
+      mf.style.flex = '1';
+      const mlab = document.createElement('label');
+      mlab.textContent = '메모 (현장명)';
+      const memoField = document.createElement('input');
+      memoField.type = 'text';
+      memoField.className = 'memo-inline-editor-field';
+      memoField.placeholder = '예: 승림전자 가동';
+      mf.append(mlab, memoField);
+      mrow.appendChild(mf);
+      wrap.appendChild(mrow);
       const parts = document.createElement('div');
       parts.className = 'sub-dlv-parts';
       SUB_PARTS().forEach((ic) => {
@@ -6419,11 +6498,21 @@ function buildMemoItemCard(key, idx, refreshFn) {
         if (!field.value) { alert('입고일을 골라주세요.'); return; }
         if (field.value < item.start || field.value > item.end) { alert('기간 안의 날짜를 골라주세요.'); return; }
         if (!pick.length) { alert('들어오는 자재를 하나 이상 골라주세요.'); return; }
-        // 같은 날짜가 이미 있으면 자재를 합침
-        const cur = (item.subDeliveries || []).map((x) => Object.assign({ d: x.d, p: x.p.slice() }, x.cid ? { cid: x.cid } : {}));
-        const same = cur.find((x) => x.d === field.value);
-        if (same) same.p = SUB_PARTS().filter((x) => same.p.includes(x) || pick.includes(x));
-        else cur.push({ d: field.value, p: SUB_PARTS().filter((x) => pick.includes(x)), isNew: true });
+        const memoVal = memoField.value.trim();
+        const src = item.subDeliveries || [];
+        const cur = src.map((x) => Object.assign({ d: x.d, p: x.p.slice() }, x.m ? { m: x.m } : {}, x.cid ? { cid: x.cid } : {}));
+        if (editingSub && src.includes(editingSub)) {
+          // 고치기: 그 입고일을 고른 내용으로 바꿈 (날짜를 바꾸면 업체연락 할일도 새 날짜 2일 전으로 옮겨짐)
+          const e2 = cur[src.indexOf(editingSub)];
+          e2.d = field.value; e2.p = SUB_PARTS().filter((x) => pick.includes(x));
+          if (memoVal) e2.m = memoVal; else delete e2.m;
+          if (!e2.cid) e2.isNew = true;
+        } else {
+          // 같은 날짜가 이미 있으면 자재를 합침 (메모를 쓰면 메모도 바뀜)
+          const same = cur.find((x) => x.d === field.value);
+          if (same) { same.p = SUB_PARTS().filter((x) => same.p.includes(x) || pick.includes(x)); if (memoVal) same.m = memoVal; }
+          else cur.push(Object.assign({ d: field.value, p: SUB_PARTS().filter((x) => pick.includes(x)), isNew: true }, memoVal ? { m: memoVal } : {}));
+        }
         setGroupSubDeliveries(item.groupId, cur, key, idx);
       });
       const cancelBtn = document.createElement('button');
