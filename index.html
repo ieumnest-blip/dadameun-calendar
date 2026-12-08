@@ -5076,7 +5076,7 @@ function buildMonthBlock(year, month) {
 
         // 기간 막대들 아래로, 하루짜리 항목들을 꽉 찬 색상 막대로 순서대로 쌓음
         // 확인일로 이어진 건 점선 줄에 따로 그림 / 졸린곰: 기간 일정에 포함해 달력에서 숨긴 일정은 안 그림 (날짜 옆 스티커로만)
-        const listItems = normalItems.filter((it) => !FOLLOW_HIDE.has(it) && !(currentAccount === '1' && it.calHidden));
+        const listItems = normalItems.filter((it) => !FOLLOW_HIDE.has(it) && !it.calHidden);
         if (listItems.length > 0) {
           const list = document.createElement('div');
           list.className = 'memo-list';
@@ -5832,7 +5832,7 @@ function buildSubStickerMap() {
     Object.keys(memos).forEach((k) => (memos[k] || []).forEach((it) => { if (it && it.groupId) gs.add(it.groupId); }));
     gs.forEach((gid) => sameSiteItems(gid).forEach((o) => {
       // 같은 현장 일정 중 스티커로 표시하기로 한 것만 (자재 입고는 기본 표시, 나머지는 골라서)
-      const hid = currentAccount === '1' && o.it && o.it.calHidden; // 달력에서 숨긴 일정은 스티커로는 꼭 보이게
+      const hid = o.it && o.it.calHidden; // 달력에서 숨긴 일정은 스티커로는 꼭 보이게
       if (o.range || !o.it || o.it.groupId || (o.it.contactOf && !hid) || (!rangeStickerOn(o.it) && !hid)) return;
       const id = 'L|' + o.k + '|' + o.i; // 같은 일정이 기간 두 개에 걸려도 스티커는 한 번만
       if (seen.has(id)) return;
@@ -7348,7 +7348,7 @@ function buildMemoItemCard(key, idx, refreshFn) {
       rows.sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : (a.self ? 1 : -1)));
       // 날짜 | 스티커 아이콘 | 일정 — 세 칸 표로 맞춰서 일정 칸이 모두 같은 자리에서 시작
       const grid = document.createElement('div');
-      grid.className = 'site-links-grid' + (currentAccount === '1' ? ' with-hide' : '');
+      grid.className = 'site-links-grid with-hide';
       box.appendChild(grid);
       rows.forEach((r) => {
         const row = document.createElement('div');
@@ -7369,9 +7369,9 @@ function buildMemoItemCard(key, idx, refreshFn) {
         slot.className = 'site-sticker-slot';
         const hslot = document.createElement('span');
         hslot.className = 'site-sticker-slot';
-        if (currentAccount === '1') row.append(d, slot, hslot, chip); else row.append(d, slot, chip);
-        // 👁 졸린곰: 이 기간 일정에 포함하고 달력 날짜 칸에서는 숨기기 (업체연락도 각각)
-        if (currentAccount === '1' && !r.self && !r.it.groupId) {
+        row.append(d, slot, hslot, chip);
+        // 👁 이 기간 일정에 포함하고 달력 날짜 칸에서는 숨기기 (업체연락도 각각) - 졸린곰·고민곰 둘 다
+        if (!r.self && !r.it.groupId) {
           const hidden = !!r.it.calHidden;
           const hb = document.createElement('button');
           hb.type = 'button';
@@ -7388,7 +7388,7 @@ function buildMemoItemCard(key, idx, refreshFn) {
         }
         chip.title = '누르면 달력에서 반짝';
         // 숨긴 일정은 달력에 없으니 눌러서 그 일정 창을 엶, 나머지는 달력에서 반짝
-        chip.addEventListener('click', (e) => { e.stopPropagation(); if (currentAccount === '1' && r.it.calHidden && r.i >= 0) openItemPopup(r.k, r.i); else flashFrom(r.it); });
+        chip.addEventListener('click', (e) => { e.stopPropagation(); if (r.it.calHidden && r.i >= 0) openItemPopup(r.k, r.i); else flashFrom(r.it); });
         // 달력 날짜에 스티커로 표시할지 (졸린곰·고민곰): 날짜 바로 옆 작은 아이콘. 켜지면 진하게, 꺼지면 흐리게
         if (!r.self && !r.it.groupId && !r.it.contactOf) {
           const on = rangeStickerOn(r.it);
