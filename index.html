@@ -4390,39 +4390,46 @@ function subDeliveryOrigins(obj) {
   });
   return out;
 }
-/* 졸린곰: 기간 일정(예: "한빛2 …")과 같은 현장의 하루 일정(예: 한빛케이에스이_2공장 모듈 입고)은
-   기간 안에 있으면 기간 일정 글자색으로 글자, 같은 색을 연하게 배경으로 칠함.
-   같은 현장 = 기간 제목 첫 낱말의 글자 부분(한빛)으로 시작하고, 숫자(2)가 있으면 그 숫자도 들어 있는 이름.
+/* 졸린곰: 기간 일정과 같은 현장의 하루 일정은 (기간 안 날짜면) 기간 일정 글자색으로 글자, 같은 색을 연하게 배경으로.
+   같은 현장 = 공사·입고·모듈 같은 흔한 말과 날짜 숫자를 뺀 현장 이름끼리 첫 글자가 같고,
+   순서대로 같은 글자가 3개 이상 (예: 한빛2 ↔ 한빛케이에스이_2공장 → 한·빛·2)
    원래 색은 siteOrig 에 남겨 두고, 기간이 없어지면 되돌림. 손으로 색을 바꾼 일정은 건드리지 않음. */
-function siteNorm(s) {
-  return String(s || '').replace(/\(주\)|㈜|주식회사|유한회사|\(유\)/g, '').replace(/\s/g, '');
+const SITE_COMMON = ['기타자재', '자재', '입고', '구조물', '공사', '착공', '완료', '준공', '모듈', '인버터', '저압반', '양중', '한전', '미팅', '사용전', '검사', '설치', '실측', '현장', '업체연락', '연락', '청구', '입금', '계약금', '중도금', '잔금', '사다리', '확인', '협의중', '오전', '오후'];
+function siteCore(s) {
+  let x = String(s || '').replace(/\(주\)|㈜|주식회사|유한회사|\(유\)/g, ' ').replace(/^[^\p{L}\p{N}]+/u, '');
+  x = x.split(/[\s,]+/).filter((w) => w && !/~/.test(w) && !/\d{3,}/.test(w) && !/^\d+시/.test(w)).join(' ');
+  SITE_COMMON.forEach((w) => { x = x.split(w).join(' '); });
+  return x.replace(/[^\p{L}\p{N}]/gu, '');
 }
-function siteKeyOfRange(title) {
-  const head = String(title || '').replace(/^[^\p{L}\p{N}]+/u, '');
-  const tok = siteNorm(head.split(/[\s_,(]/)[0] || '');
-  const letters = tok.replace(/\d+/g, '');
-  const num = (tok.match(/\d+/) || [''])[0];
-  return letters.length >= 2 ? { letters, num } : null;
-}
-function siteMatches(name, sk) {
-  const n = siteNorm(name);
-  if (!n.startsWith(sk.letters)) return false;
-  if (!sk.num) return true;
-  return new RegExp('(^|[^0-9])' + sk.num + '(?![0-9])').test(n.slice(sk.letters.length));
+function sameCharCount(a, b) { // 순서대로 같은 글자 수 (가장 긴 공통 부분열)
+  const m = a.length, n = b.length;
+  if (!m || !n) return 0;
+  let prev = new Array(n + 1).fill(0);
+  for (let i = 1; i <= m; i++) {
+    const cur = [0];
+    for (let j = 1; j <= n; j++) cur[j] = a[i - 1] === b[j - 1] ? prev[j - 1] + 1 : Math.max(prev[j], cur[j - 1]);
+    prev = cur;
+  }
+  return prev[n];
 }
 function applySiteColors(obj, acc) {
   if ((acc || currentAccount) !== '1') return;
   const ranges = new Map();
   Object.keys(obj).forEach((k) => (obj[k] || []).forEach((it) => {
     if (!it || !it.groupId || ranges.has(it.groupId) || !it.color || !it.start || !it.end) return;
-    const sk = siteKeyOfRange(it.title || firstLine(it.text));
-    if (sk) ranges.set(it.groupId, { start: it.start, end: it.end, color: it.color, sk });
+    const core = siteCore(it.title || firstLine(it.text));
+    if (core.length >= 3 || /\d/.test(core) && core.length >= 2) ranges.set(it.groupId, { start: it.start, end: it.end, color: it.color, core });
   }));
-  const rl = Array.from(ranges.values()).sort((a, b) => b.sk.letters.length - a.sk.letters.length);
+  const rl = Array.from(ranges.values());
   Object.keys(obj).forEach((k) => (obj[k] || []).forEach((it) => {
     if (!it || it.groupId || it.contactOf || it.siteKeep) return;
-    const name = contactSiteName(it.title || firstLine(it.text));
-    const r = name && rl.find((x) => k >= x.start && k <= x.end && siteMatches(name, x.sk));
+    const core = siteCore(contactSiteName(it.title || firstLine(it.text)));
+    let r = null, best = 2;
+    if (core) rl.forEach((x) => {
+      if (k < x.start || k > x.end || x.core[0] !== core[0]) return;
+      const c = sameCharCount(x.core, core);
+      if (c > best) { best = c; r = x; }
+    });
     if (it.siteAuto && ((it.color || null) !== it.siteAuto.c || (it.bgColor || null) !== it.siteAuto.b)) {
       // 손으로 색을 바꿈 → 앞으로 이 일정은 그대로 둠
       delete it.siteAuto; delete it.siteOrig; it.siteKeep = true; return;
