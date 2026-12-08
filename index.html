@@ -834,19 +834,14 @@
     cursor: pointer;
   }
   /* 기간 일정 입고일 스티커: 말풍선 아래 테두리에 반쯤 걸쳐서 그 날짜 칸 가운데에 붙음 */
-  /* 입고일 스티커: 날짜 숫자 오른쪽 위에 뜬 작은 말풍선 안에 (꼬리가 날짜 숫자를 가리킴, 옆 날짜를 덜 가리게) */
+  /* 입고일 스티커: 날짜 숫자와 다음 날짜 숫자 사이 빈 공간에, 숫자를 가리키는 타원 말풍선 안에.
+     날짜 숫자 줄 높이 안에만 있어서 위아래 일정을 가리지 않고, 공간이 좁으면 그림을 줄여서 맞춤(fitRangeStickers) */
   .range-sticker {
-    position: absolute; left: calc(100% - 3px); bottom: calc(100% - 6px); transform: rotate(-3deg); transform-origin: left bottom; z-index: 4;
-    white-space: nowrap; font-size: 14px; line-height: 1; cursor: pointer; color: initial;
-    background: #fff; border: 1.5px solid #9bb3c4; border-radius: 8px; padding: 2px 3px;
-    box-shadow: 0 1px 3px rgba(0,0,0,.18);
+    position: absolute; left: calc(100% + 1px); top: 50%; transform: translateY(-50%); z-index: 4;
+    display: inline-flex; align-items: center; white-space: nowrap; font-size: 14px; line-height: 1; cursor: pointer; color: initial;
+    padding: 3px 6px 4px 9px; height: 22px; box-sizing: border-box;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 50' preserveAspectRatio='none'%3E%3Cellipse cx='57' cy='27' rx='40' ry='20' fill='%23eadfce'/%3E%3Cellipse cx='54' cy='24' rx='40' ry='20' fill='%23fff' stroke='%234a3b35' stroke-width='1.5' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M20,33 L2,47 L33,40' fill='%23fff' stroke='%234a3b35' stroke-width='1.5' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") no-repeat center / 100% 100%;
   }
-  .range-sticker::before, .range-sticker::after {
-    content: ''; position: absolute; width: 0; height: 0; border-style: solid;
-  }
-  /* 꼬리: 말풍선 왼쪽 아래에서 날짜 숫자 쪽(왼쪽 아래)으로 */
-  .range-sticker::before { left: 2px; bottom: -8px; border-width: 8px 8px 0 0; border-color: #9bb3c4 transparent transparent transparent; }
-  .range-sticker::after { left: 3.6px; bottom: -5px; border-width: 5.5px 5.5px 0 0; border-color: #fff transparent transparent transparent; }
   .range-sticker .mod-ico { margin: 0; }
   /* 확인일 점선 줄: 원래 일정과 확인 할일을 같은 줄에 두고 점선으로 이음 */
   .range-line.follow-line { display: grid; align-items: start; column-gap: 0; }
@@ -5242,8 +5237,23 @@ function renderCalendar() {
   for (let m = 0; m < 12; m++) {
     wrap.appendChild(buildMonthBlock(curYear, m));
   }
-  requestAnimationFrame(() => { adjustRangeLaneHeights(); scheduleFollowDraw(); });
+  requestAnimationFrame(() => { adjustRangeLaneHeights(); fitRangeStickers(); scheduleFollowDraw(); });
 }
+/* 말풍선이 다음 날짜 숫자에 닿지 않게: 칸 폭에서 숫자 폭을 뺀 만큼(숫자~다음 숫자 사이)에 맞춰 그림 크기를 줄임 */
+function fitRangeStickers() {
+  document.querySelectorAll('#calendarWrap .range-sticker').forEach((st) => {
+    const dn = st.parentElement, td = dn && dn.closest('td');
+    if (!td) return;
+    st.style.fontSize = '';
+    const cellW = td.getBoundingClientRect().width, numW = dn.getBoundingClientRect().width;
+    const avail = cellW - numW - 4; // 이 숫자 오른쪽 끝 ~ 다음 칸 숫자 왼쪽 끝
+    const n = Math.max(1, st.querySelectorAll('.mod-ico').length || Array.from(st.textContent.replace(/\uFE0F/g, '')).length);
+    const fs = Math.max(8, Math.min(14, (avail - 15) / n));
+    st.style.fontSize = fs + 'px';
+    st.style.height = Math.max(16, Math.min(22, fs + 9)) + 'px';
+  });
+}
+window.addEventListener('resize', () => requestAnimationFrame(fitRangeStickers));
 
 /* 기간 막대는 처음엔 "한 줄"이라 가정한 추정 높이로 배치해두고,
    실제로 화면에 그려진 뒤(글자가 여러 줄로 감싸졌을 수 있음) 진짜 높이를 측정해서
