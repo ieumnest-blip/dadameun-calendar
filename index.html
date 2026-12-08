@@ -5505,7 +5505,7 @@ function buildFollowLinks() {
     }));
     Object.keys(memos).forEach((kt) => (memos[kt] || []).forEach((T) => {
       if (!T || !T.contactOf || !T.contactId) return;
-      (byCid.get(T.contactId) || []).forEach(({ k, it }) => { if (k > kt) FOLLOW_PAIRS.push({ O: T, F: it, ko: kt, kf: k }); });
+      (byCid.get(T.contactId) || []).forEach(({ k, it }) => { if (k > kt) FOLLOW_PAIRS.push({ O: T, F: it, ko: kt, kf: k, rev: true }); }); // rev: 화살촉은 업체연락 할일 쪽
     }));
   }
 }
@@ -5587,7 +5587,7 @@ function drawFollowConnectors() {
     const td = wrap.querySelector('td[data-date="' + k + '"]');
     return td && td.querySelector('.memo-list .memo-preview[data-idx="' + idx + '"]');
   };
-  FOLLOW_PAIRS.forEach(({ O, F, ko, kf }) => {
+  FOLLOW_PAIRS.forEach(({ O, F, ko, kf, rev }) => {
     const a = elOf(ko, O), b = elOf(kf, F);
     if (!a || !b) return;
     const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
@@ -5618,16 +5618,21 @@ function drawFollowConnectors() {
     path.setAttribute('stroke-linecap', 'round');
     path.setAttribute('opacity', '0.75');
     svg.appendChild(path);
-    // 끝에 작은 화살촉, 시작에 작은 점
-    const ang = Math.atan2(y2 - c2y, x2 - c2x);
-    const ah = document.createElementNS(NS, 'path');
+    // 화살촉과 작은 점 (rev: 업체연락처럼 앞 날짜 쪽을 가리킴)
     const L = 7;
-    ah.setAttribute('d', `M${x2},${y2} L${x2 - L * Math.cos(ang - 0.45)},${y2 - L * Math.sin(ang - 0.45)} L${x2 - L * Math.cos(ang + 0.45)},${y2 - L * Math.sin(ang + 0.45)} Z`);
-    ah.setAttribute('fill', col);
-    svg.appendChild(ah);
-    const dot = document.createElementNS(NS, 'circle');
-    dot.setAttribute('cx', x1); dot.setAttribute('cy', y1); dot.setAttribute('r', '3'); dot.setAttribute('fill', col);
-    svg.appendChild(dot);
+    const head = (hx, hy, fromX, fromY) => {
+      const ang = Math.atan2(hy - fromY, hx - fromX);
+      const ah = document.createElementNS(NS, 'path');
+      ah.setAttribute('d', `M${hx},${hy} L${hx - L * Math.cos(ang - 0.45)},${hy - L * Math.sin(ang - 0.45)} L${hx - L * Math.cos(ang + 0.45)},${hy - L * Math.sin(ang + 0.45)} Z`);
+      ah.setAttribute('fill', col);
+      svg.appendChild(ah);
+    };
+    const dotAt = (cx, cy) => {
+      const dot = document.createElementNS(NS, 'circle');
+      dot.setAttribute('cx', cx); dot.setAttribute('cy', cy); dot.setAttribute('r', '3'); dot.setAttribute('fill', col);
+      svg.appendChild(dot);
+    };
+    if (rev) { head(x1, y1, c1x, c1y); dotAt(x2, y2); } else { head(x2, y2, c2x, c2y); dotAt(x1, y1); }
   });
 }
 let followDrawPending = false;
