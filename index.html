@@ -887,15 +887,19 @@
   .site-links-head { display: flex; align-items: center; gap: 8px; font-weight: 800; color: #3b2a8f; margin-bottom: 6px; font-size: 14px; }
   .site-links-head span { flex: 1; min-width: 0; }
   .site-links-flash { flex: 0 0 auto; border: 0; border-radius: 999px; padding: 4px 10px; background: #ffe7c7; color: #a34d00; font-weight: 800; font-size: 12.5px; cursor: pointer; font-family: inherit; }
-  .site-links-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 4px 0; cursor: pointer; padding-top: 4px; }
-  .site-links-row .site-links-chip { flex: 1 1 120px; min-width: 0; }
-  .site-sticker-btn { flex: 0 0 auto; width: 22px; height: 22px; margin-left: -4px; padding: 0; border: 1px dashed #c9bff0; border-radius: 50%; background: #fff; font-size: 12px; line-height: 1; cursor: pointer; opacity: .4; filter: grayscale(1); }
+  .site-links-row { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; margin: 4px 0; cursor: pointer; padding-top: 4px; }
+  .site-links-row .site-links-chip { flex: 1 1 auto; min-width: 0; }
+  .site-sticker-btn { flex: 0 0 auto; width: 22px; height: 22px; margin: 0; padding: 0; border: 1px dashed #c9bff0; border-radius: 50%; background: #fff; font-size: 12px; line-height: 1; cursor: pointer; opacity: .4; filter: grayscale(1); }
   .site-sticker-btn.on { opacity: 1; filter: none; border: 1.5px solid #5b4bb0; background: #f1edff; }
   .site-link-toggle { flex: 0 0 auto; margin-left: auto; border: 1px solid #c9bff0; background: #fff; color: #5b4bb0; border-radius: 999px; padding: 2px 8px; font-size: 11.5px; font-weight: 700; cursor: pointer; font-family: inherit; white-space: nowrap; }
   .site-link-toggle.on { background: #5b4bb0; color: #fff; border-color: #5b4bb0; }
   .site-links-subhead { margin: 10px 0 4px; padding-top: 8px; border-top: 1px dashed #d6cff5; font-weight: 800; font-size: 13px; color: #666; }
   .site-links-other .site-links-chip { opacity: .75; padding-right: 7px; }
-  .site-links-row b { flex: 0 0 auto; min-width: 66px; font-size: 12px; color: #555; }
+  /* 날짜 칸은 폭을 고정해서 일정 칸들이 같은 줄에서 시작하고, 스티커 아이콘은 날짜 칸 오른쪽 빈자리에 */
+  .site-links-grid { display: grid; grid-template-columns: max-content 24px minmax(0, 1fr); column-gap: 6px; row-gap: 8px; align-items: center; }
+  .site-links-grid .site-links-row { display: contents; }
+  .site-links-row b { font-size: 12px; color: #555; white-space: nowrap; }
+  .site-sticker-slot { display: flex; align-items: center; justify-content: center; }
   .site-links-chip { position: relative; border-radius: 7px; padding: 3px 18px 3px 7px; font-size: 13px; background: #fff; word-break: keep-all; cursor: pointer; }
   .site-links-chip:hover { filter: brightness(0.96); }
   .site-links-spark {
@@ -7331,6 +7335,10 @@ function buildMemoItemCard(key, idx, refreshFn) {
       const rows = links.map((o) => ({ k: o.k, label: o.range ? fmtR(o.it) : fmt(o.k), it: o.it, i: o.i }));
       rows.push({ k: item.start, label: fmtR(item), it: item, self: true });
       rows.sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : (a.self ? 1 : -1)));
+      // 날짜 | 스티커 아이콘 | 일정 — 세 칸 표로 맞춰서 일정 칸이 모두 같은 자리에서 시작
+      const grid = document.createElement('div');
+      grid.className = 'site-links-grid';
+      box.appendChild(grid);
       rows.forEach((r) => {
         const row = document.createElement('div');
         row.className = 'site-links-row' + (r.self ? ' self' : '');
@@ -7346,7 +7354,9 @@ function buildMemoItemCard(key, idx, refreshFn) {
         spark.textContent = '✨';
         spark.title = '달력에서 반짝';
         chip.appendChild(spark);
-        row.append(d, chip);
+        const slot = document.createElement('span');
+        slot.className = 'site-sticker-slot';
+        row.append(d, slot, chip);
         chip.title = '누르면 달력에서 반짝';
         chip.addEventListener('click', (e) => { e.stopPropagation(); flashFrom(r.it); });
         // 달력 날짜에 스티커로 표시할지 (졸린곰·고민곰): 날짜 바로 옆 작은 아이콘. 켜지면 진하게, 꺼지면 흐리게
@@ -7363,9 +7373,9 @@ function buildMemoItemCard(key, idx, refreshFn) {
             r.it.rangeSticker = !on;
             saveMemos(); renderCalendar(); refreshMemoPopup(key, idx);
           });
-          d.after(sb);
+          slot.appendChild(sb); // 날짜 바로 옆 빈자리 칸에
         }
-        box.appendChild(row);
+        grid.appendChild(row);
       });
       div.appendChild(box);
     }
