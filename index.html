@@ -885,7 +885,7 @@
   .talk-row input.talk-t { flex: 0 1 90px; }
   .talk-row .talk-hint { font-size: 11px; color: #9a8650; }
   .talk-parts { display: flex; flex-wrap: wrap; gap: 4px; }
-  .talk-part { border: 1px solid #e3d6a3; background: #fff; border-radius: 999px; padding: 3px 9px; font-size: 12px; cursor: pointer; font-family: inherit; color: #8a7a50; }
+  .talk-part { border: 1px solid #e3d6a3; background: #fff; border-radius: 999px; padding: 3px 9px; font-size: 12px; cursor: default; font-family: inherit; color: #8a7a50; }
   .talk-part.on { background: #ffe08a; border-color: #e0b93a; color: #5a4200; font-weight: 800; }
   .talk-btns { display: flex; gap: 6px; margin-top: 8px; }
   .talk-btns button { flex: 1; border: 0; border-radius: 9px; padding: 7px 4px; font-weight: 800; font-size: 13px; cursor: pointer; font-family: inherit; background: #ffd95a; color: #4a3600; }
@@ -6415,7 +6415,7 @@ function talkTimeText(v) {
   const h = Math.floor(n / 100), mi = n % 100;
   return (h < 12 ? '오전 ' : '오후 ') + (h % 12 === 0 ? 12 : h % 12) + '시' + (mi ? ' ' + mi + '분' : '');
 }
-const TALK_G1 = ['모듈', '구조물'];
+const TALK_G1 = ['모듈', '구조물']; // 시간1 묶음 (엑셀과 같음)
 const TALK_G2 = ['인버터', '저압반', '기타자재', '양중'];
 function talkSiteName(item) {
   return contactSiteName(item.title || firstLine(item.text)).replace(/\s*(오전|오후)?\s*\d{1,2}시.*$/, '').replace(/\s*협의중.*$/, '').trim();
@@ -6471,31 +6471,27 @@ function buildTalkBox(key, item) {
   box.append(head, body);
 
   const siteKey = contactSiteBase(item.title || firstLine(item.text)) || talkSiteName(item);
-  const all = loadTalkInfo();
-  const info = all[siteKey] || {};
+  const info = loadTalkInfo()[siteKey] || {}; // 같은 현장에 마지막으로 적은 값 (처음 칸 채우기용)
   const tt = talkTimeFromTitle(item.title || item.text);
   const st = item.talk || {};
+  const pick = (f, dflt) => (st[f] != null ? st[f] : (info[f] != null ? info[f] : dflt));
+  // 주소·수령인·연락처·시간은 입고 일정마다 따로 저장 (처음엔 같은 현장에 마지막으로 적은 값으로 채워 둠)
   const data = {
     date: key,
-    plant: info.plant || talkSiteName(item),
-    addr: info.addr || '', who: info.who || '', tel: info.tel || '',
+    plant: pick('plant', talkSiteName(item)),
+    addr: pick('addr', ''), who: pick('who', ''), tel: pick('tel', ''),
     t1: st.t1 != null ? st.t1 : tt, t2: st.t2 != null ? st.t2 : tt,
-    parts: st.parts || deliveryPartsOf(item.title || '')
+    // 납품품목은 일정에 고른 자재 그림 그대로 (그림을 바꾸면 따라 바뀜)
+    parts: deliveryPartsOf(item.title || '')
   };
-  if (!data.parts.length) data.parts = ['모듈', '구조물', '인버터', '저압반', '기타자재'];
-
-  const saveSite = () => {
+  const saveAll = () => {
+    const it = memos[key] && memos[key].find((x) => x === item);
+    if (it) { it.talk = { plant: data.plant, addr: data.addr, who: data.who, tel: data.tel, t1: data.t1, t2: data.t2 }; saveMemos(); }
     const o = loadTalkInfo();
     o[siteKey] = { plant: data.plant, addr: data.addr, who: data.who, tel: data.tel };
     saveTalkInfo(o);
   };
-  const saveItem = () => {
-    const it = memos[key] && memos[key].find((x) => x === item);
-    if (!it) return;
-    it.talk = { t1: data.t1, t2: data.t2, parts: data.parts.slice() };
-    saveMemos();
-  };
-  const row = (label, field, ph, onSave, cls) => {
+  const row = (label, field, ph, cls) => {
     const r = document.createElement('div');
     r.className = 'talk-row';
     const l = document.createElement('label'); l.textContent = label;
@@ -6503,37 +6499,36 @@ function buildTalkBox(key, item) {
     inp.type = 'text'; inp.value = data[field] || ''; inp.placeholder = ph;
     if (cls) inp.className = cls;
     inp.addEventListener('input', () => { data[field] = inp.value; });
-    inp.addEventListener('change', onSave);
+    inp.addEventListener('change', saveAll);
     r.append(l, inp);
     body.appendChild(r);
     return r;
   };
-  row('발전소명', 'plant', '예: 규림3호', saveSite);
-  row('납품주소', 'addr', '현장 주소 (한 번 적으면 같은 현장에 계속 들어가요)', saveSite);
-  row('수령인', 'who', '예: 김인석 본부장', saveSite);
-  row('연락처', 'tel', '예: 010-0000-0000', saveSite);
-  const r1 = row('시간1', 't1', '0800', saveItem, 'talk-t');
+  row('발전소명', 'plant', '예: 규림3호');
+  row('납품주소', 'addr', '이 입고의 납품 주소');
+  row('수령인', 'who', '예: 김인석 본부장');
+  row('연락처', 'tel', '예: 010-0000-0000');
+  const r1 = row('시간1', 't1', '0800', 'talk-t');
   r1.insertAdjacentHTML('beforeend', '<span class="talk-hint">모듈 · 구조물</span>');
-  const r2 = row('시간2', 't2', '0830', saveItem, 'talk-t');
-  r2.insertAdjacentHTML('beforeend', '<span class="talk-hint">인버터 · 저압반 · 기타</span>');
+  const r2 = row('시간2', 't2', '0830', 'talk-t');
+  r2.insertAdjacentHTML('beforeend', '<span class="talk-hint">인버터 · 저압반 · 기타자재</span>');
 
   const pr = document.createElement('div');
   pr.className = 'talk-row';
   const pl = document.createElement('label'); pl.textContent = '납품품목';
   const parts = document.createElement('div');
   parts.className = 'talk-parts';
-  ['모듈', '구조물', '인버터', '저압반', '기타자재', '양중'].forEach((p) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'talk-part' + (data.parts.includes(p) ? ' on' : '');
-    b.textContent = p;
-    b.addEventListener('click', () => {
-      data.parts = data.parts.includes(p) ? data.parts.filter((x) => x !== p) : [...data.parts, p];
-      b.classList.toggle('on', data.parts.includes(p));
-      saveItem();
+  const ICON = { '모듈': '🟦', '구조물': '🔩', '인버터': '📟', '저압반': '🎛️', '기타자재': '📦', '양중': '🏗️' };
+  if (data.parts.length) {
+    [...TALK_G1, ...TALK_G2].filter((p) => data.parts.includes(p)).forEach((p) => {
+      const c = document.createElement('span');
+      c.className = 'talk-part on';
+      c.textContent = ICON[p] + ' ' + p;
+      parts.appendChild(c);
     });
-    parts.appendChild(b);
-  });
+  } else {
+    parts.innerHTML = '<span class="talk-hint">일정에 자재 그림(🟦📟🔩🎛️📦)을 골라 주세요</span>';
+  }
   pr.append(pl, parts);
   body.appendChild(pr);
 
