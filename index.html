@@ -4493,6 +4493,15 @@ function siteRangesOf(obj) {
   }));
   return Array.from(ranges.values());
 }
+/* 하루 일정 하나가 기간 일정 x 와 같은 현장이면 같은 글자 수(2 이상), 아니면 0 */
+function siteScore(k, it, x) {
+  const core = siteCore(contactSiteName(it.title || firstLine(it.text)));
+  if (!core || k < x.from || k > x.end || x.core[0] !== core[0]) return 0;
+  const dx = x.core.match(/\d+/g), dc = core.match(/\d+/g);
+  if (dx && dc && !dx.some((d) => dc.includes(d))) return 0;
+  const c = sameCharCount(x.core, core);
+  return c >= 2 ? c : 0;
+}
 /* 하루 일정 하나가 어느 기간 일정과 같은 현장인지 (없으면 null) */
 function siteRangeFor(k, it, rl) {
   const core = siteCore(contactSiteName(it.title || firstLine(it.text)));
@@ -4516,12 +4525,13 @@ function sameSiteItems(groupId, obj) {
   const out = [], cids = new Set();
   Object.keys(M).forEach((k) => (M[k] || []).forEach((it, i) => {
     if (!it || it.groupId || it.contactOf) return;
-    if (siteRangeFor(k, it, rl) !== me) return;
+    // 같은 현장 기간이 여러 개여도(예: 무안 구조물 공사 · 무안/전기공사) 각 기간에 다 나오게
+    if (!siteScore(k, it, me)) return;
     out.push({ k, i, it });
     if (it.contactId) cids.add(it.contactId);
   }));
   Object.keys(M).forEach((k) => (M[k] || []).forEach((it, i) => {
-    if (it && it.contactOf && (cids.has(it.contactId) || siteRangeFor(k, it, rl) === me)) out.push({ k, i, it });
+    if (it && it.contactOf && cids.has(it.contactId)) out.push({ k, i, it }); // 업체연락은 이 기간에 나온 입고와 묶인 것만
   }));
   return out.sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : 0));
 }
@@ -5722,7 +5732,7 @@ function buildSubStickerMap() {
     const gs = new Set();
     Object.keys(memos).forEach((k) => (memos[k] || []).forEach((it) => { if (it && it.groupId) gs.add(it.groupId); }));
     gs.forEach((gid) => linkedDeliveriesOf(gid).forEach((s) => {
-      const id = gid + '|' + s.d + '|L' + s.idx;
+      const id = 'L|' + s.key + '|' + s.idx; // 같은 입고 일정이 기간 두 개에 걸려도 스티커는 한 번만
       if (seen.has(id)) return;
       seen.add(id);
       seen.add(gid + '|' + s.d); // 같은 날 직접 넣은 입고일은 겹치니 빼고
