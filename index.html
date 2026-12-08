@@ -838,7 +838,7 @@
      말풍선이 있는 주는 위쪽 여백을 늘려서(sticker-row) 위 칸 일정을 가리지 않음 */
   .range-sticker {
     position: absolute; left: calc(100% - 3px); bottom: 7px; z-index: 4;
-    width: 45px; height: 46px; box-sizing: border-box; padding: 0 0 6px 9px;
+    width: 45px; height: 46px; box-sizing: border-box; padding: 0 0 4px 7px; /* 그림이 말풍선 동그라미 가운데에 오게 (꼬리 쪽만큼 오른쪽·위로) */
     display: flex; align-items: center; justify-content: center; gap: 0;
     white-space: nowrap; font-size: 14px; line-height: 1; cursor: pointer; color: initial;
     background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 102'%3E%3Cpath d='M58,4 C84,4 96,26 96,52 C96,80 80,98 58,98 C49,98 41,96 35,92 C29,95 19,96 10,94 C7,93.4 7,90.6 10,89.6 C16,88 21,84 24,79 C15,66 17,42 22,30 C28,14 42,4 58,4 Z' fill='%23fff' stroke='%23fff' stroke-width='9' stroke-linejoin='round'/%3E%3Cpath d='M58,4 C84,4 96,26 96,52 C96,80 80,98 58,98 C49,98 41,96 35,92 C29,95 19,96 10,94 C7,93.4 7,90.6 10,89.6 C16,88 21,84 24,79 C15,66 17,42 22,30 C28,14 42,4 58,4 Z' fill='%23fff' stroke='%231f1b19' stroke-width='2.6' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / contain;
@@ -849,7 +849,7 @@
   .range-sticker .sticker-more { position: absolute; top: 4px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: #e0562b; }
   #calendarWrap tr.sticker-row > td { padding-top: 28px; }
   @media (max-width: 1099px) {
-    .range-sticker { width: 35px; height: 36px; bottom: 5px; padding: 0 0 5px 7px; font-size: 11px; }
+    .range-sticker { width: 35px; height: 36px; bottom: 5px; padding: 0 0 3px 5px; font-size: 11px; }
     #calendarWrap tr.sticker-row > td { padding-top: 20px; }
   }
   .range-sticker .mod-ico { margin: 0; }
@@ -5362,7 +5362,7 @@ function fitRangeStickers() {
     const full = st.dataset.icons || '';
     const list = Array.from(full.replace(/️/g, '')).filter((c) => c.trim());
     const w = st.getBoundingClientRect().width || 45;
-    const inner = w * 0.62;
+    const inner = w * 0.52;
     let show = list, more = false;
     if (list.length > 3) { show = list.slice(0, 2); more = true; }
     if (st.dataset.shown !== show.join('') + (more ? '+' : '')) {
