@@ -4532,8 +4532,6 @@ function siteRangesOf(obj) {
 /* 손으로 바꾼 연결: it.siteLink = 이 기간에 꼭 연관 / it.siteUnlink = [이 기간들과는 연관 아님] */
 function siteUnlinked(it, gid) { return !!(it.siteUnlink && it.siteUnlink.includes(gid)); }
 function siteScore(k, it, x) {
-  if (siteUnlinked(it, x.gid)) return 0;
-  if (it.siteLink === x.gid) return 99;
   const core = siteCore(contactSiteName(it.title || firstLine(it.text)));
   if (!core || k < x.from || k > x.end || x.core[0] !== core[0]) return 0;
   const dx = x.core.match(/\d+/g), dc = core.match(/\d+/g);
@@ -4543,11 +4541,9 @@ function siteScore(k, it, x) {
 }
 /* 하루 일정 하나가 어느 기간 일정과 같은 현장인지 (없으면 null) */
 function siteRangeFor(k, it, rl) {
-  if (it.siteLink) { const f = rl.find((x) => x.gid === it.siteLink); if (f) return f; }
   const core = siteCore(contactSiteName(it.title || firstLine(it.text)));
   let r = null, best = 1;
   if (core) rl.forEach((x) => {
-    if (siteUnlinked(it, x.gid)) return;
     if (k < x.from || k > x.end || x.core[0] !== core[0]) return;
     // 둘 다 숫자(공장·동 번호)가 있는데 서로 다르면 다른 현장 (한빛2 ↔ 한빛케이에스이_1공장)
     const dx = x.core.match(/\d+/g), dc = core.match(/\d+/g);
@@ -5039,8 +5035,9 @@ function buildMonthBlock(year, month) {
         if (subsHere && subsHere.length) {
           const st = document.createElement('span');
           st.className = 'range-sticker';
-          st.dataset.icons = SUB_PARTS().filter((x) => subsHere.some((o) => o.s.p.includes(x))).join('');
-          st.textContent = '🚚'; // 트럭 하나만 (자재는 누르면 설명에)
+          st.dataset.icons = SUB_PARTS().filter((x) => subsHere.some((o) => (o.s.p || []).includes(x))).join('');
+          // 자재 입고가 있으면 트럭 하나, 아니면 그 일정 앞 그림(없으면 📌)
+          st.textContent = subsHere.some((o) => o.s.p && o.s.p.length) ? '🚚' : (subsHere[0].s.emoji || '📌');
           st.title = subsHere.map((o) => subDeliveryLabel(o.s) + (o.s.m ? ' - ' + o.s.m : '')).join('\n');
           st.addEventListener('click', (e) => { e.stopPropagation(); }); // 눌러도 설명 창은 안 띄움
           // 마우스를 갖다 대면 설명이 뜨고, 떼면 사라짐
@@ -5596,6 +5593,7 @@ function applyFollowDate(key, idx, dateKey) {
 
 /* 기간 일정의 입고일 목록을 그 기간의 모든 날짜 칸에 똑같이 저장 */
 function subDeliveryLabel(s) {
+  if (s.label) return s.label;
   return Number(s.d.slice(5, 7)) + '/' + Number(s.d.slice(8)) + ' ' + SUB_PARTS().filter((x) => s.p.includes(x)).map((x) => subPartName(x)).join('·') + ' 입고';
 }
 /* 스티커를 누르면 그 아래에 작은 말풍선 (다시 누르거나 다른 곳을 누르면 닫힘) */
@@ -5817,12 +5815,24 @@ function buildSubStickerMap() {
   try {
     const gs = new Set();
     Object.keys(memos).forEach((k) => (memos[k] || []).forEach((it) => { if (it && it.groupId) gs.add(it.groupId); }));
-    gs.forEach((gid) => linkedDeliveriesOf(gid).forEach((s) => {
-      const id = 'L|' + s.key + '|' + s.idx; // 같은 입고 일정이 기간 두 개에 걸려도 스티커는 한 번만
+    gs.forEach((gid) => sameSiteItems(gid).forEach((o) => {
+      // 같은 현장 일정 중 스티커로 표시하기로 한 것만 (자재 입고는 기본 표시, 나머지는 골라서)
+      if (o.range || !o.it || o.it.groupId || o.it.contactOf || !rangeStickerOn(o.it)) return;
+      const id = 'L|' + o.k + '|' + o.i; // 같은 일정이 기간 두 개에 걸려도 스티커는 한 번만
       if (seen.has(id)) return;
       seen.add(id);
-      seen.add(gid + '|' + s.d); // 같은 날 직접 넣은 입고일은 겹치니 빼고
-      (SUB_STICKERS[s.d] = SUB_STICKERS[s.d] || []).push({ s, key: s.key, idx: s.idx });
+      seen.add(gid + '|' + o.k); // 같은 날 직접 넣은 입고일은 겹치니 빼고
+      let s;
+      if (isDeliveryEvent(o.it)) {
+        const t0 = o.it.title || firstLine(o.it.text) || '';
+        const parts = deliveryPartsOf(t0).map((n) => ({ '모듈': '🟦', '인버터': '📟', '구조물': '🔩', '저압반': '🎛️', '양중': '🏗️', '기타자재': '📦' })[n]).filter(Boolean);
+        s = { d: o.k, p: parts.length ? SUB_PARTS().filter((x) => parts.includes(x)) : ['📦'], m: contactSiteName(t0) };
+      } else {
+        const t0 = String(o.it.title || firstLine(o.it.text) || '');
+        const em = (t0.match(/^\p{Extended_Pictographic}\uFE0F?/u) || [''])[0];
+        s = { d: o.k, p: [], m: '', emoji: em || '📌', label: Number(o.k.slice(5, 7)) + '/' + Number(o.k.slice(8)) + ' ' + t0 };
+      }
+      (SUB_STICKERS[o.k] = SUB_STICKERS[o.k] || []).push({ s, key: o.k, idx: o.i });
     }));
   } catch (e) {}
   Object.keys(memos).forEach((k) => (memos[k] || []).forEach((it, i) => {
@@ -5836,6 +5846,8 @@ function buildSubStickerMap() {
     });
   }));
 }
+/* 같은 현장 일정을 달력에 스티커로 표시할지: 손으로 정한 게 있으면 그대로, 없으면 자재 입고만 표시 */
+function rangeStickerOn(it) { return it.rangeSticker !== undefined ? !!it.rangeSticker : isDeliveryEvent(it); }
 function SUB_PARTS() { return ['🟦', '📟', '🔩', '🎛️', '🏗️', '📦']; }
 function subPartName(x) { return { '🟦': '모듈', '📟': '인버터', '🔩': '구조물', '🎛️': '저압반', '🏗️': '양중', '📦': '기타자재' }[x] || ''; }
 function setGroupSubDeliveries(groupId, list, key, idx) {
@@ -7336,15 +7348,20 @@ function buildMemoItemCard(key, idx, refreshFn) {
         row.append(d, chip);
         chip.title = '누르면 달력에서 반짝';
         chip.addEventListener('click', (e) => { e.stopPropagation(); flashFrom(r.it); });
-        // 연관일정 → 일정 (이 기간과 연결 끊기). 업체연락 할일은 입고를 따라가니 버튼 없음
-        if (!r.self && !r.it.groupId && !r.it.contactOf) {
-          const ub = document.createElement('button');
-          ub.type = 'button';
-          ub.className = 'site-link-toggle';
-          ub.textContent = '일정으로';
-          ub.title = '이 기간의 연관일정에서 빼기 (색·트럭 표시도 원래대로)';
-          ub.addEventListener('click', (e) => { e.stopPropagation(); setLink(r.it, false); });
-          row.appendChild(ub);
+        // 달력 기간에 스티커로 표시할지 (졸린곰) - 자재 입고는 기본 표시, 나머지는 눌러서 켬
+        if (currentAccount === '1' && !r.self && !r.it.groupId && !r.it.contactOf) {
+          const on = rangeStickerOn(r.it);
+          const sb = document.createElement('button');
+          sb.type = 'button';
+          sb.className = 'site-link-toggle' + (on ? ' on' : '');
+          sb.textContent = on ? '스티커 ✓' : '스티커';
+          sb.title = on ? '달력 날짜에 스티커로 표시 중 (누르면 끔)' : '누르면 달력 날짜에 스티커로 표시';
+          sb.addEventListener('click', (e) => {
+            e.stopPropagation();
+            r.it.rangeSticker = !on;
+            saveMemos(); renderCalendar(); refreshMemoPopup(key, idx);
+          });
+          row.appendChild(sb);
         }
         box.appendChild(row);
       });
