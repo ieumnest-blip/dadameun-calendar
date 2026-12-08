@@ -874,6 +874,25 @@
   #stickerTip .tip-memo { font-weight: 800; font-size: 13.5px; margin-top: 2px; word-break: keep-all; }
   #stickerTip .tip-open { display: inline-block; margin-top: 5px; font-size: 11.5px; color: #9fd0ff; text-decoration: underline; cursor: pointer; }
   .sub-dlv-memo { font-weight: 700; color: #2b5f8f; }
+  /* 💬 자재 입고 톡 문구 */
+  .talk-box { margin-top: 10px; padding: 10px; border-radius: 12px; background: #fffbea; border: 1.5px solid #f0dc8c; }
+  .talk-head { display: flex; align-items: center; gap: 8px; font-weight: 800; color: #7a5a00; font-size: 14px; cursor: pointer; user-select: none; }
+  .talk-head span { flex: 1; }
+  .talk-body { margin-top: 8px; }
+  .talk-row { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+  .talk-row label { flex: 0 0 64px; font-size: 12px; font-weight: 700; color: #6b5a2a; }
+  .talk-row input { flex: 1; min-width: 0; box-sizing: border-box; border: 1px solid #e3d6a3; border-radius: 7px; padding: 5px 7px; font-size: 13px; font-family: inherit; background: #fff; }
+  .talk-row input.talk-t { flex: 0 1 90px; }
+  .talk-row .talk-hint { font-size: 11px; color: #9a8650; }
+  .talk-parts { display: flex; flex-wrap: wrap; gap: 4px; }
+  .talk-part { border: 1px solid #e3d6a3; background: #fff; border-radius: 999px; padding: 3px 9px; font-size: 12px; cursor: pointer; font-family: inherit; color: #8a7a50; }
+  .talk-part.on { background: #ffe08a; border-color: #e0b93a; color: #5a4200; font-weight: 800; }
+  .talk-btns { display: flex; gap: 6px; margin-top: 8px; }
+  .talk-btns button { flex: 1; border: 0; border-radius: 9px; padding: 7px 4px; font-weight: 800; font-size: 13px; cursor: pointer; font-family: inherit; background: #ffd95a; color: #4a3600; }
+  .talk-btns button.talk-chk { background: #c9e8ff; color: #0f4a75; }
+  .talk-btns button.talk-chg { background: #ffd0c4; color: #8a2a12; }
+  .talk-out { width: 100%; box-sizing: border-box; margin-top: 8px; border: 1px solid #e3d6a3; border-radius: 8px; padding: 7px; font-size: 13px; font-family: inherit; line-height: 1.5; background: #fff; resize: vertical; }
+  .talk-copied { font-size: 12px; color: #1d7a3a; font-weight: 800; margin-top: 4px; min-height: 16px; }
   .site-links { margin-top: 10px; padding: 10px; border-radius: 12px; background: #f6f4ff; border: 1.5px solid #d6cff5; }
   .site-links-head { display: flex; align-items: center; gap: 8px; font-weight: 800; color: #3b2a8f; margin-bottom: 6px; font-size: 14px; }
   .site-links-head span { flex: 1; min-width: 0; }
@@ -6366,6 +6385,177 @@ function updateDdayWidget() {
   }
 }
 
+/* ===== 💬 자재 입고 톡 문구 (자재 발주 / 확인 / 변경) - 졸린곰·고민곰 둘 다 =====
+   현장별 납품주소·수령인·연락처는 한 번 적으면 그 현장(같은 이름) 다른 입고 일정에도 자동으로 들어감.
+   납품날짜는 일정이 있는 날짜를 그대로 써서, 일정을 옮기면 문구도 새 날짜로 바뀜. */
+function talkInfoKey(acc) { return 'yearlyCalendarSiteTalkInfo_acc' + (acc || currentAccount); }
+function loadTalkInfo() { try { return JSON.parse(localStorage.getItem(talkInfoKey()) || '{}') || {}; } catch (e) { return {}; } }
+function saveTalkInfo(o) { localStorage.setItem(talkInfoKey(), JSON.stringify(o)); pushToCloud(); }
+// 제목 속 "오전 8시 30분" / "오후 2시" → "0830" / "1400" (없으면 '')
+function talkTimeFromTitle(t) {
+  const m = String(t || '').match(/(오전|오후)?\s*(\d{1,2})시(?:\s*(\d{1,2})분|\s*반)?/);
+  if (!m) return /협의중/.test(t || '') ? '협의중' : '';
+  let h = Number(m[2]);
+  const mi = m[3] ? Number(m[3]) : (/반/.test(m[0]) ? 30 : 0);
+  if (m[1] === '오후' && h < 12) h += 12;
+  if (m[1] === '오전' && h === 12) h = 0;
+  return pad(h) + pad(mi);
+}
+// "0830" → "오전 8시 30분", 숫자가 아니면 그대로
+function talkTimeText(v) {
+  const t = String(v || '').trim();
+  if (!t) return '';
+  if (!/^\d{3,4}$/.test(t) && !/^\d{1,2}:\d{2}$/.test(t)) return t;
+  const n = Number(t.replace(':', '').padStart(4, '0'));
+  const h = Math.floor(n / 100), mi = n % 100;
+  return (h < 12 ? '오전 ' : '오후 ') + (h % 12 === 0 ? 12 : h % 12) + '시' + (mi ? ' ' + mi + '분' : '');
+}
+const TALK_G1 = ['모듈', '구조물'];
+const TALK_G2 = ['인버터', '저압반', '기타자재', '양중'];
+function talkSiteName(item) {
+  return contactSiteName(item.title || firstLine(item.text)).replace(/\s*(오전|오후)?\s*\d{1,2}시.*$/, '').replace(/\s*협의중.*$/, '').trim();
+}
+function buildTalkMessage(kind, d) {
+  const heads = { order: ['자재 발주', '자재 발주 내역 전달'], check: ['자재 발주 확인', '자재 발주 내역 확인 요청'], change: ['자재 발주 변경', '자재 발주 변경내용 전달'] };
+  const [tag, tail] = heads[kind];
+  const g1 = TALK_G1.filter((p) => d.parts.includes(p)), g2 = TALK_G2.filter((p) => d.parts.includes(p));
+  const t1 = talkTimeText(d.t1), t2 = talkTimeText(d.t2);
+  const dt = keyToDate(d.date);
+  let when = dt.getFullYear() + '년 ' + (dt.getMonth() + 1) + '월 ' + dt.getDate() + '일 ' + ['일', '월', '화', '수', '목', '금', '토'][dt.getDay()] + '요일';
+  if (g1.length && g2.length) {
+    if (t1 === t2) when += t1 ? ' ' + t1 : '';
+    else when += ' (' + g1.join(' & ') + (t1 ? ' ' + t1 : '') + ' / ' + g2.join(' & ') + (t2 ? ' ' + t2 : '') + ')';
+  } else if (g1.length) when += t1 ? ' ' + t1 : '';
+  else if (g2.length) when += t2 ? ' ' + t2 : '';
+  else when += t1 ? ' ' + t1 : (t2 ? ' ' + t2 : '');
+  const name = (d.plant || '').trim();
+  return [
+    '[' + tag + '] ' + (name ? name + ' 현장 ' : '') + tail,
+    '발전소명 : ' + (name ? name + ' 태양광 발전소' : ''),
+    '납품주소 : ' + (d.addr || '').trim(),
+    '납품날짜 : ' + when,
+    '납품품목 : ' + [...g1, ...g2].join(', '),
+    '수령인 : ' + (d.who || '').trim(),
+    '연락처 : ' + (d.tel || '').trim()
+  ].join('\n');
+}
+function copyTalkText(text, outEl) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).then(() => true).catch(() => { outEl.select(); return document.execCommand('copy'); });
+    }
+  } catch (e) {}
+  outEl.focus(); outEl.select();
+  try { return Promise.resolve(document.execCommand('copy')); } catch (e) { return Promise.resolve(false); }
+}
+let talkBoxOpen = false;
+function buildTalkBox(key, item) {
+  const box = document.createElement('div');
+  box.className = 'talk-box';
+  const head = document.createElement('div');
+  head.className = 'talk-head';
+  head.innerHTML = '<span>💬 톡 문구 (발주 · 확인 · 변경)</span><b>' + (talkBoxOpen ? '▲' : '▼') + '</b>';
+  const body = document.createElement('div');
+  body.className = 'talk-body';
+  body.style.display = talkBoxOpen ? '' : 'none';
+  head.addEventListener('click', () => {
+    talkBoxOpen = !talkBoxOpen;
+    body.style.display = talkBoxOpen ? '' : 'none';
+    head.querySelector('b').textContent = talkBoxOpen ? '▲' : '▼';
+  });
+  box.append(head, body);
+
+  const siteKey = contactSiteBase(item.title || firstLine(item.text)) || talkSiteName(item);
+  const all = loadTalkInfo();
+  const info = all[siteKey] || {};
+  const tt = talkTimeFromTitle(item.title || item.text);
+  const st = item.talk || {};
+  const data = {
+    date: key,
+    plant: info.plant || talkSiteName(item),
+    addr: info.addr || '', who: info.who || '', tel: info.tel || '',
+    t1: st.t1 != null ? st.t1 : tt, t2: st.t2 != null ? st.t2 : tt,
+    parts: st.parts || deliveryPartsOf(item.title || '')
+  };
+  if (!data.parts.length) data.parts = ['모듈', '구조물', '인버터', '저압반', '기타자재'];
+
+  const saveSite = () => {
+    const o = loadTalkInfo();
+    o[siteKey] = { plant: data.plant, addr: data.addr, who: data.who, tel: data.tel };
+    saveTalkInfo(o);
+  };
+  const saveItem = () => {
+    const it = memos[key] && memos[key].find((x) => x === item);
+    if (!it) return;
+    it.talk = { t1: data.t1, t2: data.t2, parts: data.parts.slice() };
+    saveMemos();
+  };
+  const row = (label, field, ph, onSave, cls) => {
+    const r = document.createElement('div');
+    r.className = 'talk-row';
+    const l = document.createElement('label'); l.textContent = label;
+    const inp = document.createElement('input');
+    inp.type = 'text'; inp.value = data[field] || ''; inp.placeholder = ph;
+    if (cls) inp.className = cls;
+    inp.addEventListener('input', () => { data[field] = inp.value; });
+    inp.addEventListener('change', onSave);
+    r.append(l, inp);
+    body.appendChild(r);
+    return r;
+  };
+  row('발전소명', 'plant', '예: 규림3호', saveSite);
+  row('납품주소', 'addr', '현장 주소 (한 번 적으면 같은 현장에 계속 들어가요)', saveSite);
+  row('수령인', 'who', '예: 김인석 본부장', saveSite);
+  row('연락처', 'tel', '예: 010-0000-0000', saveSite);
+  const r1 = row('시간1', 't1', '0800', saveItem, 'talk-t');
+  r1.insertAdjacentHTML('beforeend', '<span class="talk-hint">모듈 · 구조물</span>');
+  const r2 = row('시간2', 't2', '0830', saveItem, 'talk-t');
+  r2.insertAdjacentHTML('beforeend', '<span class="talk-hint">인버터 · 저압반 · 기타</span>');
+
+  const pr = document.createElement('div');
+  pr.className = 'talk-row';
+  const pl = document.createElement('label'); pl.textContent = '납품품목';
+  const parts = document.createElement('div');
+  parts.className = 'talk-parts';
+  ['모듈', '구조물', '인버터', '저압반', '기타자재', '양중'].forEach((p) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'talk-part' + (data.parts.includes(p) ? ' on' : '');
+    b.textContent = p;
+    b.addEventListener('click', () => {
+      data.parts = data.parts.includes(p) ? data.parts.filter((x) => x !== p) : [...data.parts, p];
+      b.classList.toggle('on', data.parts.includes(p));
+      saveItem();
+    });
+    parts.appendChild(b);
+  });
+  pr.append(pl, parts);
+  body.appendChild(pr);
+
+  const btns = document.createElement('div');
+  btns.className = 'talk-btns';
+  const out = document.createElement('textarea');
+  out.className = 'talk-out';
+  out.rows = 7;
+  out.style.display = 'none';
+  const msg = document.createElement('div');
+  msg.className = 'talk-copied';
+  [['order', '📦 발주', ''], ['check', '✅ 확인', 'talk-chk'], ['change', '🔁 변경', 'talk-chg']].forEach(([kind, label, cls]) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = label; if (cls) b.className = cls;
+    b.addEventListener('click', () => {
+      document.activeElement && document.activeElement.blur && document.activeElement.blur();
+      out.value = buildTalkMessage(kind, data);
+      out.style.display = '';
+      copyTalkText(out.value, out).then((ok) => {
+        msg.textContent = ok === false ? '아래 글을 길게 눌러 복사해 주세요' : '📋 복사됐어요! 카톡에 붙여넣으세요';
+      });
+    });
+    btns.appendChild(b);
+  });
+  body.append(btns, out, msg);
+  return box;
+}
 function buildMemoItemCard(key, idx, refreshFn) {
   const item = memos[key][idx];
   const div = document.createElement('div');
@@ -7256,6 +7446,8 @@ function buildMemoItemCard(key, idx, refreshFn) {
       div.appendChild(box);
     }
   }
+  // 💬 자재 입고 일정이면 톡 문구 (발주·확인·변경) - 졸린곰·고민곰 둘 다
+  if (isDeliveryEvent(item)) div.appendChild(buildTalkBox(key, item));
   // 날짜 표시 방법을 이 일정만 따로 고르기 (기간 일정은 달력 숫자 표시와 상관없어서 제외)
   if (!item.groupId) {
     const markRow = document.createElement('div');
