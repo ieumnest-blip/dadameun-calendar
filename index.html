@@ -7651,6 +7651,7 @@ document.querySelectorAll('#colorSwatches .swatch').forEach((btn) => {
     document.querySelectorAll('#colorSwatches .swatch').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     selectedColor = btn.dataset.color || null;
+    syncTitlePreview();
   });
 });
 let selectedBgColor = null;
@@ -7673,6 +7674,7 @@ document.querySelectorAll('#bgColorSwatches .swatch').forEach((btn) => {
     document.querySelectorAll('#bgColorSwatches .swatch').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     selectedBgColor = btn.dataset.color || null;
+    syncTitlePreview();
   });
 });
 
@@ -7998,7 +8000,21 @@ function setQuickAddColors(color, bgColor) {
   });
   selectedColor = color || null;
   selectedBgColor = bgColor || null;
+  syncTitlePreview();
 }
+/* 일정 추가 창: 고른 글자색·배경색을 제목 칸에 바로 보여 줌 */
+function syncTitlePreview() {
+  const el = document.getElementById('memoTitle');
+  if (!el) return;
+  el.style.color = selectedColor || '';
+  el.style.backgroundColor = selectedBgColor || '';
+  el.style.fontWeight = (selectedColor || selectedBgColor) ? '700' : '';
+}
+// 색 버튼이 어디서 바뀌든(직접 누름·종류 선택·창 열 때 초기화) 제목 칸 색을 따라 바꿈
+['colorSwatches', 'bgColorSwatches'].forEach((id) => {
+  const box = document.getElementById(id);
+  if (box) new MutationObserver(() => syncTitlePreview()).observe(box, { subtree: true, attributes: true, attributeFilter: ['class'] });
+});
 let selectedEventCat = '';
 function resetEventCat() {
   selectedEventCat = '';
