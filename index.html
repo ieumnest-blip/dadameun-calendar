@@ -837,12 +837,13 @@
   /* 입고일 스티커: 날짜 숫자와 다음 날짜 숫자 사이 빈 공간에, 숫자를 가리키는 타원 말풍선 안에.
      날짜 숫자 줄 높이 안에만 있어서 위아래 일정을 가리지 않고, 공간이 좁으면 그림을 줄여서 맞춤(fitRangeStickers) */
   .range-sticker {
-    position: absolute; left: calc(100% + 1px); top: 50%; transform: translateY(-50%); z-index: 4;
-    display: inline-flex; align-items: center; white-space: nowrap; font-size: 14px; line-height: 1; cursor: pointer; color: initial;
-    padding: 3px 6px 4px 9px; height: 22px; box-sizing: border-box;
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 50' preserveAspectRatio='none'%3E%3Cellipse cx='57' cy='27' rx='40' ry='20' fill='%23eadfce'/%3E%3Cellipse cx='54' cy='24' rx='40' ry='20' fill='%23fff' stroke='%234a3b35' stroke-width='1.5' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M20,33 L2,47 L33,40' fill='%23fff' stroke='%234a3b35' stroke-width='1.5' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") no-repeat center / 100% 100%;
+    position: absolute; left: 100%; top: 50%; transform: translateY(-46%); z-index: 4;
+    display: inline-flex; align-items: center; white-space: nowrap; font-size: 16px; line-height: 1; cursor: pointer; color: initial;
+    padding: 2px 9px 4px 18px; height: 27px; box-sizing: border-box; /* 왼쪽은 꼬리 자리 */
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 50' preserveAspectRatio='none'%3E%3Cellipse cx='60' cy='27' rx='38' ry='20' fill='%23eadfce'/%3E%3Cellipse cx='58' cy='24' rx='38' ry='20' fill='%23fff' stroke='%235a4a43' stroke-width='1' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M23,17 Q11,22 1,30 Q13,32 25,31' fill='%23fff' stroke='%235a4a43' stroke-width='1' stroke-linejoin='round' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") no-repeat center / 100% 100%;
   }
   .range-sticker .mod-ico { margin: 0; }
+  .range-sticker .sticker-more { position: absolute; top: 1px; right: 3px; width: 5px; height: 5px; border-radius: 50%; background: #e0562b; }
   /* 확인일 점선 줄: 원래 일정과 확인 할일을 같은 줄에 두고 점선으로 이음 */
   .range-line.follow-line { display: grid; align-items: start; column-gap: 0; }
   .follow-line .follow-dash {
@@ -4922,6 +4923,7 @@ function buildMonthBlock(year, month) {
           const st = document.createElement('span');
           st.className = 'range-sticker';
           st.textContent = SUB_PARTS().filter((x) => subsHere.some((o) => o.s.p.includes(x))).join('');
+          st.dataset.icons = st.textContent;
           st.title = subsHere.map((o) => subDeliveryLabel(o.s) + (o.s.m ? ' - ' + o.s.m : '')).join('\n');
           st.addEventListener('click', (e) => { e.stopPropagation(); showStickerTip(st, subsHere); });
           ['mousedown', 'pointerdown', 'touchstart'].forEach((ev) => st.addEventListener(ev, (e) => e.stopPropagation(), { passive: true }));
@@ -5247,10 +5249,28 @@ function fitRangeStickers() {
     st.style.fontSize = '';
     const cellW = td.getBoundingClientRect().width, numW = dn.getBoundingClientRect().width;
     const avail = cellW - numW - 4; // 이 숫자 오른쪽 끝 ~ 다음 칸 숫자 왼쪽 끝
-    const n = Math.max(1, st.querySelectorAll('.mod-ico').length || Array.from(st.textContent.replace(/\uFE0F/g, '')).length);
-    const fs = Math.max(8, Math.min(14, (avail - 15) / n));
+    const n = Math.max(1, Array.from(String(st.dataset.icons || st.textContent).replace(/\uFE0F/g, '')).filter((c) => c.trim()).length);
+    // 칸이 좁아 그림이 너무 작아지면(10px 미만) 첫 그림만 보이고 나머지는 "+개수"로
+    const full = st.dataset.full || (st.dataset.full = st.dataset.icons || '');
+    const list = Array.from(full.replace(/\uFE0F/g, '')).filter((c) => c.trim());
+    let fs = Math.min(16, (avail - 27) / n);
+    const cut = fs < 10 && list.length > 1;
+    if (cut) {
+      // 좁은 칸(휴대폰): 첫 그림 하나만 (누르면 말풍선 설명에 다 나옴). 나머지가 있다는 표시로 오른쪽 위에 작은 점
+      st.textContent = list[0];
+      const more = document.createElement('span');
+      more.className = 'sticker-more';
+      more.title = '+' + (list.length - 1);
+      st.appendChild(more);
+    } else if (st.dataset.cut) st.textContent = full;
+    st.dataset.cut = cut ? '1' : '';
+    const padL = (cut || fs < 12) ? 12 : 18, padR = cut ? 5 : 9;
+    if (cut) fs = avail - padL - padR - 2;
+    fs = Math.max(9, Math.min(16, fs));
     st.style.fontSize = fs + 'px';
-    st.style.height = Math.max(16, Math.min(22, fs + 9)) + 'px';
+    st.style.height = Math.max(19, Math.min(27, fs + 11)) + 'px';
+    st.style.paddingRight = padR + 'px';
+    st.style.paddingLeft = padL + 'px';
   });
 }
 window.addEventListener('resize', () => requestAnimationFrame(fitRangeStickers));
