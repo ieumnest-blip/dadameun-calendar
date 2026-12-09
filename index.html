@@ -1357,6 +1357,7 @@
   .cat-btn[data-cat="사다리"] { background: #e4f2a6; color: #3f5200; border-color: #e4f2a6; }
   .cat-btn[data-cat="청구"] { background: #ffcfc7; color: #8c2412; border-color: #ffcfc7; }
   .cat-btn[data-cat="설치"] { background: #a8ece4; color: #0b4f48; border-color: #a8ece4; }
+  .cat-btn[data-cat="진단"] { background: #ddd6fb; color: #3b2b6b; border-color: #ddd6fb; }
   .cat-btn[data-cat="입금"] { background: #eadcc6; color: #5b3d1c; border-color: #eadcc6; }
   .cat-btn.other-acc { display: none; }
   /* 모듈 아이콘: 글자로는 🟦 로 저장되고, 화면에서만 작은 태양광 모듈 그림으로 보여줌
@@ -1375,6 +1376,10 @@
   /* 한전 설치 대표 그림 (🔌 대신): 파란 동그라미 + 노란 번개 / 사용전 검사 대표 그림 (⚡ 대신): 초록 방패 + 체크 + 번개 - 화면에서만 */
   .mod-ico.kepco-ico { width: 1em; height: 1em; vertical-align: -0.14em; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%231864ab' stroke='%230b3a6e' stroke-width='.8'/%3E%3Ccircle cx='12' cy='12' r='8.6' fill='none' stroke='%23a5d8ff' stroke-width='.9'/%3E%3Cpath d='M13.6 3.8L7.2 13.2h4.3l-1.4 7 6.7-9.8h-4.3z' fill='%23ffd43b' stroke='%238a5a00' stroke-width='.7' stroke-linejoin='round'/%3E%3C/svg%3E"); }
   .mod-ico.insp-ico { width: 1em; height: 1.05em; vertical-align: -0.16em; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.4l9 3.4v6.6c0 5.6-3.8 9.6-9 11.4C6.8 21 3 17 3 11.4V4.8z' fill='%232b8a3e' stroke='%23145a24' stroke-width='.8' stroke-linejoin='round'/%3E%3Cpath d='M12 3.6l6.8 2.6v5.2c0 4.4-2.8 7.6-6.8 9.1-4-1.5-6.8-4.7-6.8-9.1V6.2z' fill='%23d3f9d8'/%3E%3Cpath d='M7.6 12.2l3 3.1 5.8-6.4' fill='none' stroke='%232b8a3e' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M17.4 13.2l-2.6 4h1.7l-.6 3 2.8-4.1h-1.7z' fill='%23ffd43b' stroke='%238a5a00' stroke-width='.5' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  /* 정밀진단: 글자로는 🩺(정밀진단)·🔺(고압)·🔻(저압)로 저장, 화면에서만 그림 */
+  .mod-ico.diag-ico { width: 1.05em; height: 1.05em; vertical-align: -0.16em; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='3' y='2.6' width='13.4' height='17.6' rx='2' fill='%23ede9fb' stroke='%233b2b6b' stroke-width='.8'/%3E%3Crect x='6.6' y='1.4' width='6.2' height='2.8' rx='1' fill='%238f7ad6' stroke='%233b2b6b' stroke-width='.6'/%3E%3Cpath d='M5.4 9.4h3l1.2-2.6 1.8 5.2 1.2-2.6h2' fill='none' stroke='%23e64980' stroke-width='1.1' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='15.6' cy='15.6' r='4.4' fill='%23fff' stroke='%233b2b6b' stroke-width='1.3'/%3E%3Cpath d='M18.8 18.8l3.6 3.6' stroke='%233b2b6b' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M16.3 12.6l-2.2 3.4h1.6l-.6 2.6 2.4-3.6h-1.6z' fill='%23fcc419' stroke='%238a5a00' stroke-width='.45' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  .mod-ico.hv-ico { width: 0.95em; height: 0.95em; vertical-align: -0.12em; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='1.5' y='1.5' width='21' height='21' rx='5' fill='%23e03131' stroke='%238a1010' stroke-width='.9'/%3E%3Ctext x='12' y='17.6' text-anchor='middle' font-size='15' font-weight='900' font-family='Malgun Gothic,Apple SD Gothic Neo,Noto Sans KR,sans-serif' fill='%23fff'%3E%EA%B3%A0%3C/text%3E%3C/svg%3E"); }
+  .mod-ico.lvv-ico { width: 0.95em; height: 0.95em; vertical-align: -0.12em; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='1.5' y='1.5' width='21' height='21' rx='5' fill='%231971c2' stroke='%230b3a6e' stroke-width='.9'/%3E%3Ctext x='12' y='17.6' text-anchor='middle' font-size='15' font-weight='900' font-family='Malgun Gothic,Apple SD Gothic Neo,Noto Sans KR,sans-serif' fill='%23fff'%3E%EC%A0%80%3C/text%3E%3C/svg%3E"); }
   /* 한전 인입공사 아이콘: 글자로는 🪢 로 저장, 화면에서만 전봇대·케이블 드럼·건물 계량기 그림 */
   .mod-ico.drop-ico { width: 1.05em; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.2' y='2' width='2.6' height='17.5' rx='1.2' fill='%23c9ced4' stroke='%235c636b' stroke-width='.45'/%3E%3Crect x='.9' y='4' width='5.2' height='1.3' rx='.5' fill='%23aeb4bb' stroke='%235c636b' stroke-width='.4'/%3E%3Cpath d='M13.6 5.2h9v1.4h-9z' fill='%238e96a0' stroke='%234a5058' stroke-width='.4'/%3E%3Crect x='14.4' y='6.6' width='8.4' height='15' fill='%23fbf3e0' stroke='%238a7a5a' stroke-width='.45'/%3E%3Ccircle cx='17.6' cy='8.6' r='1.1' fill='%23e9ecef' stroke='%234a5058' stroke-width='.45'/%3E%3Crect x='15.9' y='11.6' width='3.6' height='5' rx='.6' fill='%23dee2e6' stroke='%234a5058' stroke-width='.45'/%3E%3Crect x='16.6' y='12.4' width='2.2' height='1.3' fill='%23495057'/%3E%3Cpath d='M17.7 16.6v4.8' stroke='%23868e96' stroke-width='.6'/%3E%3Cpath d='M5 4.6C9 9.5 13 10.5 16.6 8.6' fill='none' stroke='%231b1b1b' stroke-width='.85'/%3E%3Cpath d='M4.6 19.4C8 21 12 18.6 14.4 17.4' fill='none' stroke='%232b2b2b' stroke-width='.9'/%3E%3Ccircle cx='5.4' cy='18.8' r='3.4' fill='%23d9a55c' stroke='%237a5222' stroke-width='.45'/%3E%3Ccircle cx='5.4' cy='18.8' r='2.3' fill='%232b2b2b'/%3E%3Ccircle cx='5.4' cy='18.8' r='.8' fill='%23d9a55c'/%3E%3Cpath d='M2.6 22.6l2.8-3.8 2.8 3.8' fill='none' stroke='%236c737b' stroke-width='.55'/%3E%3Cpath d='M10.6 2.4l.6 1.8M12.4 2l-.2 1.9' stroke='%23f5b400' stroke-width='.9'/%3E%3C/g%3E%3C/svg%3E"); }
   .mod-ico.tr-ico { width: 1.05em; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3.2' width='3.6' height='19.6' rx='1.8' fill='%23c8b69c' stroke='%237d6a50' stroke-width='.45'/%3E%3Cpath d='M4 5v15M5.4 7v11' stroke='%23a8957a' stroke-width='.35'/%3E%3Crect x='2.8' y='10.6' width='4.4' height='1.4' rx='.3' fill='%23b9bcc0' stroke='%236c7077' stroke-width='.4'/%3E%3Cg fill='none' stroke='%232b2b2b' stroke-width='.55'%3E%3Cpath d='M6.2 8.6C5.6 5 7.5 3.6 9 4.6'/%3E%3Cpath d='M9.4 4.4C10 2.4 13 2.2 12.6 4.4'/%3E%3Cpath d='M12.6 4.6C13.4 2.4 16.6 2.6 15.8 4.6'/%3E%3Cpath d='M15.8 4.4C17.6 2.4 21 3.4 18.9 7.2'/%3E%3Cpath d='M13.8 18.4C13.6 20.6 11 21.4 8.8 20.4C8 20 7.6 19.4 7.9 18.9'/%3E%3Cpath d='M15 18.4C15 21 12 22 9.6 21'/%3E%3C/g%3E%3Cg fill='%238a3b22' stroke='%234a1a0b' stroke-width='.35'%3E%3Cpath d='M8.2 7.4v-.8l.3-.4-.3-.4v-.6l.3-.4-.3-.4c0-.5 1.8-.5 1.8 0l-.3.4.3.4v.6l-.3.4.3.4v.8z'/%3E%3Cpath d='M11.2 7.4v-.8l.3-.4-.3-.4v-.6l.3-.4-.3-.4c0-.5 1.8-.5 1.8 0l-.3.4.3.4v.6l-.3.4.3.4v.8z'/%3E%3Cpath d='M14.2 7.4v-.8l.3-.4-.3-.4v-.6l.3-.4-.3-.4c0-.5 1.8-.5 1.8 0l-.3.4.3.4v.6l-.3.4.3.4v.8z'/%3E%3C/g%3E%3Cpath d='M17.6 7.4V6.2c0-.5 1-.5 1 0v1.2z' fill='%23f2f2f2' stroke='%23777' stroke-width='.3'/%3E%3Cpath d='M18.1 6v-.8' stroke='%23999' stroke-width='.35'/%3E%3Crect x='7.3' y='7.3' width='12.5' height='2.6' rx='1' fill='%238e949c' stroke='%2341464d' stroke-width='.45'/%3E%3Crect x='7.6' y='9.6' width='11.9' height='8.6' rx='1.2' fill='%237c838b' stroke='%2341464d' stroke-width='.45'/%3E%3Cg fill='%239aa1a9' stroke='%2341464d' stroke-width='.3'%3E%3Crect x='6.6' y='10.3' width='1.2' height='6.9' rx='.5'/%3E%3Crect x='8' y='10.3' width='1.2' height='6.9' rx='.5'/%3E%3Crect x='13.6' y='10.3' width='1.1' height='6.9' rx='.5'/%3E%3Crect x='14.9' y='10.3' width='1.1' height='6.9' rx='.5'/%3E%3Crect x='16.2' y='10.3' width='1.1' height='6.9' rx='.5'/%3E%3Crect x='17.5' y='10.3' width='1.1' height='6.9' rx='.5'/%3E%3Crect x='18.8' y='10.3' width='1.1' height='6.9' rx='.5'/%3E%3C/g%3E%3Crect x='10.2' y='10.6' width='2.6' height='6.4' rx='.5' fill='%23b4bac1' stroke='%2341464d' stroke-width='.3'/%3E%3Cpath d='M8 7.9h11.3' stroke='%23d6dade' stroke-width='.4' opacity='.8'/%3E%3Crect x='6.3' y='18.6' width='3.8' height='1.6' rx='.8' fill='%239aa1a9' stroke='%2341464d' stroke-width='.35'/%3E%3C/g%3E%3C/svg%3E"); }
@@ -2906,6 +2911,7 @@
     <button type="button" class="cat-btn" data-cat="한전" data-acc="12">🤝 한전 미팅</button>
     <button type="button" class="cat-btn" data-cat="설치" data-acc="12">🔌 한전 설치</button>
     <button type="button" class="cat-btn" data-cat="검사" data-acc="12">⚡ 사용전 검사</button>
+    <button type="button" class="cat-btn" data-cat="진단" data-acc="12">🩺 정밀진단</button>
     <button type="button" class="cat-btn" data-cat="실측" data-acc="12">📐 현장 실측</button>
     <button type="button" class="cat-btn" data-cat="양중" data-acc="2">🏗️ 양중</button>
     <button type="button" class="cat-btn" data-cat="사다리" data-acc="12">🪜 사다리 설치</button>
@@ -2925,6 +2931,8 @@
     <button type="button" class="cat-part-btn" data-for="설치" data-part="🗼">🗼 전봇대</button>
     <button type="button" class="cat-part-btn" data-for="설치" data-part="🛢️">🛢️ 주상변압기</button>
     <button type="button" class="cat-part-btn" data-for="설치" data-part="🪢">🪢 인입공사</button>
+    <button type="button" class="cat-part-btn" data-for="진단" data-part="🔺">🔺 고압</button>
+    <button type="button" class="cat-part-btn" data-for="진단" data-part="🔻">🔻 저압</button>
   </div>
   <div class="input-row1 cat-time-row" id="catNumRow">
     <button type="button" class="cat-num-btn" data-num="1️⃣" data-name="계약금">1️⃣ 계약금</button>
@@ -4592,7 +4600,7 @@ function subDeliveryOrigins(obj) {
    같은 현장 = 공사·입고·모듈 같은 흔한 말과 날짜 숫자를 뺀 현장 이름끼리 첫 글자가 같고,
    (기간 시작 2주 전 ~ 기간 끝 날짜에 있는 일정만) 순서대로 같은 글자가 2개 이상 (예: 한빛2 ↔ 한빛케이에스이_2공장, 승림 ↔ 승림전자). 번호가 둘 다 있는데 다르면 다른 현장
    원래 색은 siteOrig 에 남겨 두고, 기간이 없어지면 되돌림. 손으로 색을 바꾼 일정은 건드리지 않음. */
-const SITE_COMMON = ['기타자재', '자재', '입고', '구조물', '공사', '착공', '완료', '준공', '모듈', '인버터', '저압반', '양중', '한전', '미팅', '사용전', '검사', '설치', '실측', '현장', '업체연락', '연락', '청구', '입금', '계약금', '중도금', '잔금', '사다리', '확인', '협의중', '오전', '오후'];
+const SITE_COMMON = ['기타자재', '자재', '입고', '구조물', '공사', '착공', '완료', '준공', '모듈', '인버터', '저압반', '양중', '한전', '미팅', '사용전', '검사', '설치', '정밀진단', '진단', '고압', '저압', '실측', '현장', '업체연락', '연락', '청구', '입금', '계약금', '중도금', '잔금', '사다리', '확인', '협의중', '오전', '오후'];
 function siteCore(s) {
   let x = String(s || '').replace(/\(주\)|㈜|주식회사|유한회사|\(유\)/g, ' ').replace(/^[^\p{L}\p{N}]+/u, '');
   x = x.split(/[\s,]+/).filter((w) => w && !/~/.test(w) && !/\d{3,}/.test(w) && !/^\d+시/.test(w)).join(' ');
@@ -6238,7 +6246,7 @@ let openColorPickerState = null; // { key, idx, field } - 색상 팔레트를 �
 const COLOR_PRESETS = ['', '#ffd23c', '#f4a83a', '#e06565', '#c2255c', '#5fbf7a', '#7a8b3f', '#a8d94f', '#4fd1c5', '#22c1c3', '#6ec3e8', '#3d8fc0', '#3b5bdb', '#5b4fc7', '#a880e0', '#b8a9e3', '#e07fb8', '#ff8c69', '#a67c52', '#8a95a0', '#4a4a4a', '#b5a642'];
 const EMOJI_PRESETS = ['⭐', '❗', '✅', '🎉', '📌', '🔥', '💡', '⚡', '📞', '🩷', '🤍', '🩵', '🤩', '💎', '🎯',
   // 일정 종류 버튼에 쓰는 아이콘들 (🟦 는 화면에서 모듈 그림으로 보임)
-  '📝', '🟦', '📟', '🔩', '🏗️', '👷', '🤝', '🔌', '🗼', '🛢️', '🪢', '📐', '🪜', '🧾', '💵'];
+  '📝', '🟦', '📟', '🔩', '🏗️', '👷', '🤝', '🔌', '🗼', '🛢️', '🪢', '🩺', '🔺', '🔻', '📐', '🪜', '🧾', '💵'];
 
 function setMemoMarkStyle(key, idx, style, icon) {
   const item = memos[key][idx];
@@ -7004,18 +7012,20 @@ function buildMemoItemCard(key, idx, refreshFn) {
     let partRow = null;
     const isKepcoInstall = !createdTitle && /^🔌/.test(origTitle) && /한전 설치/.test(origTitle);
     const isStartWork = !createdTitle && /^👷/.test(origTitle) && /착공/.test(origTitle);
-    if (!createdTitle && (isMaterialDelivery(item) || isKepcoInstall || isStartWork)) {
+    const isDiag = !createdTitle && /^🩺/.test(origTitle) && /정밀진단/.test(origTitle);
+    if (!createdTitle && (isMaterialDelivery(item) || isKepcoInstall || isStartWork || isDiag)) {
       partRow = document.createElement('div');
       partRow.className = 'input-row1 cat-time-row show memo-edit-part-row';
       partRow.style.flexWrap = 'wrap';
       partRow.style.justifyContent = 'center';
       partRow.style.gap = '6px';
-      const iconHead = isKepcoInstall || isStartWork;
+      const iconHead = isKepcoInstall || isStartWork || isDiag;
       const now = iconHead ? [] : deliveryPartsOf(origTitle);
       const head = (origTitle.match(/^[^\p{L}\p{N}(\[]*/u) || [''])[0];
       partRow._kepco = isKepcoInstall;
       partRow._start = isStartWork;
-      (isStartWork ? [['🔩', '구조물'], ['💡', '전기']] : isKepcoInstall ? [['🗼', '전봇대'], ['🛢️', '주상변압기'], ['🪢', '인입공사']] : [['🟦', '모듈'], ['📟', '인버터'], ['🔩', '구조물'], ['🎛️', '저압반'], ['🏗️', '양중'], ['📦', '기타자재']]).forEach(([ic, nm]) => {
+      partRow._diag = isDiag;
+      (isDiag ? [['🔺', '고압'], ['🔻', '저압']] : isStartWork ? [['🔩', '구조물'], ['💡', '전기']] : isKepcoInstall ? [['🗼', '전봇대'], ['🛢️', '주상변압기'], ['🪢', '인입공사']] : [['🟦', '모듈'], ['📟', '인버터'], ['🔩', '구조물'], ['🎛️', '저압반'], ['🏗️', '양중'], ['📦', '기타자재']]).forEach(([ic, nm]) => {
         const b = document.createElement('button');
         b.type = 'button';
         const on = iconHead ? head.includes(ic.replace('\uFE0F', '')) : now.includes(nm);
@@ -7075,7 +7085,10 @@ function buildMemoItemCard(key, idx, refreshFn) {
     if (editing.partRow) {
       // 고른 자재 그림으로 제목 앞을 다시 만듦: 🚚(그림들) 현장 자재 입고 …
       const icons = [...editing.partRow.querySelectorAll('.cat-part-btn.active')].map((b) => b.dataset.part);
-      if (editing.partRow._start) {
+      if (editing.partRow._diag) {
+        // 정밀진단: 🩺(고압·저압 그림) 현장 정밀진단 …
+        newTitle = '🩺' + ['🔺', '🔻'].filter((p) => icons.includes(p)).join('') + ' ' + newTitle.replace(/^[^\p{L}\p{N}(\[]+/u, '');
+      } else if (editing.partRow._start) {
         // 착공: 👷(구조물·전기 그림) 현장 착공 …
         newTitle = '👷' + ['🔩', '💡'].filter((p) => icons.includes(p)).join('') + ' ' + newTitle.replace(/^[^\p{L}\p{N}(\[]+/u, '');
       } else if (editing.partRow._kepco) {
@@ -8328,6 +8341,7 @@ const EVENT_CATS = {
   '한전': ['🤝', '한전 미팅', '#0f3a85', '#b8d4ff', true, '12'],
   '설치': ['🔌', '한전 설치', '#0b4f48', '#a8ece4', true, '12'],
   '검사': ['⚡', '사용전 검사', '#5c4300', '#ffe066', true, '12'],
+  '진단': ['🩺', '정밀진단', '#3b2b6b', '#ddd6fb', true, '12'],
   '실측': ['📐', '현장 실측', '#1b5524', '#b5e8b5', false, '12'],
   '양중': ['🏗️', '양중', '#2b3a4a', '#dde3ea', true, '2'],
   '사다리': ['🪜', '사다리 설치', '#3f5200', '#e4f2a6', true, '12'],
@@ -8341,11 +8355,11 @@ const EVENT_CATS = {
 (function moduleIconSwap() {
   // 🟦 → 모듈 그림, ①②③④ → 동그라미 없는 작은 색깔 숫자 (청구·입금 차수)
   // 1️⃣2️⃣3️⃣4️⃣ 숫자 이모지도 같은 색깔 숫자로 (달력 안에서만. 알림·위젯에서는 숫자 이모지 그대로)
-  const RE = /(🟦|🔩|📟|🎛\uFE0F?|🗼|🛢\uFE0F?|🪢|[①②③④]|[1-4]\uFE0F?\u20E3)/;
+  const RE = /(🩺|🔺|🔻|🟦|🔩|📟|🎛\uFE0F?|🗼|🛢\uFE0F?|🪢|[①②③④]|[1-4]\uFE0F?\u20E3)/;
   const NUM = { '①': '1', '②': '2', '③': '3', '④': '4' };
   const numOf = (t) => NUM[t] || t.charAt(0);
   // 🔌·⚡는 다른 곳에도 쓰는 그림이라, 한전 설치·사용전 검사 일정 글자에서만 바꿈
-  const RE_K = /(🔌|⚡\uFE0F?|🟦|🔩|📟|🎛\uFE0F?|🗼|🛢\uFE0F?|🪢|[①②③④]|[1-4]\uFE0F?\u20E3)/;
+  const RE_K = /(🔌|⚡\uFE0F?|🩺|🔺|🔻|🟦|🔩|📟|🎛\uFE0F?|🗼|🛢\uFE0F?|🪢|[①②③④]|[1-4]\uFE0F?\u20E3)/;
   const kepcoText = (v) => /🔌/.test(v) && (/한전/.test(v) || /🔌(🗼|🛢|🪢)/.test(v));
   const inspText = (v) => /⚡/.test(v) && /사용전/.test(v);
   const reFor = (v) => (kepcoText(v) || inspText(v)) ? RE_K : RE;
@@ -8371,7 +8385,7 @@ const EVENT_CATS = {
           frag.appendChild(document.createTextNode(t)); // 다른 일정의 🔌·⚡는 그대로
         } else if (i % 2) {
           const ico = document.createElement('span');
-          ico.className = t === '🔌' ? 'mod-ico kepco-ico' : t.startsWith('⚡') ? 'mod-ico insp-ico' : t === '🟦' ? 'mod-ico' : t === '🔩' ? 'mod-ico str-ico' : t === '📟' ? 'mod-ico inv-ico' : t.startsWith('🎛') ? 'mod-ico lv-ico' : t === '🗼' ? 'mod-ico pole-ico' : t.startsWith('🛢') ? 'mod-ico tr-ico' : t === '🪢' ? 'mod-ico drop-ico' : 'num-ico n' + numOf(t);
+          ico.className = t === '🩺' ? 'mod-ico diag-ico' : t === '🔺' ? 'mod-ico hv-ico' : t === '🔻' ? 'mod-ico lvv-ico' : t === '🔌' ? 'mod-ico kepco-ico' : t.startsWith('⚡') ? 'mod-ico insp-ico' : t === '🟦' ? 'mod-ico' : t === '🔩' ? 'mod-ico str-ico' : t === '📟' ? 'mod-ico inv-ico' : t.startsWith('🎛') ? 'mod-ico lv-ico' : t === '🗼' ? 'mod-ico pole-ico' : t.startsWith('🛢') ? 'mod-ico tr-ico' : t === '🪢' ? 'mod-ico drop-ico' : 'num-ico n' + numOf(t);
           if (t.startsWith('🎛')) ico.title = '저압반';
           if (t === '📟') ico.title = '인버터';
           if (t === '🟦') ico.title = '모듈';
@@ -8380,6 +8394,9 @@ const EVENT_CATS = {
           if (t.startsWith('🛢')) ico.title = '주상변압기';
           if (t === '🪢') ico.title = '인입공사';
           if (t === '🔌') ico.title = '한전 설치';
+          if (t === '🩺') ico.title = '정밀진단';
+          if (t === '🔺') ico.title = '고압';
+          if (t === '🔻') ico.title = '저압';
           if (t.startsWith('⚡')) ico.title = '사용전 검사';
           const inner = document.createElement('span');
           inner.textContent = t; // 글자는 그대로 남아서 고치거나 복사해도 유지
@@ -8466,7 +8483,7 @@ document.querySelectorAll('#catNumRow .cat-num-btn').forEach((btn) => {
 });
 /* 자재 입고·한전 미팅·사용전 검사를 고르면 시간 칸이 나옴 */
 let selectedParts = [];
-const showPartRow = () => selectedEventCat === '입고' || selectedEventCat === '설치' || selectedEventCat === '착공'; // 졸린곰·고민곰 둘 다 (자재 입고: 자재 / 한전 설치: 전봇대·주상변압기)
+const showPartRow = () => selectedEventCat === '입고' || selectedEventCat === '설치' || selectedEventCat === '착공' || selectedEventCat === '진단'; // 졸린곰·고민곰 둘 다 (자재 입고: 자재 / 한전 설치: 전봇대·주상변압기)
 document.querySelectorAll('#catPartRow .cat-part-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     const p = btn.dataset.part;
@@ -8554,10 +8571,10 @@ function parseCatTimeInput(raw) {
 }
 /* 수정할 때: 시간이 붙는 종류의 제목이면 [시간 뺀 제목, "HHMM"] 으로 나눔 (아니면 null)
    예전 "08:00" 모양도 알아봄 */
-const CAT_TIME_TITLE_RE = /^(.*(?:자재 입고|한전 미팅|한전 설치|사용전 검사|모듈 입고|인버터 입고|구조물 입고|사다리 설치|양중))(?: (오전|오후) (\d{1,2})시(?: (\d{1,2})분)?| (\d{1,2}):(\d{2})| (시간 협의중))?\s*$/;
+const CAT_TIME_TITLE_RE = /^(.*(?:자재 입고|한전 미팅|한전 설치|사용전 검사|정밀진단|모듈 입고|인버터 입고|구조물 입고|사다리 설치|양중))(?: (오전|오후) (\d{1,2})시(?: (\d{1,2})분)?| (\d{1,2}):(\d{2})| (시간 협의중))?\s*$/;
 function splitCatTimeTitle(title) {
   const m = CAT_TIME_TITLE_RE.exec(title || '');
-  if (!m || !/^(🚚|🤝|⚡|🏗️|🔌|📟|🟦|🪜|🔩)/.test(m[1])) return null;
+  if (!m || !/^(🚚|🤝|⚡|🏗️|🔌|📟|🟦|🪜|🔩|🩺)/.test(m[1])) return null;
   let hm = '';
   if (m[2]) {
     let h = Number(m[3]) % 12; if (m[2] === '오후') h += 12;
