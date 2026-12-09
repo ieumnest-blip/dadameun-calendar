@@ -2908,7 +2908,7 @@
 
     <button type="button" class="cat-btn" data-cat="입고" data-acc="12">🚚 자재 입고</button>
     <button type="button" class="cat-btn" data-cat="착공" data-acc="12">👷 착공</button>
-    <button type="button" class="cat-btn" data-cat="한전" data-acc="12">🤝 한전 미팅</button>
+    <button type="button" class="cat-btn" data-cat="한전" data-acc="12">🤝 한전</button>
     <button type="button" class="cat-btn" data-cat="설치" data-acc="12">🔌 한전</button>
     <button type="button" class="cat-btn" data-cat="검사" data-acc="12">⚡ 사용전 검사</button>
     <button type="button" class="cat-btn" data-cat="진단" data-acc="12">🩺 정밀진단</button>
@@ -3703,9 +3703,10 @@ function tidyContactTodosOnLoad() {
       if (!raw) return;
       const obj = JSON.parse(raw);
       try { convertSubDeliveriesToEvents(obj); } catch (e) {}
-      // '한전 설치' 일정 이름을 '한전'으로 (🔌 일정 제목만, 나머지는 그대로)
+      // '한전 설치'·'한전 미팅' 일정 이름을 '한전'으로 (🔌·🤝 일정 제목만, 나머지는 그대로)
       Object.keys(obj).forEach((k) => (obj[k] || []).forEach((it) => {
         if (it && typeof it.title === 'string' && /^🔌/.test(it.title) && /한전 설치/.test(it.title)) it.title = it.title.replace(/한전 설치/, '한전');
+        if (it && typeof it.title === 'string' && /^🤝/.test(it.title) && /한전 미팅/.test(it.title)) it.title = it.title.replace(/한전 미팅/, '한전');
       }));
       applySiteColors(obj, acc);
       reconcileContactTodos(obj, acc);
@@ -8342,7 +8343,7 @@ document.getElementById('quickAddBg').addEventListener('click', (e) => {
 const EVENT_CATS = {
   '입고': ['🚚', '자재 입고', '#7a3300', '#ffc98a', true, '12'],
   '착공': ['👷', '착공', '#6b1f5c', '#f6cdeb', false, '12'],
-  '한전': ['🤝', '한전 미팅', '#0f3a85', '#b8d4ff', true, '12'],
+  '한전': ['🤝', '한전', '#0f3a85', '#b8d4ff', true, '12'],
   '설치': ['🔌', '한전', '#0b4f48', '#a8ece4', true, '12'],
   '검사': ['⚡', '사용전 검사', '#5c4300', '#ffe066', true, '12'],
   '진단': ['🩺', '정밀진단', '#3b2b6b', '#ddd6fb', true, '12'],
