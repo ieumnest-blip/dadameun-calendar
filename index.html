@@ -833,6 +833,12 @@
     pointer-events: auto;
     cursor: pointer;
   }
+  /* 기간 막대 글자: 그 기간에서 가장 긴 토막에만 제목 전체(여러 줄 가능),
+     나머지 짧은 토막은 한 줄로 줄여서(…) 표시 → 토요일 하루 칸 등에서 달력이 세로로 길어지지 않음 */
+  .range-line.range-short .range-line-label {
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal;
+  }
+  .range-line.range-short.range-one .range-line-label { padding: 2px 3px; margin: 3px 2px 0; text-overflow: clip; }
   /* 기간 일정 입고일 스티커: 말풍선 아래 테두리에 반쯤 걸쳐서 그 날짜 칸 가운데에 붙음 */
   /* 입고 표시(졸린곰): 날짜 숫자 오른쪽 위에 작은 트럭 🚚 하나. 누르면 어떤 자재가 언제 들어오는지 설명이 뜸 */
   .range-sticker {
@@ -5276,6 +5282,10 @@ function buildMonthBlock(year, month) {
             wrap.style.width = (seg.length * 100) + '%';
             if (seg.startK === seg.item.start || seg.startCol === 0) wrap.classList.add('range-start');
             if (seg.endK === seg.item.end || seg.endCol === 6) wrap.classList.add('range-end');
+            if (!isMainRangeSeg(seg.item, seg.startK)) {
+              wrap.classList.add('range-short');
+              if (seg.length === 1) wrap.classList.add('range-one');
+            }
             const lineColor = seg.item.bgColor || seg.item.color || '#3d8fc0';
             const fillColor = seg.item.bgColor || '#fff';
             const textColor = seg.item.color || '#33546b';
@@ -5294,6 +5304,7 @@ function buildMonthBlock(year, month) {
             const todoPrefix = seg.item.todoState === 'hold' ? '⏸ ' : seg.item.todoState === 'cancel' ? '✕ ' : seg.item.done ? '☑ ' : '☐ ';
             label.textContent = seg.item.isTodo ? todoPrefix + (seg.item.title || firstLine(seg.item.text)) : (seg.item.title || firstLine(seg.item.text));
             if (todoTextClass(seg.item)) label.classList.add(todoTextClass(seg.item));
+            label.title = label.textContent;
             wrap.appendChild(label);
             // seg 변수는 이 forEach 반복이 진행되면서 계속 재사용/변경되므로, 길게 누르기가
             // 실제로 발동하는(나중) 시점에 엉뚱한 값을 읽지 않도록 지금 값을 따로 붙잡아둠.
@@ -8681,6 +8692,28 @@ function parseInlineRange(text) {
   return null;
 }
 
+/* 기간 일정을 주(일~토)별 토막으로 나눴을 때 가장 긴 토막(같으면 앞쪽)의 시작 날짜인지 확인.
+   가장 긴 토막에만 제목 전체를 보여주고, 나머지 토막은 한 줄로 줄임 */
+function isMainRangeSeg(item, segStartK) {
+  if (!item || !item.start || !item.end) return true;
+  const s = keyToDate(item.start), e = keyToDate(item.end);
+  if (!(s <= e)) return true;
+  let best = null, bestLen = 0;
+  let cur = new Date(s.getFullYear(), s.getMonth(), s.getDate());
+  let guard = 0;
+  while (cur <= e && guard++ < 400) {
+    const chunkStart = new Date(cur);
+    const weekEnd = new Date(cur); weekEnd.setDate(weekEnd.getDate() + (6 - weekEnd.getDay()));
+    const chunkEnd = weekEnd < e ? weekEnd : e;
+    const len = Math.round((chunkEnd - chunkStart) / 864e5) + 1;
+    if (len > bestLen) { bestLen = len; best = chunkStart; }
+    cur = new Date(chunkEnd); cur.setDate(cur.getDate() + 1);
+  }
+  if (!best) return true;
+  const sd = keyToDate(segStartK);
+  const bestEnd = new Date(best); bestEnd.setDate(bestEnd.getDate() + bestLen - 1);
+  return sd >= best && sd <= bestEnd;
+}
 function keyToDate(key) {
   const [y, m, d] = key.split('-').map(Number);
   return new Date(y, m - 1, d);
