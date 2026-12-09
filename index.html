@@ -4331,6 +4331,65 @@ function setupMemoColorBar(boxId, saveFn) {
   if (!box) return;
   memoColorBoxes.push({ box, saveFn });
   ensureMemoColorPopup();
+  keepCircleClosed(box);
+}
+/* 동그라미는 처음 고른 글자만큼만: 동그라미 끝에서 글을 쓰거나 엔터를 치면 동그라미 밖(뒤)에서 쓰이게 */
+function keepCircleClosed(box) {
+  if (!box || box._circleGuard) return;
+  box._circleGuard = true;
+  const caretCircleEnd = () => {
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount || !sel.isCollapsed) return null;
+    const r = sel.getRangeAt(0);
+    const node = r.startContainer;
+    const el = node.nodeType === 1 ? node : node.parentElement;
+    const circ = el && el.closest('.hand-circle');
+    if (!circ || !box.contains(circ)) return null;
+    // 커서가 동그라미 안 글자의 맨 끝인지
+    const after = document.createRange();
+    after.setStart(r.startContainer, r.startOffset);
+    after.setEnd(circ, circ.childNodes.length);
+    return after.toString().replace(/\u200B/g, '') === '' ? circ : null;
+  };
+  const moveOut = (circ) => {
+    let next = circ.nextSibling;
+    if (!next || next.nodeType !== 3) {
+      next = document.createTextNode('\u200B');
+      circ.parentNode.insertBefore(next, circ.nextSibling);
+    }
+    const sel = window.getSelection();
+    const r = document.createRange();
+    r.setStart(next, next.nodeValue.charAt(0) === '\u200B' ? 1 : 0);
+    r.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(r);
+  };
+  box.addEventListener('keydown', (e) => {
+    if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key !== 'Enter' && e.key.length !== 1) return;
+    const circ = caretCircleEnd();
+    if (circ) moveOut(circ);
+  }, true);
+  // 모바일 키보드·한글 입력은 keydown이 안 올 때가 있어서 beforeinput에서도
+  box.addEventListener('beforeinput', (e) => {
+    if (!/^insert/.test(e.inputType || '') || e.inputType === 'insertCompositionText') return;
+    const circ = caretCircleEnd();
+    if (circ) moveOut(circ);
+  }, true);
+  // 한글 입력은 글자 조합이 시작될 때 밖으로
+  box.addEventListener('compositionstart', () => {
+    const circ = caretCircleEnd();
+    if (circ) moveOut(circ);
+  }, true);
+  // 엔터로 줄이 나뉘면서 생긴 빈 동그라미는 지우기
+  box.addEventListener('input', () => {
+    box.querySelectorAll('.hand-circle').forEach((c) => {
+      if (!c.textContent.replace(/[\u200B\s]/g, '') && !c.querySelector('img')) {
+        while (c.firstChild) c.parentNode.insertBefore(c.firstChild, c);
+        c.remove();
+      }
+    });
+  });
 }
 
 loadFreeMemo(currentAccount);
