@@ -2909,7 +2909,7 @@
     <button type="button" class="cat-btn" data-cat="입고" data-acc="12">🚚 자재 입고</button>
     <button type="button" class="cat-btn" data-cat="착공" data-acc="12">👷 착공</button>
     <button type="button" class="cat-btn" data-cat="한전" data-acc="12">🤝 한전 미팅</button>
-    <button type="button" class="cat-btn" data-cat="설치" data-acc="12">🔌 한전 설치</button>
+    <button type="button" class="cat-btn" data-cat="설치" data-acc="12">🔌 한전</button>
     <button type="button" class="cat-btn" data-cat="검사" data-acc="12">⚡ 사용전 검사</button>
     <button type="button" class="cat-btn" data-cat="진단" data-acc="12">🩺 정밀진단</button>
     <button type="button" class="cat-btn" data-cat="실측" data-acc="12">📐 현장 실측</button>
@@ -3703,6 +3703,10 @@ function tidyContactTodosOnLoad() {
       if (!raw) return;
       const obj = JSON.parse(raw);
       try { convertSubDeliveriesToEvents(obj); } catch (e) {}
+      // '한전 설치' 일정 이름을 '한전'으로 (🔌 일정 제목만, 나머지는 그대로)
+      Object.keys(obj).forEach((k) => (obj[k] || []).forEach((it) => {
+        if (it && typeof it.title === 'string' && /^🔌/.test(it.title) && /한전 설치/.test(it.title)) it.title = it.title.replace(/한전 설치/, '한전');
+      }));
       applySiteColors(obj, acc);
       reconcileContactTodos(obj, acc);
       const out = JSON.stringify(obj);
@@ -7010,7 +7014,7 @@ function buildMemoItemCard(key, idx, refreshFn) {
     }
     // 자재 입고(예전 모듈·구조물·인버터 입고 포함)면 들어오는 자재를 다시 고를 수 있게
     let partRow = null;
-    const isKepcoInstall = !createdTitle && /^🔌/.test(origTitle) && /한전 설치/.test(origTitle);
+    const isKepcoInstall = !createdTitle && /^🔌/.test(origTitle) && /한전/.test(origTitle);
     const isStartWork = !createdTitle && /^👷/.test(origTitle) && /착공/.test(origTitle);
     const isDiag = !createdTitle && /^🩺/.test(origTitle) && /정밀진단/.test(origTitle);
     if (!createdTitle && (isMaterialDelivery(item) || isKepcoInstall || isStartWork || isDiag)) {
@@ -8339,7 +8343,7 @@ const EVENT_CATS = {
   '입고': ['🚚', '자재 입고', '#7a3300', '#ffc98a', true, '12'],
   '착공': ['👷', '착공', '#6b1f5c', '#f6cdeb', false, '12'],
   '한전': ['🤝', '한전 미팅', '#0f3a85', '#b8d4ff', true, '12'],
-  '설치': ['🔌', '한전 설치', '#0b4f48', '#a8ece4', true, '12'],
+  '설치': ['🔌', '한전', '#0b4f48', '#a8ece4', true, '12'],
   '검사': ['⚡', '사용전 검사', '#5c4300', '#ffe066', true, '12'],
   '진단': ['🩺', '정밀진단', '#3b2b6b', '#ddd6fb', true, '12'],
   '실측': ['📐', '현장 실측', '#1b5524', '#b5e8b5', false, '12'],
@@ -8393,7 +8397,7 @@ const EVENT_CATS = {
           if (t === '🗼') ico.title = '전봇대';
           if (t.startsWith('🛢')) ico.title = '주상변압기';
           if (t === '🪢') ico.title = '인입공사';
-          if (t === '🔌') ico.title = '한전 설치';
+          if (t === '🔌') ico.title = '한전';
           if (t === '🩺') ico.title = '정밀진단';
           if (t === '🔺') ico.title = '고압';
           if (t === '🔻') ico.title = '저압';
@@ -8571,7 +8575,7 @@ function parseCatTimeInput(raw) {
 }
 /* 수정할 때: 시간이 붙는 종류의 제목이면 [시간 뺀 제목, "HHMM"] 으로 나눔 (아니면 null)
    예전 "08:00" 모양도 알아봄 */
-const CAT_TIME_TITLE_RE = /^(.*(?:자재 입고|한전 미팅|한전 설치|사용전 검사|정밀진단|모듈 입고|인버터 입고|구조물 입고|사다리 설치|양중))(?: (오전|오후) (\d{1,2})시(?: (\d{1,2})분)?| (\d{1,2}):(\d{2})| (시간 협의중))?\s*$/;
+const CAT_TIME_TITLE_RE = /^(.*(?:자재 입고|한전 미팅|한전 설치|한전|사용전 검사|정밀진단|모듈 입고|인버터 입고|구조물 입고|사다리 설치|양중))(?: (오전|오후) (\d{1,2})시(?: (\d{1,2})분)?| (\d{1,2}):(\d{2})| (시간 협의중))?\s*$/;
 function splitCatTimeTitle(title) {
   const m = CAT_TIME_TITLE_RE.exec(title || '');
   if (!m || !/^(🚚|🤝|⚡|🏗️|🔌|📟|🟦|🪜|🔩|🩺)/.test(m[1])) return null;
