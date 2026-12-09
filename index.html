@@ -2891,6 +2891,7 @@
     <button type="button" class="cat-btn active" data-cat="">📝 기본</button>
 
     <button type="button" class="cat-btn" data-cat="입고" data-acc="12">🚚 자재 입고</button>
+    <button type="button" class="cat-btn" data-cat="착공" data-acc="12">👷 착공</button>
     <button type="button" class="cat-btn" data-cat="한전" data-acc="12">🤝 한전 미팅</button>
     <button type="button" class="cat-btn" data-cat="설치" data-acc="12">🔌 한전 설치</button>
     <button type="button" class="cat-btn" data-cat="검사" data-acc="12">⚡ 사용전 검사</button>
@@ -2908,6 +2909,8 @@
     <button type="button" class="cat-part-btn" data-for="입고" data-part="🎛️">🎛️ 저압반</button>
     <button type="button" class="cat-part-btn" data-for="입고" data-part="🏗️">🏗️ 양중</button>
     <button type="button" class="cat-part-btn" data-for="입고" data-part="📦">📦 기타자재</button>
+    <button type="button" class="cat-part-btn" data-for="착공" data-part="🔩">🔩 구조물</button>
+    <button type="button" class="cat-part-btn" data-for="착공" data-part="💡">💡 전기</button>
     <button type="button" class="cat-part-btn" data-for="설치" data-part="🗼">🗼 전봇대</button>
     <button type="button" class="cat-part-btn" data-for="설치" data-part="🛢️">🛢️ 주상변압기</button>
   </div>
@@ -2949,6 +2952,7 @@
     <button type="button" class="emoji-btn" data-emoji="📟">📟</button>
     <button type="button" class="emoji-btn" data-emoji="🔩">🔩</button>
     <button type="button" class="emoji-btn" data-emoji="🏗️">🏗️</button>
+    <button type="button" class="emoji-btn" data-emoji="👷">👷</button>
     <button type="button" class="emoji-btn" data-emoji="🤝">🤝</button>
     <button type="button" class="emoji-btn" data-emoji="📐">📐</button>
     <button type="button" class="emoji-btn" data-emoji="🪜">🪜</button>
@@ -6158,7 +6162,7 @@ let openColorPickerState = null; // { key, idx, field } - 색상 팔레트를 �
 const COLOR_PRESETS = ['', '#ffd23c', '#f4a83a', '#e06565', '#c2255c', '#5fbf7a', '#7a8b3f', '#a8d94f', '#4fd1c5', '#22c1c3', '#6ec3e8', '#3d8fc0', '#3b5bdb', '#5b4fc7', '#a880e0', '#b8a9e3', '#e07fb8', '#ff8c69', '#a67c52', '#8a95a0', '#4a4a4a', '#b5a642'];
 const EMOJI_PRESETS = ['⭐', '❗', '✅', '🎉', '📌', '🔥', '💡', '⚡', '📞', '🩷', '🤍', '🩵', '🤩', '💎', '🎯',
   // 일정 종류 버튼에 쓰는 아이콘들 (🟦 는 화면에서 모듈 그림으로 보임)
-  '📝', '🟦', '📟', '🔩', '🏗️', '🤝', '🔌', '🗼', '🛢️', '📐', '🪜', '🧾', '💵'];
+  '📝', '🟦', '📟', '🔩', '🏗️', '👷', '🤝', '🔌', '🗼', '🛢️', '📐', '🪜', '🧾', '💵'];
 
 function setMemoMarkStyle(key, idx, style, icon) {
   const item = memos[key][idx];
@@ -6923,19 +6927,22 @@ function buildMemoItemCard(key, idx, refreshFn) {
     // 자재 입고(예전 모듈·구조물·인버터 입고 포함)면 들어오는 자재를 다시 고를 수 있게
     let partRow = null;
     const isKepcoInstall = !createdTitle && /^🔌/.test(origTitle) && /한전 설치/.test(origTitle);
-    if (!createdTitle && (isMaterialDelivery(item) || isKepcoInstall)) {
+    const isStartWork = !createdTitle && /^👷/.test(origTitle) && /착공/.test(origTitle);
+    if (!createdTitle && (isMaterialDelivery(item) || isKepcoInstall || isStartWork)) {
       partRow = document.createElement('div');
       partRow.className = 'input-row1 cat-time-row show memo-edit-part-row';
       partRow.style.flexWrap = 'wrap';
       partRow.style.justifyContent = 'center';
       partRow.style.gap = '6px';
-      const now = isKepcoInstall ? [] : deliveryPartsOf(origTitle);
+      const iconHead = isKepcoInstall || isStartWork;
+      const now = iconHead ? [] : deliveryPartsOf(origTitle);
       const head = (origTitle.match(/^[^\p{L}\p{N}(\[]*/u) || [''])[0];
       partRow._kepco = isKepcoInstall;
-      (isKepcoInstall ? [['🗼', '전봇대'], ['🛢️', '주상변압기']] : [['🟦', '모듈'], ['📟', '인버터'], ['🔩', '구조물'], ['🎛️', '저압반'], ['🏗️', '양중'], ['📦', '기타자재']]).forEach(([ic, nm]) => {
+      partRow._start = isStartWork;
+      (isStartWork ? [['🔩', '구조물'], ['💡', '전기']] : isKepcoInstall ? [['🗼', '전봇대'], ['🛢️', '주상변압기']] : [['🟦', '모듈'], ['📟', '인버터'], ['🔩', '구조물'], ['🎛️', '저압반'], ['🏗️', '양중'], ['📦', '기타자재']]).forEach(([ic, nm]) => {
         const b = document.createElement('button');
         b.type = 'button';
-        const on = isKepcoInstall ? head.includes(ic.replace('\uFE0F', '')) : now.includes(nm);
+        const on = iconHead ? head.includes(ic.replace('\uFE0F', '')) : now.includes(nm);
         b.className = 'cat-part-btn' + (on ? ' active' : '');
         b.dataset.part = ic;
         b.textContent = ic + ' ' + nm;
@@ -6992,7 +6999,10 @@ function buildMemoItemCard(key, idx, refreshFn) {
     if (editing.partRow) {
       // 고른 자재 그림으로 제목 앞을 다시 만듦: 🚚(그림들) 현장 자재 입고 …
       const icons = [...editing.partRow.querySelectorAll('.cat-part-btn.active')].map((b) => b.dataset.part);
-      if (editing.partRow._kepco) {
+      if (editing.partRow._start) {
+        // 착공: 👷(구조물·전기 그림) 현장 착공 …
+        newTitle = '👷' + ['🔩', '💡'].filter((p) => icons.includes(p)).join('') + ' ' + newTitle.replace(/^[^\p{L}\p{N}(\[]+/u, '');
+      } else if (editing.partRow._kepco) {
         // 한전 설치: 🔌(전봇대·주상변압기 그림) 현장 한전 설치 …
         newTitle = '🔌' + ['🗼', '🛢️'].filter((p) => icons.includes(p)).join('') + ' ' + newTitle.replace(/^[^\p{L}\p{N}(\[]+/u, '');
       } else {
@@ -8238,6 +8248,7 @@ document.getElementById('quickAddBg').addEventListener('click', (e) => {
 // [이모지, 종류 이름, 글자색, 배경색, 시간 칸 있음, 탭(1 졸린곰 / 2 고민곰)] - 글자와 배경 대비 6:1 이상
 const EVENT_CATS = {
   '입고': ['🚚', '자재 입고', '#7a3300', '#ffc98a', true, '12'],
+  '착공': ['👷', '착공', '#6b1f5c', '#f6cdeb', false, '12'],
   '한전': ['🤝', '한전 미팅', '#0f3a85', '#b8d4ff', true, '12'],
   '설치': ['🔌', '한전 설치', '#0b4f48', '#a8ece4', true, '12'],
   '검사': ['⚡', '사용전 검사', '#5c4300', '#ffe066', true, '12'],
@@ -8368,18 +8379,18 @@ document.querySelectorAll('#catNumRow .cat-num-btn').forEach((btn) => {
 });
 /* 자재 입고·한전 미팅·사용전 검사를 고르면 시간 칸이 나옴 */
 let selectedParts = [];
-const showPartRow = () => selectedEventCat === '입고' || selectedEventCat === '설치'; // 졸린곰·고민곰 둘 다 (자재 입고: 자재 / 한전 설치: 전봇대·주상변압기)
+const showPartRow = () => selectedEventCat === '입고' || selectedEventCat === '설치' || selectedEventCat === '착공'; // 졸린곰·고민곰 둘 다 (자재 입고: 자재 / 한전 설치: 전봇대·주상변압기)
 document.querySelectorAll('#catPartRow .cat-part-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     const p = btn.dataset.part;
     selectedParts = selectedParts.includes(p) ? selectedParts.filter((x) => x !== p) : [...selectedParts, p];
-    btn.classList.toggle('active', selectedParts.includes(p));
+    document.querySelectorAll('#catPartRow .cat-part-btn[data-part="' + p + '"]').forEach((b) => b.classList.toggle('active', selectedParts.includes(p)));
   });
 });
 function showCatTimeRow() {
   document.getElementById('catPartRow').classList.toggle('show', showPartRow());
   // 고른 종류에 맞는 버튼만 보이고, 종류가 바뀌면 고른 것은 지움
-  selectedParts = selectedParts.filter((p) => { const b = document.querySelector('#catPartRow .cat-part-btn[data-part="' + p + '"]'); return b && b.dataset.for === selectedEventCat; });
+  selectedParts = selectedParts.filter((p) => !!document.querySelector('#catPartRow .cat-part-btn[data-for="' + selectedEventCat + '"][data-part="' + p + '"]'));
   document.querySelectorAll('#catPartRow .cat-part-btn').forEach((b) => {
     b.classList.toggle('part-hide', b.dataset.for !== selectedEventCat);
     b.classList.toggle('active', selectedParts.includes(b.dataset.part));
@@ -8416,7 +8427,7 @@ function applyEventCat(title, time) {
   let icon = cat[0], name = cat[1];
   // 졸린곰 자재 입고: 고른 자재 그림을 🚚 옆에 (버튼 순서대로) 예: 🚚🟦📟 진진 자재 입고
   if (showPartRow() && selectedParts.length) {
-    const order = [...document.querySelectorAll('#catPartRow .cat-part-btn')].map((b) => b.dataset.part);
+    const order = [...document.querySelectorAll('#catPartRow .cat-part-btn[data-for="' + selectedEventCat + '"]')].map((b) => b.dataset.part);
     icon += order.filter((p) => selectedParts.includes(p)).join('');
   }
   if (isMoneyCat(selectedEventCat) && selectedCatNum) {
