@@ -6464,7 +6464,7 @@ function buildTalkMessage(kind, d) {
   else when += t1 ? ' ' + t1 : (t2 ? ' ' + t2 : '');
   const name = (d.plant || '').trim();
   return [
-    '[' + tag + '] ' + (name ? name + ' 현장 ' : '') + tail,
+    '[' + tag + '] ' + '현장 ' + tail,
     '발전소명 : ' + (name ? name + ' 태양광 발전소' : ''),
     '납품주소 : ' + (d.addr || '').trim(),
     '납품날짜 : ' + when,
