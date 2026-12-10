@@ -1031,13 +1031,11 @@
   /* 하루 일정 (두 탭): 기본 한 줄(기간 막대 상자와 같은 높이), 일정마다 끌어서 줄 수 조절(--lines), 마우스 올리면 전체 */
   #calendarWrap.one-line .memo-preview { position: relative; }
   #calendarWrap.one-line .memo-preview .mp-clamp { display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines, 1); line-clamp: var(--lines, 1); overflow: hidden; white-space: normal; text-overflow: ellipsis; overflow-wrap: anywhere; }
-  #calendarWrap.one-line .memo-preview.todo-preview { flex-wrap: nowrap; }
   #calendarWrap.one-line .memo-preview.todo-preview span.mp-clamp { flex: 1 1 auto; }
   #calendarWrap.one-line .memo-preview .mp-grip { position: absolute; left: 0; right: 0; bottom: -2px; height: 6px; cursor: ns-resize; touch-action: none; z-index: 3; }
   #calendarWrap.one-line .memo-preview:hover .mp-grip::after, #calendarWrap.one-line .memo-preview .mp-grip.dragging::after { content: ''; position: absolute; left: 50%; bottom: 2px; width: 18px; margin-left: -9px; height: 2px; border-radius: 1px; background: rgba(51,84,107,.45); }
   @media (hover: none) { #calendarWrap.one-line .memo-preview .mp-grip { display: none; } }
-  .memo-preview.mp-float { z-index: 9000; pointer-events: none; box-shadow: 0 4px 14px rgba(0,0,0,.22); }
-  .memo-preview.mp-float .mp-txt, .memo-preview.mp-float span { display: inline; -webkit-line-clamp: unset; overflow: visible; white-space: normal; }
+  #calendarWrap.one-line .memo-preview:hover .mp-clamp { display: block !important; -webkit-line-clamp: unset; line-clamp: unset; overflow: visible; }
   .memo-preview.todo-preview {
     display: flex;
     flex-wrap: wrap; /* 좁은 칸에서는 체크박스 밑으로 글자가 내려가게 함 */
@@ -9545,7 +9543,7 @@ document.getElementById('nextMonth').addEventListener('click', () => {
 /* ===== 하루 일정 높이 (두 탭) =====
    달력의 하루 일정은 기본으로 글자 전체가 보임.
    - 일정 아래 끝을 마우스로 위아래로 끌면 그 일정만 보이는 줄 수를 줄일 수 있음 (넘치는 글자는 …, 두 번 누르면 다시 전체)
-   - 접힌 일정에 마우스를 갖다 대면 글자 전체가 위에 펼쳐져 보임 (자리는 그대로라 다른 일정이 밀리지 않음)
+   - 접힌 일정에 마우스를 갖다 대면 그 자리에서 늘어나 글자 전체가 보임
      줄 수는 그 일정에 저장(calLines)돼서 다른 기기에서도 같게 보임 */
 function applyOneLineView() {
   const wrap = document.getElementById('calendarWrap');
@@ -9587,26 +9585,7 @@ function markOneLineExpandable() {
     // 기본은 글자 전체가 보이고, 끌어서 줄 수를 정한 일정(calLines)만 그 줄 수로 접어서 보임
     const n = Math.max(1, Math.min(30, Number(it && it.calLines) || 0));
     if (it && it.calLines) { txt.classList.add('mp-clamp'); txt.style.setProperty('--lines', n); }
-    // 마우스 올리면 전체 글자를 위에 띄워서 보여 줌
-    prow.addEventListener('mouseenter', () => {
-      if (prow._dragging || !txt.classList.contains('mp-clamp')) return;
-      if (txt.scrollHeight <= txt.clientHeight + 1) return;
-      hideDayItemFloat();
-      const r = prow.getBoundingClientRect();
-      const f = prow.cloneNode(true);
-      f.id = 'dayItemFloat';
-      f.classList.add('mp-float');
-      f.querySelectorAll('.mp-grip').forEach((g) => g.remove());
-      const ft = f.querySelector('.mp-clamp');
-      if (ft) ft.classList.remove('mp-clamp');
-      f.style.position = 'fixed';
-      f.style.left = r.left + 'px';
-      f.style.top = r.top + 'px';
-      f.style.width = r.width + 'px';
-      f.style.margin = '0';
-      document.body.appendChild(f);
-    });
-    prow.addEventListener('mouseleave', hideDayItemFloat);
+    // 마우스 올리면 그 자리에서 그대로 늘어나서 글자 전체가 보임 (CSS :hover)
     // 아래 끝 손잡이: 끌어서 보이는 줄 수 조절
     const g = document.createElement('div');
     g.className = 'mp-grip';
