@@ -4937,7 +4937,8 @@ function sameCharCount(a, b) { // 순서대로 같은 글자 수 (가장 긴 공
   }
   return prev[n];
 }
-const SITE_LEAD_DAYS = 14; // 기간 시작 2주 전부터 같은 현장으로 봄 (예: 11/27 입고 → 12/1 착공)
+const SITE_LEAD_DAYS = 28; // 기간 시작 4주 전부터 같은 현장으로 봄 (예: 11/27 입고 → 12/1 착공)
+const SITE_TAIL_DAYS = 28; // 기간 끝나고 4주 뒤까지도 같은 현장으로 봄 (하루 일정 색 맞춤)
 function siteRangesOf(obj) {
   const ranges = new Map();
   Object.keys(obj).forEach((k) => (obj[k] || []).forEach((it) => {
@@ -4945,7 +4946,8 @@ function siteRangesOf(obj) {
     const core = siteCore(it.title || firstLine(it.text));
     if (core.length < 2) return;
     const d = keyToDate(it.start); d.setDate(d.getDate() - SITE_LEAD_DAYS);
-    ranges.set(it.groupId, { gid: it.groupId, start: it.start, from: keyOf(d.getFullYear(), d.getMonth(), d.getDate()), end: it.end, color: it.color, bg: it.bgColor, core, item: it });
+    const t2 = keyToDate(it.end); t2.setDate(t2.getDate() + SITE_TAIL_DAYS);
+    ranges.set(it.groupId, { gid: it.groupId, start: it.start, from: keyOf(d.getFullYear(), d.getMonth(), d.getDate()), end: it.end, to: keyOf(t2.getFullYear(), t2.getMonth(), t2.getDate()), color: it.color, bg: it.bgColor, core, item: it });
   }));
   return Array.from(ranges.values());
 }
@@ -4970,7 +4972,7 @@ function siteRangeFor(k, it, rl) {
   const core = itemSiteCore(it);
   let r = null, best = 1;
   if (core) rl.forEach((x) => {
-    if (k < x.from || k > x.end || x.core[0] !== core[0]) return;
+    if (k < x.from || k > (x.to || x.end) || x.core[0] !== core[0]) return;
     // 둘 다 숫자(공장·동 번호)가 있는데 서로 다르면 다른 현장 (한빛2 ↔ 한빛케이에스이_1공장)
     const dx = x.core.match(/\d+/g), dc = core.match(/\d+/g);
     if (dx && dc && !dx.some((d) => dc.includes(d))) return;
