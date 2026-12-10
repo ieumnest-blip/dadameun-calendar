@@ -2361,11 +2361,14 @@
   .site-status .ss-grp-ico { position: absolute; left: 25%; top: 50%; transform: translate(-50%, -62%); font-size: 15px; line-height: 1; z-index: 1; }
   .site-status .ss-arrow { display: block; position: relative; height: 18px; margin: 0 25%; }
   .site-status .ss-arrow::before { content: ''; position: absolute; left: 10px; right: 5px; top: 50%; height: 2px; margin-top: -1px; background: #8aa0b0; border-radius: 1px; }
-  .site-status .ss-arrow::after { content: ''; position: absolute; right: -1px; top: 50%; margin-top: -5px; border-left: 7px solid #8aa0b0; border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
+  .site-status .ss-arrow::after { content: ''; position: absolute; right: 7px; top: 50%; margin-top: -5px; border-left: 7px solid #8aa0b0; border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
+  .site-status .ss-arrow::before { right: 12px !important; }
+  /* 화살표 끝(완료 칸 위)에 결승 깃발 */
+  .site-status .ss-finish { position: absolute; right: -6px; top: 50%; transform: translateY(-55%); font-size: 13px; line-height: 1; }
   .site-status .ss-table th.ss-sub { padding-top: 2px; font-weight: 600; }
   .site-status .ss-table th, .site-status .ss-table td { overflow: hidden; }
   .site-status .ss-col-grip { position: absolute; top: 0; right: -3px; width: 8px; height: 100%; cursor: col-resize; touch-action: none; z-index: 2; }
-  .site-status .ss-col-grip::after { content: ''; position: absolute; top: 20%; bottom: 20%; left: 3px; width: 2px; border-radius: 1px; background: #d5e0e8; }
+  .site-status .ss-col-grip::after { content: ''; position: absolute; top: 20%; bottom: 20%; left: 3px; width: 2px; border-radius: 1px; background: transparent; } /* 평소엔 안 보이고, 마우스 올릴 때만 */
   .site-status .ss-col-grip:hover::after, .site-status .ss-col-grip.dragging::after { background: #3d8fc0; }
   #siteStatusWrap .memo-freebox-title { display: flex; align-items: center; gap: 6px; padding-right: 26px; font-size: 16px; white-space: nowrap; }
   #siteStatusWrap .ss-sort { margin-left: auto; font-family: inherit; font-size: 12px; font-weight: 400; color: #33546b; border: 1px solid #c7d6de; border-radius: 6px; padding: 2px 4px; height: auto; min-height: 24px; line-height: 1.4; box-sizing: border-box; background: #fff; max-width: 60%; min-width: 0; }
@@ -4207,6 +4210,7 @@ function renderSiteStatus() {
       th.title = tip;
       const ic = document.createElement('span'); ic.className = 'ss-grp-ico'; ic.textContent = ico;
       const ar = document.createElement('span'); ar.className = 'ss-arrow';
+      const fin = document.createElement('span'); fin.className = 'ss-finish'; fin.textContent = '🏁'; ar.appendChild(fin);
       th.append(ic, ar);
       mkGrip(th, gi);
       htr.appendChild(th);
