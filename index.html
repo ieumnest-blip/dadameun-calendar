@@ -1027,6 +1027,12 @@
   .todo-state-bar button.active[data-state="cancel"] { background: #e06565; border-color: #e06565; color: #fff; }
   /* 일정을 입력한 날짜 (작게) */
   .item-created-date { display: block; margin-top: 3px; font-size: 11px; color: #9fb3c0; font-weight: 400; font-style: normal; }
+  /* 졸린곰 "한 줄 보기": 하루 일정 글자를 한 줄로 줄이고 넘치는 건 … (누르면 전체 내용은 그대로 보임) */
+  #calendarWrap.one-line .memo-preview { white-space: nowrap !important; overflow-x: clip; overflow-y: visible; text-overflow: ellipsis; }
+  #calendarWrap.one-line .memo-preview.todo-preview { flex-wrap: nowrap; }
+  #calendarWrap.one-line .memo-preview.todo-preview span { flex: 1 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #calendarWrap.one-line .memo-preview .mod-ico.duck-ico, #calendarWrap.one-line .memo-preview.basic-ev .basic-duck { right: 0; }
+  #oneLineBtn.on { background: #33546b; color: #fff; }
   .memo-preview.todo-preview {
     display: flex;
     flex-wrap: wrap; /* 좁은 칸에서는 체크박스 밑으로 글자가 내려가게 함 */
@@ -2849,6 +2855,7 @@
       <button class="lock-btn" id="markStyleBtn" title="일정 있는 날짜 표시 방법 고르기">⭕</button>
       <button class="lock-btn" id="excelImportBtn" title="입고일정 붙여넣기 / 엑셀로 일정 넣기">📥</button>
       <input type="file" id="excelImportInput" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" style="display:none;">
+      <button class="lock-btn" id="oneLineBtn" title="일정 글자를 한 줄만 보기 / 전체 보기" style="display:none;">↕ 한 줄</button>
       <button class="view-toggle" id="toggleView">전체보기</button>
       <button class="lock-btn" id="lockBtn" title="로그아웃">🚪 로그아웃</button>
     </div>
@@ -3983,6 +3990,7 @@ function updateQuoteMemoVisibility(acc) {
   show('checkMemoWrap', true);
   show('installMemoWrap', acc === '1');
   show('siteStatusWrap', acc === '1');
+  if (typeof applyOneLineView === 'function') { try { applyOneLineView(); } catch (e) { /* 처음 불러올 때 */ } }
   setTimeout(() => { try { renderSiteStatus(); } catch (e) { /* 처음 불러올 때는 달력 그릴 때 다시 그림 */ } }, 0);
 }
 
@@ -9530,6 +9538,28 @@ document.getElementById('nextMonth').addEventListener('click', () => {
   }
 });
 
+/* ===== 졸린곰: 일정 글자 한 줄 보기 / 전체 보기 (이 기기에 기억) ===== */
+const ONE_LINE_KEY = 'dadameunOneLineView';
+function applyOneLineView() {
+  const btn = document.getElementById('oneLineBtn');
+  const wrap = document.getElementById('calendarWrap');
+  const isAcc1 = currentAccount === '1';
+  const on = isAcc1 && localStorage.getItem(ONE_LINE_KEY) === '1';
+  if (btn) {
+    btn.style.display = isAcc1 ? '' : 'none';
+    btn.classList.toggle('on', on);
+    btn.textContent = on ? '↕ 전체' : '↕ 한 줄';
+    btn.title = on ? '지금: 한 줄 보기 → 눌러서 일정 글자 전체 보기' : '지금: 전체 보기 → 눌러서 일정 글자 한 줄만 보기';
+  }
+  if (wrap) wrap.classList.toggle('one-line', on);
+}
+document.getElementById('oneLineBtn').addEventListener('click', () => {
+  const on = localStorage.getItem(ONE_LINE_KEY) === '1';
+  try { localStorage.setItem(ONE_LINE_KEY, on ? '0' : '1'); } catch (e) { /* 무시 */ }
+  applyOneLineView();
+  requestAnimationFrame(() => { try { adjustRangeLaneHeights(); scheduleFollowDraw(); } catch (e) { /* 무시 */ } });
+});
+applyOneLineView();
 /* ===== 전체보기 토글 ===== */
 document.getElementById('toggleView').addEventListener('click', () => {
   setViewMode(viewMode === 'scroll' ? 'overview' : 'scroll');
