@@ -1027,12 +1027,14 @@
   .todo-state-bar button.active[data-state="cancel"] { background: #e06565; border-color: #e06565; color: #fff; }
   /* 일정을 입력한 날짜 (작게) */
   .item-created-date { display: block; margin-top: 3px; font-size: 11px; color: #9fb3c0; font-weight: 400; font-style: normal; }
-  /* 졸린곰 "한 줄 보기": 하루 일정 글자를 한 줄로 줄이고 넘치는 건 … (누르면 전체 내용은 그대로 보임) */
-  #calendarWrap.one-line .memo-preview { white-space: nowrap !important; overflow-x: clip; overflow-y: visible; text-overflow: ellipsis; }
-  #calendarWrap.one-line .memo-preview.todo-preview { flex-wrap: nowrap; }
-  #calendarWrap.one-line .memo-preview.todo-preview span { flex: 1 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #calendarWrap.one-line .memo-preview .mod-ico.duck-ico, #calendarWrap.one-line .memo-preview.basic-ev .basic-duck { right: 0; }
-  #oneLineBtn.on { background: #33546b; color: #fff; }
+  /* 졸린곰: 하루 일정은 기간 막대 글자 상자와 같은 높이(한 줄)로, 잘린 일정은 오른쪽 ▾ 로 펼쳐 보기 */
+  #calendarWrap.one-line .memo-preview:not(.ol-open) { white-space: nowrap !important; overflow-x: clip; overflow-y: visible; text-overflow: ellipsis; }
+  #calendarWrap.one-line .memo-preview:not(.ol-open).todo-preview { flex-wrap: nowrap; }
+  #calendarWrap.one-line .memo-preview:not(.ol-open).todo-preview span { flex: 1 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #calendarWrap.one-line .memo-preview:not(.ol-open) .mod-ico.duck-ico, #calendarWrap.one-line .memo-preview:not(.ol-open).basic-ev .basic-duck { right: 0; }
+  #calendarWrap.one-line .memo-preview:has(> .ol-toggle) { position: relative; padding-right: 15px !important; }
+  #calendarWrap.one-line .ol-toggle { position: absolute; right: 1px; bottom: 1px; width: 14px; height: 14px; padding: 0; border: none; border-radius: 4px; background: rgba(255,255,255,.75); color: #5b7f99; font-size: 10px; line-height: 14px; cursor: pointer; z-index: 3; }
+  #calendarWrap.one-line .ol-toggle:hover { background: #fff; color: #33546b; }
   .memo-preview.todo-preview {
     display: flex;
     flex-wrap: wrap; /* 좁은 칸에서는 체크박스 밑으로 글자가 내려가게 함 */
@@ -2855,7 +2857,6 @@
       <button class="lock-btn" id="markStyleBtn" title="일정 있는 날짜 표시 방법 고르기">⭕</button>
       <button class="lock-btn" id="excelImportBtn" title="입고일정 붙여넣기 / 엑셀로 일정 넣기">📥</button>
       <input type="file" id="excelImportInput" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" style="display:none;">
-      <button class="lock-btn" id="oneLineBtn" title="일정 글자를 한 줄만 보기 / 전체 보기" style="display:none;">↕ 한 줄</button>
       <button class="view-toggle" id="toggleView">전체보기</button>
       <button class="lock-btn" id="lockBtn" title="로그아웃">🚪 로그아웃</button>
     </div>
@@ -5985,7 +5986,7 @@ function renderCalendar() {
   for (let m = 0; m < 12; m++) {
     wrap.appendChild(buildMonthBlock(curYear, m));
   }
-  requestAnimationFrame(() => { fitRangeStickers(); fitSplitRangeLabels(); adjustRangeLaneHeights(); scheduleFollowDraw(); });
+  requestAnimationFrame(() => { fitRangeStickers(); fitSplitRangeLabels(); try { applyOneLineView(); markOneLineExpandable(); } catch (e) { /* 무시 */ } adjustRangeLaneHeights(); scheduleFollowDraw(); });
   if (typeof renderSiteStatus === 'function') renderSiteStatus();
 }
 /* 기간 막대 글자가 중간에 얹힌 일정 상자 때문에 나뉜 빈 칸 하나에 다 안 들어가면,
@@ -9538,27 +9539,52 @@ document.getElementById('nextMonth').addEventListener('click', () => {
   }
 });
 
-/* ===== 졸린곰: 일정 글자 한 줄 보기 / 전체 보기 (이 기기에 기억) ===== */
-const ONE_LINE_KEY = 'dadameunOneLineView';
+/* ===== 졸린곰: 하루 일정은 기간 막대와 같은 높이(한 줄)로 맞춰 보여 주고, 글자가 잘린 일정만 ▾ 로 하나씩 펼쳐보기
+   (펼친 일정은 이 기기에 기억 · 고민곰은 예전처럼 전체) ===== */
+const ONE_LINE_OPEN_KEY = 'dadameunOneLineOpen';
+function loadOneLineOpen() { try { return new Set(JSON.parse(localStorage.getItem(ONE_LINE_OPEN_KEY) || '[]')); } catch (e) { return new Set(); } }
 function applyOneLineView() {
-  const btn = document.getElementById('oneLineBtn');
   const wrap = document.getElementById('calendarWrap');
-  const isAcc1 = currentAccount === '1';
-  const on = isAcc1 && localStorage.getItem(ONE_LINE_KEY) === '1';
-  if (btn) {
-    btn.style.display = isAcc1 ? '' : 'none';
-    btn.classList.toggle('on', on);
-    btn.textContent = on ? '↕ 전체' : '↕ 한 줄';
-    btn.title = on ? '지금: 한 줄 보기 → 눌러서 일정 글자 전체 보기' : '지금: 전체 보기 → 눌러서 일정 글자 한 줄만 보기';
-  }
-  if (wrap) wrap.classList.toggle('one-line', on);
+  if (wrap) wrap.classList.toggle('one-line', currentAccount === '1');
 }
-document.getElementById('oneLineBtn').addEventListener('click', () => {
-  const on = localStorage.getItem(ONE_LINE_KEY) === '1';
-  try { localStorage.setItem(ONE_LINE_KEY, on ? '0' : '1'); } catch (e) { /* 무시 */ }
-  applyOneLineView();
-  requestAnimationFrame(() => { try { adjustRangeLaneHeights(); scheduleFollowDraw(); } catch (e) { /* 무시 */ } });
-});
+function markOneLineExpandable() {
+  const wrap = document.getElementById('calendarWrap');
+  if (!wrap || !wrap.classList.contains('one-line')) return;
+  const open = loadOneLineOpen();
+  wrap.querySelectorAll('.memo-preview').forEach((prow) => {
+    const td = prow.closest('td');
+    if (!td || !td.dataset.date) return;
+    const id = td.dataset.date + '|' + (prow.dataset.idx || '') + '|' + (prow.textContent || '').slice(0, 12);
+    prow.dataset.olid = id;
+    const isOpen = open.has(id);
+    prow.classList.toggle('ol-open', isOpen);
+    let tg = prow.querySelector(':scope > .ol-toggle');
+    if (!isOpen) {
+      if (tg) tg.remove();
+      tg = null;
+      const txt = prow.classList.contains('todo-preview') ? prow.querySelector('span') : prow;
+      const cut = txt && txt.scrollWidth > txt.clientWidth + 1;
+      if (!cut) return;
+    }
+    if (!tg) {
+      tg = document.createElement('button');
+      tg.type = 'button';
+      tg.className = 'ol-toggle';
+      ['pointerdown', 'mousedown', 'touchstart'].forEach((ev) => tg.addEventListener(ev, (e) => e.stopPropagation(), { passive: true }));
+      tg.addEventListener('click', (e) => {
+        e.stopPropagation(); e.preventDefault();
+        const o = loadOneLineOpen();
+        if (o.has(id)) o.delete(id); else o.add(id);
+        try { localStorage.setItem(ONE_LINE_OPEN_KEY, JSON.stringify([...o].slice(-300))); } catch (er) { /* 무시 */ }
+        markOneLineExpandable();
+        requestAnimationFrame(() => { try { adjustRangeLaneHeights(); scheduleFollowDraw(); } catch (er) { /* 무시 */ } });
+      });
+      prow.appendChild(tg);
+    }
+    tg.textContent = isOpen ? '▴' : '▾';
+    tg.title = isOpen ? '한 줄로 접기' : '펼쳐 보기';
+  });
+}
 applyOneLineView();
 /* ===== 전체보기 토글 ===== */
 document.getElementById('toggleView').addEventListener('click', () => {
