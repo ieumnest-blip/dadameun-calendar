@@ -6123,7 +6123,10 @@ function adjustRangeLaneHeights() {
       // 같은 줄에 얹힌 짧은 일정 상자와 긴 막대는 높이를 맞춤 (둘 중 더 아래 기준)
       bars.forEach((other) => {
         if (other === bar || other.lane !== bar.lane || other.top === undefined || other._done !== true) return;
-        if (!(other.startCol <= bar.endCol && other.endCol >= bar.startCol)) return;
+        // 겹치는 칸이 있거나, 둘 중 하나가 막대 옆(같은 주 앞뒤 날)에 놓인 하루 일정 상자이고 바로 옆 칸이면 높이를 맞춤
+        const solo = (other.el.classList.contains('day-rider-solo') || bar.el.classList.contains('day-rider-solo'));
+        const pad = solo ? 1 : 0;
+        if (!(other.startCol <= bar.endCol + pad && other.endCol >= bar.startCol - pad)) return;
         const t = Math.max(other.top, bar.top);
         other.top = bar.top = t;
         other.el.style.top = bar.el.style.top = t + 'px';
