@@ -845,7 +845,7 @@
   .range-line-label.split-label .split-piece { position: absolute; top: 0; display: block; padding: 0 5px; box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .range-line.range-rider { z-index: 2; }
   .range-line.range-rider .range-line-label { padding: 2px 3px; margin: 3px 4.25px 0; text-overflow: ellipsis; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
-  .range-line.range-rider.range-on-host .range-line-track { visibility: hidden; }
+  .range-line.range-rider.range-on-host .range-line-track, .range-line.day-rider-solo .range-line-track { visibility: hidden; }
   /* 긴 막대 테두리 상자 안에 얹히는 모양: 조금 작게, 테두리 상자 안쪽에 */
   .range-line.range-rider.range-on-host .range-line-label { margin: 5.5px 3px 0; padding: 0 3px; font-size: 11px; line-height: 1.45; border-width: 1px; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
   .range-line.range-rider.range-on-host.rider-at-start .range-line-label { margin-left: 8px; }
@@ -5457,27 +5457,38 @@ function buildMonthBlock(year, month) {
       const k = keyOf(year, month, d);
       const hosts = [];
       const here = itemsWithFollow(k);
-      here.forEach((h) => {
+      // 같은 주(일~토) 안에 있는 같은 현장 기간 일정이면, 그 날이 기간 밖이어도(바로 앞뒤 날 등) 그 막대 줄에 나란히 놓음
+      const dow = new Date(year, month, d).getDay();
+      const weekGroups = [];
+      for (let wd = Math.max(1, d - dow); wd <= Math.min(daysInMonth, d + (6 - dow)); wd++) {
+        itemsWithFollow(keyOf(year, month, wd)).forEach((h) => {
+          if (h.groupId && !weekGroups.some((x) => x.groupId === h.groupId)) weekGroups.push(h);
+        });
+      }
+      weekGroups.forEach((h) => {
         if (!h.groupId || h._fl || !h.start || !h.end || riderOf.has(h.groupId) || hosts.some((x) => x.h.groupId === h.groupId)) return;
-        if (Math.round((keyToDate(h.end) - keyToDate(h.start)) / 864e5) + 1 < 3) return;
-        // 이 날 이 막대 줄에 이미 짧은 기간 일정 상자가 올라가 있으면 건너뜀
-        // (같은 줄에 다른 기간 일정이 그 날 있으면 겹쳐 가리지 않게 건너뜀)
+        const covers = h.start <= k && k <= h.end;
+        if (covers && Math.round((keyToDate(h.end) - keyToDate(h.start)) / 864e5) + 1 < 3) return;
+        if (!laneOf.has(h.groupId)) return;
+        // 그 날 그 막대 줄에 다른 기간 일정(짧은 기간 상자 포함)이 있으면 겹쳐 가리지 않게 건너뜀
         const hl = laneOf.get(h.groupId);
         if (here.some((x) => x.groupId && x.groupId !== h.groupId && laneOf.get(x.groupId) === hl)) return;
         const core = siteCore(contactSiteName(h.title || firstLine(h.text)));
-        if (core.length >= 2) hosts.push({ h, core });
+        if (core.length >= 2) hosts.push({ h, core, covers, hl });
       });
       if (!hosts.length) continue;
-      const used = new Set();
+      // 기간 안인 막대를 먼저, 그다음 같은 주 앞뒤 막대
+      hosts.sort((a, b) => (b.covers - a.covers));
+      const usedLanes = new Set();
       (memos[k] || []).filter((it) => it && !it.groupId).sort((a, b) => (a.order || 0) - (b.order || 0)).forEach((it) => {
         if (FOLLOW_HIDE.has(it) || it.calHidden || it.followOf || it.contactOf || it.isTodo) return;
         const core = siteCore(contactSiteName(it.title || firstLine(it.text)));
         if (core.length < 2) return;
-        const host = hosts.find((x) => !used.has(x.h.groupId) && siteCoreSame(x.core, core));
+        const host = hosts.find((x) => !usedLanes.has(x.hl) && siteCoreSame(x.core, core));
         if (!host) return;
-        used.add(host.h.groupId);
+        usedLanes.add(host.hl);
         if (!dayRiders.has(k)) dayRiders.set(k, []);
-        dayRiders.get(k).push({ it, host: host.h.groupId });
+        dayRiders.get(k).push({ it, host: host.h.groupId, covers: host.covers });
       });
     }
   } catch (e) { /* 못 찾으면 예전처럼 칸 아래 목록에 */ }
@@ -5531,6 +5542,7 @@ function buildMonthBlock(year, month) {
           const lane = laneOf.get(it.groupId) || 0;
           if (lane > maxLaneToday) maxLaneToday = lane;
         });
+        (dayRiders.get(k) || []).forEach((o) => { const l = laneOf.get(o.host); if (l > maxLaneToday) maxLaneToday = l; });
         if (maxLaneToday >= 0) {
           // 기간 막대는 시작 칸에만 실제로 붙지만(가로로 걸쳐 그려짐), 세로 공간은
           // 이 칸에도 미리 확보해둬야 막대가 아래쪽(다음 주 행)으로 넘치지 않음.
@@ -5817,10 +5829,15 @@ function buildMonthBlock(year, month) {
         const lane = laneOf.get(host);
         const idx = (memos[cl.k] || []).indexOf(it);
         const wrap = document.createElement('div');
-        wrap.className = 'range-line range-rider range-short range-on-host day-rider';
         const hostAtCol = (ci) => ci >= 0 && ci <= 6 && rowCells[ci] && rowCells[ci].rangeItems.some((x) => x.groupId === host);
-        if (!hostAtCol(c - 1)) wrap.classList.add('rider-at-start');
-        if (!hostAtCol(c + 1)) wrap.classList.add('rider-at-end');
+        if (hostAtCol(c)) {
+          wrap.className = 'range-line range-rider range-short range-on-host day-rider';
+          if (!hostAtCol(c - 1)) wrap.classList.add('rider-at-start');
+          if (!hostAtCol(c + 1)) wrap.classList.add('rider-at-end');
+        } else {
+          // 기간 밖(같은 주 앞뒤 날): 막대와 같은 줄에 따로 작은 상자로
+          wrap.className = 'range-line range-rider range-short day-rider day-rider-solo';
+        }
         wrap.dataset.lane = lane;
         wrap.dataset.startCol = c;
         wrap.dataset.endCol = c;
