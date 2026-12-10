@@ -1035,6 +1035,8 @@
   .todo-state-bar button.active[data-state="hold"] { background: #f0a020; border-color: #f0a020; color: #fff; }
   .todo-state-bar button.active[data-state="cancel"] { background: #e06565; border-color: #e06565; color: #fff; }
   /* 일정을 입력한 날짜 (작게) */
+  .agenda-item.agenda-cal-hidden { opacity: .5; }
+  .agenda-hidden-toggle { display: block; width: 100%; margin-top: 4px; border: 1px dashed #c7d6de; border-radius: 8px; background: #fff; color: #6b8799; font-size: 12px; padding: 4px; cursor: pointer; font-family: inherit; }
   .item-created-date { display: block; margin-top: 3px; font-size: 11px; color: #9fb3c0; font-weight: 400; font-style: normal; }
   /* 하루 일정 (두 탭): 기본 한 줄(기간 막대 상자와 같은 높이), 일정마다 끌어서 줄 수 조절(--lines), 마우스 올리면 전체 */
   #calendarWrap.one-line .memo-preview { position: relative; }
@@ -10107,10 +10109,21 @@ function renderAgendaInto(dateKey, boxId, emptyText) {
     box.appendChild(empty);
     return;
   }
-  sortedIdx.forEach((idx) => {
+  // 달력에서 숨긴 일정(👻 기간 일정에 포함하고 칸에서는 숨김)은 오늘의 일정에서도 빼고, 맨 아래 "숨긴 일정 N개 보기"로만
+  const hiddenIdx = sortedIdx.filter((i) => rawItems[i] && rawItems[i].calHidden);
+  const showHiddenAg = !!(renderAgendaInto._showHidden && renderAgendaInto._showHidden[boxId]);
+  const visibleIdx = showHiddenAg ? sortedIdx : sortedIdx.filter((i) => !(rawItems[i] && rawItems[i].calHidden));
+  if (!visibleIdx.length && !hiddenIdx.length) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-memo';
+    empty.textContent = emptyText;
+    box.appendChild(empty);
+    return;
+  }
+  visibleIdx.forEach((idx) => {
     const it = rawItems[idx];
     const row = document.createElement('div');
-    row.className = 'agenda-item';
+    row.className = 'agenda-item' + (it.calHidden ? ' agenda-cal-hidden' : '');
     if (it.isTodo && it.todoState) {
       row.appendChild(makeTodoMark(it, () => setMemoTodoState(dateKey, idx, null)));
     } else if (it.isTodo) {
@@ -10152,6 +10165,19 @@ function renderAgendaInto(dateKey, boxId, emptyText) {
     });
     box.appendChild(row);
   });
+  if (hiddenIdx.length) {
+    const tg = document.createElement('button');
+    tg.type = 'button';
+    tg.className = 'agenda-hidden-toggle';
+    tg.textContent = showHiddenAg ? '달력에서 숨긴 일정 감추기' : '👻 달력에서 숨긴 일정 ' + hiddenIdx.length + '개 보기';
+    tg.addEventListener('click', (e) => {
+      e.stopPropagation();
+      renderAgendaInto._showHidden = renderAgendaInto._showHidden || {};
+      renderAgendaInto._showHidden[boxId] = !showHiddenAg;
+      renderAgendaInto(dateKey, boxId, emptyText);
+    });
+    box.appendChild(tg);
+  }
 }
 
 let selectedDateKey = null;
