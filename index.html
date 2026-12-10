@@ -5183,7 +5183,9 @@ function buildMonthBlock(year, month) {
         if (!h.groupId || h._fl || !h.start || !h.end || riderOf.has(h.groupId) || hosts.some((x) => x.h.groupId === h.groupId)) return;
         if (Math.round((keyToDate(h.end) - keyToDate(h.start)) / 864e5) + 1 < 3) return;
         // 이 날 이 막대 줄에 이미 짧은 기간 일정 상자가 올라가 있으면 건너뜀
-        if ([...riderOf.entries()].some(([g, hg]) => hg === h.groupId && here.some((x) => x.groupId === g))) return;
+        // (같은 줄에 다른 기간 일정이 그 날 있으면 겹쳐 가리지 않게 건너뜀)
+        const hl = laneOf.get(h.groupId);
+        if (here.some((x) => x.groupId && x.groupId !== h.groupId && laneOf.get(x.groupId) === hl)) return;
         const core = siteCore(contactSiteName(h.title || firstLine(h.text)));
         if (core.length >= 2) hosts.push({ h, core });
       });
