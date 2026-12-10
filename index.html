@@ -9546,7 +9546,7 @@ const ONE_LINE_OPEN_KEY = 'dadameunOneLineOpen';
 function loadOneLineOpen() { try { return new Set(JSON.parse(localStorage.getItem(ONE_LINE_OPEN_KEY) || '[]')); } catch (e) { return new Set(); } }
 function applyOneLineView() {
   const wrap = document.getElementById('calendarWrap');
-  if (wrap) wrap.classList.toggle('one-line', currentAccount === '1');
+  if (wrap) wrap.classList.add('one-line'); // 두 탭 모두
 }
 function markOneLineExpandable() {
   const wrap = document.getElementById('calendarWrap');
