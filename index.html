@@ -9543,9 +9543,9 @@ document.getElementById('nextMonth').addEventListener('click', () => {
 });
 
 /* ===== 하루 일정 높이 (두 탭) =====
-   달력의 하루 일정은 기본 한 줄(기간 막대 글자 상자와 같은 높이)만 보이고, 넘치는 글자는 … 로 줄임.
-   - 마우스를 갖다 대면 그 일정 글자 전체가 위에 펼쳐져 보임 (자리는 그대로라 다른 일정이 밀리지 않음)
-   - 일정 아래 끝을 마우스로 위아래로 끌면 그 일정만 보이는 줄 수를 바꿀 수 있음 (두 번 누르면 한 줄로)
+   달력의 하루 일정은 기본으로 글자 전체가 보임.
+   - 일정 아래 끝을 마우스로 위아래로 끌면 그 일정만 보이는 줄 수를 줄일 수 있음 (넘치는 글자는 …, 두 번 누르면 다시 전체)
+   - 접힌 일정에 마우스를 갖다 대면 글자 전체가 위에 펼쳐져 보임 (자리는 그대로라 다른 일정이 밀리지 않음)
      줄 수는 그 일정에 저장(calLines)돼서 다른 기기에서도 같게 보임 */
 function applyOneLineView() {
   const wrap = document.getElementById('calendarWrap');
@@ -9584,12 +9584,12 @@ function markOneLineExpandable() {
     const it = dayItemOf(prow);
     const txt = dayItemTextEl(prow);
     if (!txt) return;
-    txt.classList.add('mp-clamp');
-    const n = Math.max(1, Math.min(30, Number(it && it.calLines) || 1));
-    txt.style.setProperty('--lines', n);
+    // 기본은 글자 전체가 보이고, 끌어서 줄 수를 정한 일정(calLines)만 그 줄 수로 접어서 보임
+    const n = Math.max(1, Math.min(30, Number(it && it.calLines) || 0));
+    if (it && it.calLines) { txt.classList.add('mp-clamp'); txt.style.setProperty('--lines', n); }
     // 마우스 올리면 전체 글자를 위에 띄워서 보여 줌
     prow.addEventListener('mouseenter', () => {
-      if (prow._dragging) return;
+      if (prow._dragging || !txt.classList.contains('mp-clamp')) return;
       if (txt.scrollHeight <= txt.clientHeight + 1) return;
       hideDayItemFloat();
       const r = prow.getBoundingClientRect();
@@ -9610,7 +9610,7 @@ function markOneLineExpandable() {
     // 아래 끝 손잡이: 끌어서 보이는 줄 수 조절
     const g = document.createElement('div');
     g.className = 'mp-grip';
-    g.title = '위아래로 끌어서 이 일정의 높이(줄 수) 조절 · 두 번 누르면 한 줄로';
+    g.title = '위아래로 끌어서 이 일정의 높이(줄 수) 조절 · 두 번 누르면 다시 전체 보기';
     prow.appendChild(g);
     let sy = 0, sl = 1, lh = 16, cur = n;
     ['click', 'mousedown', 'touchstart'].forEach((ev) => g.addEventListener(ev, (e) => e.stopPropagation(), { passive: ev === 'touchstart' }));
@@ -9619,14 +9619,16 @@ function markOneLineExpandable() {
       hideDayItemFloat();
       prow._dragging = true;
       sy = e.clientY;
-      sl = Number(txt.style.getPropertyValue('--lines')) || 1;
       lh = parseFloat(getComputedStyle(txt).lineHeight) || 16;
+      sl = txt.classList.contains('mp-clamp') ? (Number(txt.style.getPropertyValue('--lines')) || 1) : Math.max(1, Math.round(txt.clientHeight / lh));
+      cur = sl;
       g.setPointerCapture(e.pointerId);
       g.classList.add('dragging');
     });
     g.addEventListener('pointermove', (e) => {
       if (!prow._dragging) return;
       cur = Math.max(1, Math.min(30, sl + Math.round((e.clientY - sy) / lh)));
+      txt.classList.add('mp-clamp');
       txt.style.setProperty('--lines', cur);
     });
     const end = () => {
@@ -9634,8 +9636,12 @@ function markOneLineExpandable() {
       prow._dragging = false;
       g.classList.remove('dragging');
       const item = dayItemOf(prow);
-      if (item && (Number(item.calLines) || 1) !== cur) {
-        if (cur > 1) item.calLines = cur; else delete item.calLines;
+      // 글자 전체 줄 수 이상으로 늘리면 접기 없이 전체 보기로
+      const full = Math.max(1, Math.round(txt.scrollHeight / lh));
+      const want = cur >= full ? 0 : cur;
+      if (!want) { txt.classList.remove('mp-clamp'); txt.style.removeProperty('--lines'); }
+      if (item && (Number(item.calLines) || 0) !== want) {
+        if (want) item.calLines = want; else delete item.calLines;
         saveMemos();
       }
       requestAnimationFrame(() => { try { adjustRangeLaneHeights(); scheduleFollowDraw(); } catch (er) { /* 무시 */ } });
@@ -9644,7 +9650,7 @@ function markOneLineExpandable() {
     g.addEventListener('pointercancel', end);
     g.addEventListener('dblclick', (e) => {
       e.stopPropagation();
-      cur = 1; txt.style.setProperty('--lines', 1);
+      txt.classList.remove('mp-clamp'); txt.style.removeProperty('--lines');
       const item = dayItemOf(prow);
       if (item && item.calLines) { delete item.calLines; saveMemos(); }
     });
