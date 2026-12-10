@@ -842,6 +842,8 @@
   .range-line.range-rider { z-index: 2; }
   .range-line.range-rider .range-line-label { padding: 2px 3px; margin: 3px 2px 0; text-overflow: ellipsis; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
   .range-line.range-rider.range-on-host .range-line-track { visibility: hidden; }
+  /* 긴 막대 테두리 상자 안에 얹히는 모양: 조금 작게, 테두리 상자 안쪽에 */
+  .range-line.range-rider.range-on-host .range-line-label { margin: 5.5px 5px 0; padding: 0 3px; font-size: 11px; line-height: 1.45; border-width: 1px; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
   .range-line.range-rider .range-line-label { display: flex; justify-content: center; align-items: center; gap: 1px; }
   .range-line.range-rider .rider-ico { flex: none; white-space: nowrap; }
   .range-line.range-rider .rider-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -5498,8 +5500,9 @@ function buildMonthBlock(year, month) {
               }
               if (bs >= 0) {
                 const lead = bs, tail = seg.length - bs - bl;
-                if (lead) label.style.marginLeft = 'calc(' + (lead / seg.length * 100) + '% + 6px)';
-                if (tail) label.style.marginRight = 'calc(' + (tail / seg.length * 100) + '% + 6px)';
+                // 막대 테두리 상자는 그대로 전체 길이, 글자만 빈 칸 쪽으로 (작은 일정 상자는 이 테두리 상자 위에 얹힘)
+                if (lead) label.style.paddingLeft = 'calc(' + (lead / seg.length * 100) + '% + 4px)';
+                if (tail) label.style.paddingRight = 'calc(' + (tail / seg.length * 100) + '% + 4px)';
               }
             }
             seg.startTd.appendChild(wrap);
