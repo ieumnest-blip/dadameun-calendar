@@ -2324,6 +2324,22 @@
   }
   /* ===== Check 체크리스트 ===== */
   .check-list { display: flex; flex-direction: column; gap: 2px; }
+  /* 🏗️ 현장 현황 (졸린곰): 지난달~다음 달 기간 일정의 현장 목록 + 구조물 착공·전기 착공 체크 */
+  .site-status { font-size: 14px; }
+  .site-status table { width: 100%; border-collapse: collapse; }
+  .site-status th { font-size: 12px; font-weight: 700; color: #5b7f99; padding: 2px 4px 6px; text-align: center; white-space: nowrap; }
+  .site-status th:first-child { text-align: left; }
+  .site-status td { font-size: 14px; padding: 5px 4px; border-top: 1px dashed #e3eaef; text-align: center; vertical-align: middle; height: auto; }
+  .site-status td.ss-name { text-align: left; font-weight: 700; color: #33546b; word-break: keep-all; }
+  .site-status td.ss-name small { display: block; white-space: nowrap; font-weight: 400; font-size: 11.5px; color: #8aa0b0; }
+  .site-status tr.ss-done td { opacity: .42; }
+  .site-status .ss-chk { width: 26px; height: 26px; border-radius: 7px; border: 2px solid #b9cbd8; background: #fff; font-size: 16px; line-height: 22px; padding: 0; cursor: pointer; color: #fff; }
+  .site-status .ss-chk.on { background: #2f9e44; border-color: #2f9e44; }
+  .site-status .ss-chk.auto.on { background: #69c47a; border-color: #69c47a; }
+  .site-status .ss-hide { border: none; background: none; color: #b3c2cc; font-size: 13px; cursor: pointer; padding: 0 2px; }
+  .site-status .ss-empty { color: #8aa0b0; font-size: 13px; padding: 6px 2px; }
+  .site-status .ss-foot { margin-top: 6px; font-size: 11.5px; color: #8aa0b0; }
+  .site-status .ss-foot button { border: none; background: none; color: #5b7f99; text-decoration: underline; cursor: pointer; font-size: 11.5px; padding: 0; font-family: inherit; }
   .ck-row { display: flex; align-items: flex-start; gap: 6px; padding: 2px 0; }
   .ck-grip {
     flex: 0 0 12px; width: 12px; margin-top: 3px;
@@ -2833,6 +2849,11 @@
     <button type="button" class="block-move-handle" title="끌어서 위치 옮기기 (두 번 누르면 원래 자리로)">⠿</button>
     <div class="memo-freebox-title">✅ Check</div>
     <div class="memo-box check-list" id="checkMemoBox"></div>
+  </div>
+  <div class="memo-freebox-wrap movable-block" id="siteStatusWrap" style="display:none;">
+    <button type="button" class="block-move-handle" title="끌어서 위치 옮기기 (두 번 누르면 원래 자리로)">⠿</button>
+    <div class="memo-freebox-title">🏗️ 현장 현황</div>
+    <div class="site-status" id="siteStatusBox"></div>
   </div>
 </div>
 
@@ -3946,6 +3967,8 @@ function updateQuoteMemoVisibility(acc) {
   // 왼쪽 "Check" 체크리스트는 두 계정 모두, 오른쪽 "설치확인기간"은 졸린곰(계정1) 전용
   show('checkMemoWrap', true);
   show('installMemoWrap', acc === '1');
+  show('siteStatusWrap', acc === '1');
+  setTimeout(() => { try { renderSiteStatus(); } catch (e) { /* 처음 불러올 때는 달력 그릴 때 다시 그림 */ } }, 0);
 }
 
 /* 계정별로 따로 저장되는 추가 메모칸 (저장 키가 yearlyCalendar로 시작해서 클라우드에도 같이 동기화됨) */
@@ -3965,6 +3988,158 @@ function makeMemoBoxStore(boxId, keyPrefix) {
 }
 const installMemoStore = makeMemoBoxStore('installMemoBox', 'yearlyCalendarInstallMemo_acc');
 
+/* ===== 🏗️ 현장 현황 (졸린곰 전용) =====
+   오늘이 있는 달 기준 지난달 ~ 다음 달에 걸친 기간 일정에서 현장 이름을 모아 목록으로 보여 주고,
+   현장마다 구조물 착공 · 전기 착공을 체크. 같은 현장의 "구조물 착공/설치/공사", "전기 착공/공사" 일정 날짜가
+   오늘이거나 지났으면 자동으로 체크(연한 초록). 손으로 누르면 그 값으로 고정 (자동 체크도 풀 수 있음).
+   둘 다 체크된 현장은 아래로 내려가고 흐리게. 저장: yearlyCalendarSiteStatus_acc1 (클라우드 동기화) */
+const SITE_STATUS_KEY = 'yearlyCalendarSiteStatus_acc';
+function loadSiteStatus() {
+  try { return JSON.parse(localStorage.getItem(SITE_STATUS_KEY + '1') || '{}') || {}; } catch (e) { return {}; }
+}
+function saveSiteStatus(st) {
+  localStorage.setItem(SITE_STATUS_KEY + '1', JSON.stringify(st));
+  if (typeof pushToCloud === 'function') pushToCloud();
+}
+function siteShortName(title) {
+  const t = String(title || '').replace(/^[^\p{L}\p{N}]+/u, '').replace(/\(주\)|㈜|주식회사|유한회사|\(유\)/g, ' ').trim();
+  const first = t.split(/[\s,_/]+/).filter(Boolean)[0] || '';
+  let x = first;
+  SITE_COMMON.forEach((w) => { if (x !== w) x = x.split(w).join(''); });
+  x = x.replace(/[^\p{L}\p{N}]/gu, '');
+  return x.length >= 2 ? x : '';
+}
+function siteStageOf(title) {
+  const t = String(title || '');
+  if (/입고|업체연락|연락|미팅|실측|청구|입금|검사/.test(t)) return null;
+  if (/전기/.test(t) && /(착공|공사|시공)/.test(t)) return 'elec';
+  if (/(구조물\s*(착공|설치|공사|시공)|^[^\p{L}\p{N}]*[\p{L}\p{N}]+\s*착공)/u.test(t) || (/구조물/.test(t) && /착공/.test(t))) return 'str';
+  return null;
+}
+function renderSiteStatus() {
+  const box = document.getElementById('siteStatusBox');
+  if (!box) return;
+  if (currentAccount !== '1') { box.innerHTML = ''; return; }
+  const today = new Date();
+  const t0 = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+  const t1 = new Date(today.getFullYear(), today.getMonth() + 2, 0);
+  const from = keyOf(t0.getFullYear(), t0.getMonth(), t0.getDate());
+  const to = keyOf(t1.getFullYear(), t1.getMonth(), t1.getDate());
+  const todayK = keyOf(today.getFullYear(), today.getMonth(), today.getDate());
+  // 1) 이 기간에 걸친 기간 일정 → 현장 이름으로 묶기
+  const sites = []; // {name, first, last}
+  const seen = new Set();
+  const findSite = (name) => sites.find((x) => x.name === name || siteCoreSame(x.name, name));
+  Object.keys(memos).forEach((k) => (memos[k] || []).forEach((it) => {
+    if (!it || !it.groupId || seen.has(it.groupId) || !it.start || !it.end) return;
+    seen.add(it.groupId);
+    if (it.end < from || it.start > to) return;
+    const name = siteShortName(it.title || firstLine(it.text));
+    if (!name) return;
+    let x = findSite(name);
+    if (!x) { x = { name, first: it.start, last: it.end, titles: [] }; sites.push(x); }
+    if (it.start < x.first) x.first = it.start;
+    if (it.end > x.last) x.last = it.end;
+    x.titles.push(it.title || firstLine(it.text));
+  }));
+  // 2) 자동 체크: 같은 현장 일정 중 구조물 착공 / 전기 착공 일정이 오늘이거나 지났으면
+  const auto = {};
+  Object.keys(memos).forEach((k) => (memos[k] || []).forEach((it) => {
+    if (!it) return;
+    const title = it.title || firstLine(it.text);
+    const stage = siteStageOf(title);
+    if (!stage) return;
+    const day = it.groupId ? (it.start || k) : k;
+    if (day > todayK) return;
+    const name = siteShortName(title);
+    if (!name) return;
+    const x = findSite(name);
+    if (!x) return;
+    (auto[x.name] = auto[x.name] || {})[stage] = true;
+  }));
+  const st = loadSiteStatus();
+  const valOf = (name, stage) => {
+    const m = st[name] && st[name][stage];
+    if (m === true || m === false) return { on: m, auto: false };
+    return { on: !!(auto[name] && auto[name][stage]), auto: true };
+  };
+  const list = sites.filter((x) => !(st[x.name] && st[x.name].hidden)).map((x) => {
+    const a = valOf(x.name, 'str'), b = valOf(x.name, 'elec');
+    return { ...x, a, b, done: a.on && b.on };
+  }).sort((p, q) => (p.done - q.done) || (p.first < q.first ? -1 : p.first > q.first ? 1 : 0));
+  const hiddenCount = sites.filter((x) => st[x.name] && st[x.name].hidden).length;
+  box.innerHTML = '';
+  if (!list.length) {
+    const e = document.createElement('div'); e.className = 'ss-empty'; e.textContent = '지난달 ~ 다음 달에 등록된 현장이 없어요.';
+    box.appendChild(e);
+  } else {
+    const tb = document.createElement('table');
+    tb.innerHTML = '<thead><tr><th>현장</th><th>구조물<br>착공</th><th>전기<br>착공</th><th></th></tr></thead>';
+    const body = document.createElement('tbody');
+    const md = (k) => Number(k.slice(5, 7)) + '/' + Number(k.slice(8, 10));
+    list.forEach((x) => {
+      const tr = document.createElement('tr');
+      if (x.done) tr.className = 'ss-done';
+      const nm = document.createElement('td'); nm.className = 'ss-name';
+      nm.textContent = x.name;
+      const sm = document.createElement('small'); sm.textContent = md(x.first) + ' ~ ' + md(x.last);
+      nm.appendChild(sm);
+      nm.title = x.titles.join('\n');
+      tr.appendChild(nm);
+      [['str', x.a, '구조물 착공'], ['elec', x.b, '전기 착공']].forEach(([stage, v, label]) => {
+        const td = document.createElement('td');
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'ss-chk' + (v.on ? ' on' : '') + (v.auto ? ' auto' : '');
+        b.textContent = v.on ? '✓' : '';
+        b.title = label + (v.auto ? (v.on ? ' (일정 날짜가 지나서 자동 체크)' : '') : ' (직접 체크)');
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const s2 = loadSiteStatus();
+          s2[x.name] = s2[x.name] || {};
+          s2[x.name][stage] = !v.on;
+          saveSiteStatus(s2);
+          renderSiteStatus();
+        });
+        td.appendChild(b);
+        tr.appendChild(td);
+      });
+      const hd = document.createElement('td');
+      const hb = document.createElement('button');
+      hb.type = 'button'; hb.className = 'ss-hide'; hb.textContent = '✕'; hb.title = '이 현장은 목록에서 빼기';
+      hb.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const s2 = loadSiteStatus();
+        s2[x.name] = s2[x.name] || {};
+        s2[x.name].hidden = true;
+        saveSiteStatus(s2);
+        renderSiteStatus();
+      });
+      hd.appendChild(hb);
+      tr.appendChild(hd);
+      body.appendChild(tr);
+    });
+    tb.appendChild(body);
+    box.appendChild(tb);
+  }
+  const foot = document.createElement('div');
+  foot.className = 'ss-foot';
+  foot.textContent = '연한 초록 = 일정 날짜가 지나서 자동 체크 · 눌러서 바꿀 수 있어요';
+  if (hiddenCount) {
+    const rb = document.createElement('button');
+    rb.type = 'button'; rb.textContent = ' 뺀 현장 ' + hiddenCount + '곳 다시 보기';
+    rb.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const s2 = loadSiteStatus();
+      Object.keys(s2).forEach((n) => { if (s2[n]) delete s2[n].hidden; });
+      saveSiteStatus(s2);
+      renderSiteStatus();
+    });
+    foot.appendChild(document.createElement('br'));
+    foot.appendChild(rb);
+  }
+  box.appendChild(foot);
+}
 /* ===== Check 체크리스트: 내용을 쓰면 체크박스가 생기고, 줄마다 ⏰ 알람을 달 수 있음 (계정별 저장 + 클라우드 동기화) ===== */
 const CHECK_LIST_KEY = 'yearlyCalendarCheckList_acc';
 const checkListStore = (function () {
@@ -5275,7 +5450,7 @@ function buildMonthBlock(year, month) {
         if (td.dataset.markIcon) dNum.style.setProperty('--mark-sticker', 'url("' + findSticker(td.dataset.markIcon).url + '")');
         td.appendChild(dNum);
         // 기간 일정 입고일 스티커: 날짜 숫자 바로 뒤 (위쪽, 일정 글자를 가리지 않게)
-        const subsHere = SUB_STICKERS[k];
+        const subsHere = currentAccount === '2' ? null : SUB_STICKERS[k]; // 고민곰은 날짜 위 스티커 안 붙임
         if (subsHere && subsHere.length) {
           const st = document.createElement('span');
           st.className = 'range-sticker';
@@ -5711,6 +5886,7 @@ function renderCalendar() {
     wrap.appendChild(buildMonthBlock(curYear, m));
   }
   requestAnimationFrame(() => { fitRangeStickers(); fitSplitRangeLabels(); adjustRangeLaneHeights(); scheduleFollowDraw(); });
+  if (typeof renderSiteStatus === 'function') renderSiteStatus();
 }
 /* 기간 막대 글자가 중간에 얹힌 일정 상자 때문에 나뉜 빈 칸 하나에 다 안 들어가면,
    앞 빈칸부터 채우고 남은 글자를 상자 뒤 빈칸에 이어서 씀 (마지막 칸에서도 넘치면 … ) */
@@ -9504,7 +9680,7 @@ applyBlockLayout();
   const KEY = 'dadameunMemoCollapse';
   let state = {};
   try { state = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { state = {}; }
-  ['checkMemoWrap', 'installMemoWrap', 'freeMemoWrap', 'quoteMemoWrap'].forEach((id) => {
+  ['checkMemoWrap', 'siteStatusWrap', 'installMemoWrap', 'freeMemoWrap', 'quoteMemoWrap'].forEach((id) => {
     const wrap = document.getElementById(id);
     const title = wrap && wrap.querySelector('.memo-freebox-title');
     if (!title) return;
