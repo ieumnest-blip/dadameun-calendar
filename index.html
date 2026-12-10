@@ -926,6 +926,9 @@
   .site-links-row .site-todo-chk { cursor: pointer; margin-right: 3px; font-size: 14px; }
   .site-links-row .site-edit-btn { border: none; background: rgba(255,255,255,.7); border-radius: 5px; font-size: 11px; padding: 0 3px; margin-left: 4px; cursor: pointer; vertical-align: middle; }
   .site-links-row .site-edit-btn:hover { background: #fff; }
+  .site-links-row .site-del-btn { border: none; background: rgba(255,255,255,.7); border-radius: 5px; font-size: 11px; padding: 0 3px; margin-left: 3px; cursor: pointer; vertical-align: middle; }
+  .site-links-row .site-del-btn:hover { background: #ffe3e3; }
+  .site-links-row .site-dup-badge { display: inline-block; margin-left: 4px; padding: 0 5px; border-radius: 8px; background: #fa5252; color: #fff; font-size: 10.5px; font-weight: 700; vertical-align: middle; }
   .site-links-grid.with-hide { grid-template-columns: max-content 28px 28px minmax(0, 1fr); }
   .site-sticker-slot { display: flex; align-items: center; justify-content: center; }
   .site-hide-btn img.site-hide-ghost { width: 22px; height: auto; display: block; margin: auto; filter: drop-shadow(0 1px 1px rgba(0,0,0,.2)); }
@@ -8157,6 +8160,41 @@ function buildMemoItemCard(key, idx, refreshFn) {
             if (i2 >= 0 && memos[k2] && memos[k2][i2]) openItemPopup(k2, i2);
           });
           chip.appendChild(eb);
+          // 🗑 지우기 (중복 일정 정리용) - 같은 날짜·같은 제목 일정이 또 있으면 "중복" 표시
+          const sameTitle = (x) => String(x.title || firstLine(x.text) || '').replace(/\s+/g, '');
+          const dup = rows.some((o) => o !== r && !o.self && o.k === r.k && sameTitle(o.it) === sameTitle(r.it) && !!o.it.groupId === !!r.it.groupId);
+          if (dup) {
+            const badge = document.createElement('span');
+            badge.className = 'site-dup-badge';
+            badge.textContent = '중복';
+            chip.appendChild(badge);
+            row.classList.add('dup');
+          }
+          const db = document.createElement('button');
+          db.type = 'button';
+          db.className = 'site-del-btn';
+          db.textContent = '🗑';
+          db.title = r.it.groupId ? '이 기간 일정 전체 지우기' : '이 일정 지우기';
+          db.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const name = String(r.it.title || firstLine(r.it.text) || '');
+            if (!confirm((r.it.groupId ? '이 기간 일정 전체를 지울까요?\n' : '이 일정을 지울까요?\n') + r.label + '  ' + name)) return;
+            if (r.it.groupId) deleteRangeGroup(r.it.groupId);
+            else {
+              const list = memos[r.k] || [];
+              const at = list.indexOf(r.it);
+              if (at < 0) return;
+              list.splice(at, 1);
+              if (!list.length) delete memos[r.k];
+              saveMemos();
+            }
+            renderCalendar();
+            if (typeof updateDdayWidget === 'function') updateDdayWidget();
+            // 이 창의 일정 위치가 바뀌었을 수 있으니 다시 찾아서 엶
+            const ni = (memos[key] || []).indexOf(item);
+            if (ni >= 0) openItemPopup(key, ni); else refreshMemoPopup(key, idx);
+          });
+          chip.appendChild(db);
         }
         // 👻(사용자 캐릭터) 이 기간 일정에 포함하고 달력 날짜 칸에서는 숨기기 (업체연락도 각각) - 졸린곰·고민곰 둘 다
         if (!r.self && !r.it.groupId) {
