@@ -2355,7 +2355,8 @@
   .site-status .ss-table { table-layout: fixed; border-collapse: collapse; }
   .site-status .ss-table th { position: relative; }
   .site-status .ss-table thead { position: sticky; top: 0; z-index: 1; background: #fff; }
-  .site-status .ss-table th.ss-grp { padding: 2px 0 6px; }
+  .site-status .ss-head-ico { display: inline-flex; align-items: center; justify-content: center; height: 22px; font-size: 16px; line-height: 1; }
+  .site-status .ss-head-ico svg { display: block; }
   /* 묶음 머리: 왼쪽 착공 칸 가운데에서 오른쪽 완료 칸 가운데까지 화살표 */
   .site-status .ss-table th.ss-grp { text-align: left; }
   .site-status .ss-grp-ico { position: absolute; left: 25%; top: 50%; transform: translate(-50%, -62%); font-size: 15px; line-height: 1; z-index: 1; }
@@ -4164,7 +4165,7 @@ function renderSiteStatus() {
     box.appendChild(e);
   } else {
     const W0 = [100, 40, 40, 40, 40, 22];
-    const W = (Array.isArray(ui.colW5) && ui.colW5.length === 6) ? ui.colW5.map((w, i) => Number(w) || W0[i]) : W0.slice();
+    const W = (Array.isArray(ui.colW6) && ui.colW6.length === 6) ? ui.colW6.map((w, i) => Number(w) || W0[i]) : W0.slice();
     const tb = document.createElement('table');
     tb.className = 'ss-table';
     const cg = document.createElement('colgroup');
@@ -4183,39 +4184,29 @@ function renderSiteStatus() {
       g.addEventListener('pointerdown', (e) => { drag = true; sx = e.clientX; sw = W[i]; g.setPointerCapture(e.pointerId); g.classList.add('dragging'); e.preventDefault(); e.stopPropagation(); });
       g.addEventListener('pointermove', (e) => {
         if (!drag) return;
-        if (i === 2 || i === 4) {
-          // 구조물·전기 묶음: 착공·완료 두 칸을 같이 넓히고 줄임
-          const half = Math.round(Math.max(30, Math.min(200, sw + (e.clientX - sx) / 2)));
-          W[i - 1] = W[i] = half;
-          cols[i - 1].style.width = cols[i].style.width = half + 'px';
-        } else {
-          W[i] = Math.round(Math.max(i === 0 ? 50 : 30, Math.min(400, sw + e.clientX - sx)));
-          cols[i].style.width = W[i] + 'px';
-        }
+        W[i] = Math.round(Math.max(i === 0 ? 50 : 30, Math.min(400, sw + e.clientX - sx)));
+        cols[i].style.width = W[i] + 'px';
         setTableW();
       });
-      const end = () => { if (!drag) return; drag = false; g.classList.remove('dragging'); ui.colW5 = W.slice(); saveUi(); };
+      const end = () => { if (!drag) return; drag = false; g.classList.remove('dragging'); ui.colW6 = W.slice(); saveUi(); };
       g.addEventListener('pointerup', end);
       g.addEventListener('pointercancel', end);
       g.addEventListener('click', (e) => e.stopPropagation());
-      g.addEventListener('dblclick', (e) => { e.stopPropagation(); delete ui.colW5; saveUi(); renderSiteStatus(); });
+      g.addEventListener('dblclick', (e) => { e.stopPropagation(); delete ui.colW6; saveUi(); renderSiteStatus(); });
       th.appendChild(g);
     };
-    // 머리 한 줄: 현장 | 🔩 착공 ──▶ 완료 | 🎛️ 착공 ──▶ 완료 (그림은 한 번씩, 왼쪽 칸 = 착공, 화살표 끝 칸 = 완료)
-    const thName = document.createElement('th'); thName.textContent = '현장'; mkGrip(thName, 0); htr.appendChild(thName);
-    [['🔩', '구조물: 왼쪽 칸 착공 → 오른쪽 칸 완료', 2], ['🎛️', '전기: 왼쪽 칸 착공 → 오른쪽 칸 완료', 4]].forEach(([ico, tip, gi]) => {
+    // 머리 한 줄: 현장 | 🔩(구조물 착공) | 구조물이 다 세워진 그림(구조물 완료) | 🎛️(전기 착공) | 모듈이 발전하는 그림(전기 완료)
+    const SS_STR_DONE = "<svg viewBox='0 0 24 24' width='20' height='20' aria-hidden='true'><g stroke-linecap='round' stroke-linejoin='round'><path d='M2 21.5h20' stroke='#8a8f6a' stroke-width='1.2'/><path d='M3.5 14.5L20.5 8' stroke='#5c6670' stroke-width='2.2'/><path d='M3.5 17.5L20.5 11' stroke='#7d8892' stroke-width='1.4'/><path d='M5.5 14v7.5M12 11.5v10M18.5 9v12.5' stroke='#5c6670' stroke-width='1.6'/><path d='M5.5 21.5l6.5-10M12 21.5l6.5-12.5' stroke='#9aa4ad' stroke-width='.9'/><circle cx='19' cy='4.5' r='3.3' fill='#2f9e44'/><path d='M17.4 4.6l1.1 1.1 2-2.2' fill='none' stroke='#fff' stroke-width='1.1'/></g></svg>";
+    const SS_ELEC_DONE = "<svg viewBox='0 0 24 24' width='20' height='20' aria-hidden='true'><g stroke-linejoin='round' stroke-linecap='round'><circle cx='5' cy='5' r='2.6' fill='#ffc107' stroke='#e08a00' stroke-width='.6'/><path d='M5 .8v1M5 8.2v1M.8 5h1M8.2 5h1M2 2l.7.7M7.3 7.3l.7.7M8 2l-.7.7M2.7 7.3L2 8' stroke='#f0a000' stroke-width='.8'/><path d='M4 20.5L8.5 10.5h13l-4.5 10z' fill='#2b5fb4' stroke='#173f80' stroke-width='.7'/><path d='M7.3 13.8h12.8M5.8 17.1h12.8M12.8 10.5l-3 10M17.1 10.5l-3 10' stroke='#9cc2ff' stroke-width='.55'/><path d='M10 21v2M15.5 21v2' stroke='#5c6670' stroke-width='1'/><path d='M20.6 1.8l-2.6 4h2.2l-1.6 3.6 4.2-5h-2.3l1.7-2.6z' fill='#ffd43b' stroke='#b07800' stroke-width='.5'/></g></svg>";
+    [['현장', '', ''], ['🔩', '구조물 착공', ''], ['', '구조물 완료', SS_STR_DONE], ['🎛️', '전기 착공', ''], ['', '전기 완료', SS_ELEC_DONE], ['', '', '']].forEach(([t, tip, svg], i) => {
       const th = document.createElement('th');
-      th.colSpan = 2;
-      th.className = 'ss-grp';
-      th.title = tip;
-      const ic = document.createElement('span'); ic.className = 'ss-grp-ico'; ic.textContent = ico;
-      const ar = document.createElement('span'); ar.className = 'ss-arrow';
-      const fin = document.createElement('span'); fin.className = 'ss-finish'; fin.textContent = '🏁'; ar.appendChild(fin);
-      th.append(ic, ar);
-      mkGrip(th, gi);
+      if (svg) th.innerHTML = '<span class="ss-head-ico">' + svg + '</span>';
+      else if (i > 0 && t) { const ic = document.createElement('span'); ic.className = 'ss-head-ico'; ic.textContent = t; th.appendChild(ic); }
+      else th.textContent = t;
+      if (tip) th.title = tip;
+      if (i < 5) mkGrip(th, i);
       htr.appendChild(th);
     });
-    htr.appendChild(document.createElement('th'));
     thead.appendChild(htr);
     tb.appendChild(thead);
     const body = document.createElement('tbody');
