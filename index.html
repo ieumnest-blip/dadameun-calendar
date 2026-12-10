@@ -5063,6 +5063,7 @@ function siteCoreSame(a, b) {
 }
 function findSiteRiders(year, month, daysInMonth) {
   const out = new Map();
+  if (currentAccount === '2') return out; // 고민곰은 예전처럼 (같은 줄 올리기 안 함)
   try {
     const groups = new Map();
     for (let d = 1; d <= daysInMonth; d++) {
@@ -5181,7 +5182,7 @@ function buildMonthBlock(year, month) {
   // 같은 현장 하루 일정(기간 일정이 아닌 일정, 예: 🚚 자재 입고)도 그 날짜를 지나가는 같은 현장 긴 기간 막대 위에 작은 상자로 올림
   // dayRiders: 날짜 → [{ it, host(groupId) }] (막대 하나에 그 날 한 개만, 나머지는 원래처럼 칸 아래 목록에)
   const dayRiders = new Map();
-  try {
+  if (currentAccount !== '2') try { // 고민곰은 예전처럼 칸 아래 목록에만
     for (let d = 1; d <= daysInMonth; d++) {
       const k = keyOf(year, month, d);
       const hosts = [];
@@ -5281,7 +5282,7 @@ function buildMonthBlock(year, month) {
           st.dataset.icons = SUB_PARTS().filter((x) => subsHere.some((o) => (o.s.p || []).includes(x))).join('');
           // 자재 입고면 세부에서 고른 자재가 하나일 때 그 자재 그림 (예: 구조물 → 🔩), 여러 개면 윗분류 그림(자재 입고 🚚), 아니면 그 일정 앞 그림(없으면 📌)
           const pickedParts = st.dataset.icons ? [...st.dataset.icons.matchAll(/🟦|📟|🔩|🎛️|🏗️|📦/gu)].map((x) => x[0]) : [];
-          st.textContent = pickedParts.length === 1 ? pickedParts[0] : (pickedParts.length > 1 || subsHere.some((o) => o.s.p && o.s.p.length)) ? '🚚' : (subsHere[0].s.emoji || '📌');
+          st.textContent = (pickedParts.length === 1 && currentAccount !== '2') ? pickedParts[0] : (pickedParts.length > 1 || subsHere.some((o) => o.s.p && o.s.p.length)) ? '🚚' : (subsHere[0].s.emoji || '📌');
           st.title = subsHere.map((o) => subDeliveryLabel(o.s) + (o.s.m ? ' - ' + o.s.m : '')).join('\n');
           st.addEventListener('click', (e) => { e.stopPropagation(); }); // 눌러도 설명 창은 안 띄움
           // 마우스를 갖다 대면 설명이 뜨고, 떼면 사라짐
