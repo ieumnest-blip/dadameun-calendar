@@ -4090,6 +4090,8 @@ function renderSiteStatus() {
     name: ['이름 가나다순', (p, q) => p.name.localeCompare(q.name, 'ko')],
     str: ['구조물 착공 안 한 현장 먼저', (p, q) => (p.a.on - q.a.on) || cmpStr(p.first, q.first)],
     elec: ['전기 착공 안 한 현장 먼저', (p, q) => (p.b.on - q.b.on) || cmpStr(p.first, q.first)],
+    doneFirst: ['끝난 현장 먼저', (p, q) => (q.done - p.done) || cmpStr(p.first, q.first)],
+    notDoneFirst: ['안 끝난 현장 먼저', (p, q) => (p.done - q.done) || cmpStr(p.first, q.first)],
   };
   const list = sites.filter((x) => showHidden || !isHidden(x)).map((x) => {
     const a = valOf(x.name, 'str'), b = valOf(x.name, 'elec');
