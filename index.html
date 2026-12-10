@@ -2329,11 +2329,11 @@
   .site-status table { width: 100%; border-collapse: collapse; }
   .site-status th { font-size: 12px; font-weight: 700; color: #5b7f99; padding: 2px 4px 6px; text-align: center; white-space: nowrap; }
   .site-status th:first-child { text-align: left; }
-  .site-status td { font-size: 14px; padding: 5px 4px; border-top: 1px dashed #e3eaef; text-align: center; vertical-align: middle; height: auto; }
+  .site-status td { font-size: 13px; padding: 3px 4px; border-top: 1px dashed #e3eaef; text-align: center; vertical-align: middle; height: auto; }
   .site-status td.ss-name { text-align: left; font-weight: 700; color: #33546b; word-break: keep-all; }
-  .site-status td.ss-name small { display: block; white-space: nowrap; font-weight: 400; font-size: 11.5px; color: #8aa0b0; }
+  .site-status td.ss-name small { display: block; white-space: nowrap; font-weight: 400; font-size: 11px; color: #8aa0b0; }
   .site-status tr.ss-done td { opacity: .42; }
-  .site-status .ss-chk { width: 26px; height: 26px; border-radius: 7px; border: 2px solid #b9cbd8; background: #fff; font-size: 16px; line-height: 22px; padding: 0; cursor: pointer; color: #fff; }
+  .site-status .ss-chk { width: 18px; height: 18px; border-radius: 4px; border: 1.5px solid #9fb3c2; background: #fff; font-size: 12px; line-height: 15px; padding: 0; cursor: pointer; color: #fff; vertical-align: middle; }
   .site-status .ss-chk.on { background: #2f9e44; border-color: #2f9e44; }
   .site-status .ss-chk.auto.on { background: #69c47a; border-color: #69c47a; }
   .site-status .ss-hide { border: none; background: none; color: #b3c2cc; font-size: 13px; cursor: pointer; padding: 0 2px; }
@@ -4007,7 +4007,7 @@ function siteShortName(title) {
   let x = first;
   SITE_COMMON.forEach((w) => { if (x !== w) x = x.split(w).join(''); });
   x = x.replace(/[^\p{L}\p{N}]/gu, '');
-  return x.length >= 2 ? x : '';
+  return x.length >= 2 && /\p{L}/u.test(x) ? x : ''; // 숫자만 있는 이름(예: 11)은 현장으로 안 봄
 }
 function siteStageOf(title) {
   const t = String(title || '');
