@@ -2359,7 +2359,7 @@
   .site-status .ss-col-grip::after { content: ''; position: absolute; top: 20%; bottom: 20%; left: 3px; width: 2px; border-radius: 1px; background: #d5e0e8; }
   .site-status .ss-col-grip:hover::after, .site-status .ss-col-grip.dragging::after { background: #3d8fc0; }
   #siteStatusWrap .memo-freebox-title { display: flex; align-items: center; gap: 6px; padding-right: 26px; font-size: 16px; }
-  #siteStatusWrap .ss-sort { margin-left: auto; font-family: inherit; font-size: 12px; font-weight: 400; color: #33546b; border: 1px solid #c7d6de; border-radius: 6px; padding: 1px 2px; background: #fff; max-width: 60%; min-width: 0; }
+  #siteStatusWrap .ss-sort { margin-left: auto; font-family: inherit; font-size: 12px; font-weight: 400; color: #33546b; border: 1px solid #c7d6de; border-radius: 6px; padding: 2px 4px; height: auto; min-height: 24px; line-height: 1.4; box-sizing: border-box; background: #fff; max-width: 60%; min-width: 0; }
   .site-status .ss-table th { white-space: nowrap; text-overflow: ellipsis; }
   .site-status tr.ss-hidden td { opacity: .5; text-decoration: line-through; }
   .site-status tr.ss-hidden td .ss-hide { text-decoration: none; color: #3d8fc0; font-size: 15px; }
@@ -4113,7 +4113,9 @@ function renderSiteStatus() {
     startDesc: ['시작일 늦은 순', (p, q) => cmpStr(q.first, p.first)],
     name: ['이름 가나다순', (p, q) => p.name.localeCompare(q.name, 'ko')],
     str: ['구조물 착공 안 한 현장 먼저', (p, q) => (p.a.on - q.a.on) || cmpStr(p.first, q.first)],
+    strDone: ['구조물 착공한 현장 먼저', (p, q) => (q.a.on - p.a.on) || cmpStr(p.first, q.first)],
     elec: ['전기 착공 안 한 현장 먼저', (p, q) => (p.b.on - q.b.on) || cmpStr(p.first, q.first)],
+    elecDone: ['전기 착공한 현장 먼저', (p, q) => (q.b.on - p.b.on) || cmpStr(p.first, q.first)],
     doneFirst: ['끝난 현장 먼저', (p, q) => (q.done - p.done) || cmpStr(p.first, q.first)],
     notDoneFirst: ['안 끝난 현장 먼저', (p, q) => (p.done - q.done) || cmpStr(p.first, q.first)],
   };
