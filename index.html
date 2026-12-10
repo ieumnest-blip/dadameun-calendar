@@ -2335,8 +2335,9 @@
   .site-status .ss-col-grip { position: absolute; top: 0; right: -3px; width: 8px; height: 100%; cursor: col-resize; touch-action: none; z-index: 2; }
   .site-status .ss-col-grip::after { content: ''; position: absolute; top: 20%; bottom: 20%; left: 3px; width: 2px; border-radius: 1px; background: #d5e0e8; }
   .site-status .ss-col-grip:hover::after, .site-status .ss-col-grip.dragging::after { background: #3d8fc0; }
-  .site-status .ss-bar { margin: 0 0 4px; }
-  .site-status .ss-sort { font-family: inherit; font-size: 12px; color: #33546b; border: 1px solid #c7d6de; border-radius: 6px; padding: 2px 4px; background: #fff; max-width: 100%; }
+  #siteStatusWrap .memo-freebox-title { display: flex; align-items: center; gap: 6px; padding-right: 26px; }
+  #siteStatusWrap .ss-sort { margin-left: auto; font-family: inherit; font-size: 12px; font-weight: 400; color: #33546b; border: 1px solid #c7d6de; border-radius: 6px; padding: 1px 2px; background: #fff; max-width: 60%; min-width: 0; }
+  .site-status .ss-table th { white-space: nowrap; text-overflow: ellipsis; }
   .site-status tr.ss-hidden td { opacity: .5; text-decoration: line-through; }
   .site-status tr.ss-hidden td .ss-hide { text-decoration: none; color: #3d8fc0; font-size: 15px; }
   .site-status th { font-size: 12px; font-weight: 700; color: #5b7f99; padding: 2px 4px 6px; text-align: center; white-space: nowrap; }
@@ -4096,22 +4097,28 @@ function renderSiteStatus() {
   }).sort((SORTS[sortBy] || SORTS.start)[1]);
   const hiddenCount = sites.filter(isHidden).length;
   box.innerHTML = '';
-  // 정렬 고르기
-  const bar = document.createElement('div');
-  bar.className = 'ss-bar';
-  const sel = document.createElement('select');
-  sel.className = 'ss-sort';
-  Object.keys(SORTS).forEach((k) => { const o = document.createElement('option'); o.value = k; o.textContent = '정렬: ' + SORTS[k][0]; if (k === sortBy) o.selected = true; sel.appendChild(o); });
-  sel.addEventListener('change', () => { ui.sort = sel.value; saveUi(); renderSiteStatus(); });
-  sel.addEventListener('click', (e) => e.stopPropagation());
-  bar.appendChild(sel);
-  box.appendChild(bar);
+  // 정렬 고르기: 제목 줄 오른쪽 (⠿ 위치 옮기기 손잡이 왼쪽)
+  const titleEl = document.querySelector('#siteStatusWrap .memo-freebox-title');
+  let sel = titleEl && titleEl.querySelector('.ss-sort');
+  if (titleEl && !sel) {
+    sel = document.createElement('select');
+    sel.className = 'ss-sort';
+    sel.title = '정렬';
+    sel.addEventListener('change', () => { const u = (() => { try { return JSON.parse(localStorage.getItem('dadameunSiteStatusUI') || '{}') || {}; } catch (e) { return {}; } })(); u.sort = sel.value; try { localStorage.setItem('dadameunSiteStatusUI', JSON.stringify(u)); } catch (e) { /* 무시 */ } renderSiteStatus(); });
+    ['click', 'pointerdown', 'mousedown', 'touchstart'].forEach((ev) => sel.addEventListener(ev, (e) => e.stopPropagation(), { passive: true }));
+    const cb = titleEl.querySelector('.memo-collapse-btn');
+    titleEl.insertBefore(sel, cb || null);
+  }
+  if (sel) {
+    sel.innerHTML = '';
+    Object.keys(SORTS).forEach((k) => { const o = document.createElement('option'); o.value = k; o.textContent = SORTS[k][0]; if (k === sortBy) o.selected = true; sel.appendChild(o); });
+  }
   if (!list.length) {
     const e = document.createElement('div'); e.className = 'ss-empty'; e.textContent = '지난달 ~ 다음 달에 등록된 현장이 없어요.';
     box.appendChild(e);
   } else {
-    const W0 = [122, 58, 58, 30];
-    const W = (Array.isArray(ui.colW) && ui.colW.length === 4) ? ui.colW.map((w, i) => Number(w) || W0[i]) : W0.slice();
+    const W0 = [110, 76, 66, 26];
+    const W = (Array.isArray(ui.colW2) && ui.colW2.length === 4) ? ui.colW2.map((w, i) => Number(w) || W0[i]) : W0.slice();
     const tb = document.createElement('table');
     tb.className = 'ss-table';
     const cg = document.createElement('colgroup');
@@ -4121,7 +4128,7 @@ function renderSiteStatus() {
     setTableW();
     const thead = document.createElement('thead');
     const htr = document.createElement('tr');
-    ['현장', '구조물<br>착공', '전기<br>착공', ''].forEach((h, i) => {
+    ['현장', '구조물 착공', '전기 착공', ''].forEach((h, i) => {
       const th = document.createElement('th');
       th.innerHTML = h;
       if (i < 3) {
@@ -4136,11 +4143,11 @@ function renderSiteStatus() {
           W[i] = Math.round(Math.max(i === 0 ? 50 : 34, Math.min(400, sw + e.clientX - sx)));
           cols[i].style.width = W[i] + 'px'; setTableW();
         });
-        const end = () => { if (!drag) return; drag = false; g.classList.remove('dragging'); ui.colW = W.slice(); saveUi(); };
+        const end = () => { if (!drag) return; drag = false; g.classList.remove('dragging'); ui.colW2 = W.slice(); saveUi(); };
         g.addEventListener('pointerup', end);
         g.addEventListener('pointercancel', end);
         g.addEventListener('click', (e) => e.stopPropagation());
-        g.addEventListener('dblclick', (e) => { e.stopPropagation(); delete ui.colW; saveUi(); renderSiteStatus(); });
+        g.addEventListener('dblclick', (e) => { e.stopPropagation(); delete ui.colW2; saveUi(); renderSiteStatus(); });
         th.appendChild(g);
       }
       htr.appendChild(th);
