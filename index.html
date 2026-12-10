@@ -921,6 +921,11 @@
   .site-links-grid { display: grid; grid-template-columns: max-content 28px minmax(0, 1fr); column-gap: 6px; row-gap: 8px; align-items: center; }
   .site-links-grid .site-links-row { display: contents; }
   .site-links-row b { font-size: 12px; color: #555; white-space: nowrap; }
+  .site-links-row b.site-date-edit { cursor: pointer; text-decoration: underline dotted #9fb3c2; text-underline-offset: 3px; }
+  .site-links-row b.site-date-edit:hover { color: #1c7ed6; }
+  .site-links-row .site-todo-chk { cursor: pointer; margin-right: 3px; font-size: 14px; }
+  .site-links-row .site-edit-btn { border: none; background: rgba(255,255,255,.7); border-radius: 5px; font-size: 11px; padding: 0 3px; margin-left: 4px; cursor: pointer; vertical-align: middle; }
+  .site-links-row .site-edit-btn:hover { background: #fff; }
   .site-links-grid.with-hide { grid-template-columns: max-content 28px 28px minmax(0, 1fr); }
   .site-sticker-slot { display: flex; align-items: center; justify-content: center; }
   .site-hide-btn img.site-hide-ghost { width: 22px; height: auto; display: block; margin: auto; filter: drop-shadow(0 1px 1px rgba(0,0,0,.2)); }
@@ -8085,6 +8090,74 @@ function buildMemoItemCard(key, idx, refreshFn) {
         const hslot = document.createElement('span');
         hslot.className = 'site-sticker-slot';
         row.append(d, slot, hslot, chip);
+        // ✏️ 여기서 바로 고치기 → 달력에도 바로 반영
+        //  - 날짜 누르기: 날짜 바꾸기 (기간 일정은 길이 그대로 시작일만 옮김)
+        //  - ☐/☑ 누르기: 할일 완료 체크
+        //  - ✏️ 누르기: 그 일정 창을 열어서 제목·내용·색 등 고치기
+        const canEditDate = r.self || (r.it.groupId ? !!(r.it.start && r.it.end) : r.i >= 0);
+        if (canEditDate) {
+          d.classList.add('site-date-edit');
+          d.title = '눌러서 날짜 바꾸기';
+          d.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const inp = document.createElement('input');
+            inp.type = 'date';
+            inp.value = r.it.groupId ? r.it.start : r.k;
+            inp.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+            document.body.appendChild(inp);
+            const done = () => setTimeout(() => inp.remove(), 0);
+            inp.addEventListener('change', () => {
+              const nk = inp.value;
+              done();
+              if (!nk) return;
+              if (r.it.groupId) {
+                const len = daysBetweenKeys(r.it.start, r.it.end);
+                if (nk === r.it.start) return;
+                moveRangeGroup(r.it.groupId, nk, shiftKeyByDays(nk, len));
+              } else {
+                if (nk === r.k) return;
+                moveNormalItemToDate(r.k, r.i, nk);
+              }
+              renderCalendar();
+              if (typeof updateDdayWidget === 'function') updateDdayWidget();
+              // 이 창의 기간 일정이 옮겨졌으면 새 시작일로 다시 엶
+              if (r.self) { const nk2 = nk; const list = memos[nk2] || []; const ni = list.findIndex((x) => x.groupId === item.groupId); if (ni >= 0) { openItemPopup(nk2, ni); return; } }
+              refreshMemoPopup(key, idx);
+            });
+            inp.addEventListener('blur', done);
+            try { inp.showPicker(); } catch (er) { inp.focus(); inp.click(); }
+          });
+        }
+        if (r.it.isTodo && !r.self) {
+          const cbx = document.createElement('span');
+          cbx.className = 'site-todo-chk';
+          cbx.textContent = r.it.done ? '☑' : '☐';
+          cbx.title = r.it.done ? '완료 풀기' : '완료로 체크';
+          cbx.addEventListener('click', (e) => {
+            e.stopPropagation();
+            r.it.done = !r.it.done;
+            saveMemos(); renderCalendar(); refreshMemoPopup(key, idx);
+          });
+          chip.textContent = chip.textContent.replace(/^[☑☐] /, '');
+          chip.prepend(cbx);
+          chip.appendChild(spark);
+        }
+        if (!r.self) {
+          const eb = document.createElement('button');
+          eb.type = 'button';
+          eb.className = 'site-edit-btn';
+          eb.textContent = '✏️';
+          eb.title = '이 일정 고치기 (제목·내용·색 등)';
+          eb.addEventListener('click', (e) => {
+            e.stopPropagation();
+            let k2 = r.k, i2 = r.i;
+            if (r.it.groupId && (!(i2 >= 0) || !(memos[k2] || [])[i2])) {
+              k2 = r.it.start; i2 = (memos[k2] || []).findIndex((x) => x.groupId === r.it.groupId);
+            }
+            if (i2 >= 0 && memos[k2] && memos[k2][i2]) openItemPopup(k2, i2);
+          });
+          chip.appendChild(eb);
+        }
         // 👻(사용자 캐릭터) 이 기간 일정에 포함하고 달력 날짜 칸에서는 숨기기 (업체연락도 각각) - 졸린곰·고민곰 둘 다
         if (!r.self && !r.it.groupId) {
           const hidden = !!r.it.calHidden;
