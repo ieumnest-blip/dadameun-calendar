@@ -2328,6 +2328,17 @@
   .site-status { font-size: 14px; }
   .site-status table { width: 100%; border-collapse: collapse; }
   .site-status thead th { position: sticky; top: 0; background: #fff; z-index: 1; }
+  .site-status { overflow-x: auto; }
+  .site-status .ss-table { table-layout: fixed; border-collapse: collapse; }
+  .site-status .ss-table th { position: sticky; top: 0; }
+  .site-status .ss-table th, .site-status .ss-table td { overflow: hidden; }
+  .site-status .ss-col-grip { position: absolute; top: 0; right: -3px; width: 8px; height: 100%; cursor: col-resize; touch-action: none; z-index: 2; }
+  .site-status .ss-col-grip::after { content: ''; position: absolute; top: 20%; bottom: 20%; left: 3px; width: 2px; border-radius: 1px; background: #d5e0e8; }
+  .site-status .ss-col-grip:hover::after, .site-status .ss-col-grip.dragging::after { background: #3d8fc0; }
+  .site-status .ss-bar { margin: 0 0 4px; }
+  .site-status .ss-sort { font-family: inherit; font-size: 12px; color: #33546b; border: 1px solid #c7d6de; border-radius: 6px; padding: 2px 4px; background: #fff; max-width: 100%; }
+  .site-status tr.ss-hidden td { opacity: .5; text-decoration: line-through; }
+  .site-status tr.ss-hidden td .ss-hide { text-decoration: none; color: #3d8fc0; font-size: 15px; }
   .site-status th { font-size: 12px; font-weight: 700; color: #5b7f99; padding: 2px 4px 6px; text-align: center; white-space: nowrap; }
   .site-status th:first-child { text-align: left; }
   .site-status td { font-size: 13px; padding: 3px 4px; border-top: 1px dashed #e3eaef; text-align: center; vertical-align: middle; height: auto; }
@@ -4064,23 +4075,84 @@ function renderSiteStatus() {
     if (m === true || m === false) return { on: m, auto: false };
     return { on: !!(auto[name] && auto[name][stage]), auto: true };
   };
-  const list = sites.filter((x) => !(st[x.name] && st[x.name].hidden)).map((x) => {
+  // 정렬 (이 기기에 기억) · 열 너비 (끌어서 조절, 이 기기에 기억) · 뺀 현장 보기
+  let ui = {};
+  try { ui = JSON.parse(localStorage.getItem('dadameunSiteStatusUI') || '{}') || {}; } catch (e) { ui = {}; }
+  const saveUi = () => { try { localStorage.setItem('dadameunSiteStatusUI', JSON.stringify(ui)); } catch (e) { /* 무시 */ } };
+  const sortBy = ui.sort || 'start';
+  const isHidden = (x) => !!(st[x.name] && st[x.name].hidden);
+  const showHidden = !!renderSiteStatus._showHidden;
+  const cmpStr = (p, q) => (p < q ? -1 : p > q ? 1 : 0);
+  const SORTS = {
+    start: ['시작일 빠른 순', (p, q) => cmpStr(p.first, q.first)],
+    startDesc: ['시작일 늦은 순', (p, q) => cmpStr(q.first, p.first)],
+    name: ['이름 가나다순', (p, q) => p.name.localeCompare(q.name, 'ko')],
+    str: ['구조물 착공 안 한 현장 먼저', (p, q) => (p.a.on - q.a.on) || cmpStr(p.first, q.first)],
+    elec: ['전기 착공 안 한 현장 먼저', (p, q) => (p.b.on - q.b.on) || cmpStr(p.first, q.first)],
+  };
+  const list = sites.filter((x) => showHidden || !isHidden(x)).map((x) => {
     const a = valOf(x.name, 'str'), b = valOf(x.name, 'elec');
-    return { ...x, a, b, done: a.on && b.on };
-  }).sort((p, q) => (p.done - q.done) || (p.first < q.first ? -1 : p.first > q.first ? 1 : 0));
-  const hiddenCount = sites.filter((x) => st[x.name] && st[x.name].hidden).length;
+    return { ...x, a, b, done: a.on && b.on, hidden: isHidden(x) };
+  }).sort((SORTS[sortBy] || SORTS.start)[1]);
+  const hiddenCount = sites.filter(isHidden).length;
   box.innerHTML = '';
+  // 정렬 고르기
+  const bar = document.createElement('div');
+  bar.className = 'ss-bar';
+  const sel = document.createElement('select');
+  sel.className = 'ss-sort';
+  Object.keys(SORTS).forEach((k) => { const o = document.createElement('option'); o.value = k; o.textContent = '정렬: ' + SORTS[k][0]; if (k === sortBy) o.selected = true; sel.appendChild(o); });
+  sel.addEventListener('change', () => { ui.sort = sel.value; saveUi(); renderSiteStatus(); });
+  sel.addEventListener('click', (e) => e.stopPropagation());
+  bar.appendChild(sel);
+  box.appendChild(bar);
   if (!list.length) {
     const e = document.createElement('div'); e.className = 'ss-empty'; e.textContent = '지난달 ~ 다음 달에 등록된 현장이 없어요.';
     box.appendChild(e);
   } else {
+    const W0 = [122, 58, 58, 30];
+    const W = (Array.isArray(ui.colW) && ui.colW.length === 4) ? ui.colW.map((w, i) => Number(w) || W0[i]) : W0.slice();
     const tb = document.createElement('table');
-    tb.innerHTML = '<thead><tr><th>현장</th><th>구조물<br>착공</th><th>전기<br>착공</th><th></th></tr></thead>';
+    tb.className = 'ss-table';
+    const cg = document.createElement('colgroup');
+    const cols = W.map((w) => { const c = document.createElement('col'); c.style.width = w + 'px'; cg.appendChild(c); return c; });
+    tb.appendChild(cg);
+    const setTableW = () => { tb.style.width = W.reduce((x, y) => x + y, 0) + 'px'; };
+    setTableW();
+    const thead = document.createElement('thead');
+    const htr = document.createElement('tr');
+    ['현장', '구조물<br>착공', '전기<br>착공', ''].forEach((h, i) => {
+      const th = document.createElement('th');
+      th.innerHTML = h;
+      if (i < 3) {
+        // 열 오른쪽 끝을 마우스(손가락)로 끌어서 너비 조절, 두 번 누르면 원래 너비
+        const g = document.createElement('span');
+        g.className = 'ss-col-grip';
+        g.title = '끌어서 열 너비 조절 (두 번 누르면 원래대로)';
+        let sx = 0, sw = 0, drag = false;
+        g.addEventListener('pointerdown', (e) => { drag = true; sx = e.clientX; sw = W[i]; g.setPointerCapture(e.pointerId); g.classList.add('dragging'); e.preventDefault(); e.stopPropagation(); });
+        g.addEventListener('pointermove', (e) => {
+          if (!drag) return;
+          W[i] = Math.round(Math.max(i === 0 ? 50 : 34, Math.min(400, sw + e.clientX - sx)));
+          cols[i].style.width = W[i] + 'px'; setTableW();
+        });
+        const end = () => { if (!drag) return; drag = false; g.classList.remove('dragging'); ui.colW = W.slice(); saveUi(); };
+        g.addEventListener('pointerup', end);
+        g.addEventListener('pointercancel', end);
+        g.addEventListener('click', (e) => e.stopPropagation());
+        g.addEventListener('dblclick', (e) => { e.stopPropagation(); delete ui.colW; saveUi(); renderSiteStatus(); });
+        th.appendChild(g);
+      }
+      htr.appendChild(th);
+    });
+    thead.appendChild(htr);
+    tb.appendChild(thead);
     const body = document.createElement('tbody');
     const md = (k) => Number(k.slice(5, 7)) + '/' + Number(k.slice(8, 10));
     list.forEach((x) => {
       const tr = document.createElement('tr');
       if (x.done) tr.className = 'ss-done';
+      if (x.hidden) tr.classList.add('ss-hidden');
       const nm = document.createElement('td'); nm.className = 'ss-name';
       nm.textContent = x.name;
       const sm = document.createElement('small'); sm.textContent = md(x.first) + ' ~ ' + md(x.last);
@@ -4107,12 +4179,14 @@ function renderSiteStatus() {
       });
       const hd = document.createElement('td');
       const hb = document.createElement('button');
-      hb.type = 'button'; hb.className = 'ss-hide'; hb.textContent = '✕'; hb.title = '이 현장은 목록에서 빼기';
+      hb.type = 'button'; hb.className = 'ss-hide';
+      hb.textContent = x.hidden ? '↺' : '✕';
+      hb.title = x.hidden ? '목록에 다시 넣기' : '이 현장은 목록에서 빼기';
       hb.addEventListener('click', (e) => {
         e.stopPropagation();
         const s2 = loadSiteStatus();
         s2[x.name] = s2[x.name] || {};
-        s2[x.name].hidden = true;
+        if (x.hidden) delete s2[x.name].hidden; else s2[x.name].hidden = true;
         saveSiteStatus(s2);
         renderSiteStatus();
       });
@@ -4126,14 +4200,13 @@ function renderSiteStatus() {
   const foot = document.createElement('div');
   foot.className = 'ss-foot';
   foot.textContent = '연한 초록 = 일정 날짜가 지나서 자동 체크 · 눌러서 바꿀 수 있어요';
-  if (hiddenCount) {
+  if (hiddenCount || showHidden) {
     const rb = document.createElement('button');
-    rb.type = 'button'; rb.textContent = ' 뺀 현장 ' + hiddenCount + '곳 다시 보기';
+    rb.type = 'button';
+    rb.textContent = showHidden ? '뺀 현장 숨기기' : '뺀 현장 ' + hiddenCount + '곳 보기 (↺ 눌러 되살리기)';
     rb.addEventListener('click', (e) => {
       e.stopPropagation();
-      const s2 = loadSiteStatus();
-      Object.keys(s2).forEach((n) => { if (s2[n]) delete s2[n].hidden; });
-      saveSiteStatus(s2);
+      renderSiteStatus._showHidden = !showHidden;
       renderSiteStatus();
     });
     foot.appendChild(document.createElement('br'));
