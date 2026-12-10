@@ -5048,6 +5048,12 @@ function makeFollowFromEl(it) {
 }
 /* 이 달에 보이는 기간 일정 중, 하루·이틀짜리 짧은 기간 일정이 같은 현장의 긴 기간 일정과
    (긴 일정 기간 안이거나 2주 안쪽으로 가까우면) 짝을 지음 → 짧은 일정은 긴 일정과 같은 줄에 작은 상자로 올림 */
+function siteCoreSame(a, b) {
+  if (!a || !b || a[0] !== b[0]) return false;
+  const da = a.match(/\d+/g), db = b.match(/\d+/g);
+  if (da && db && !da.some((x) => db.includes(x))) return false;
+  return sameCharCount(a, b) >= 2;
+}
 function findSiteRiders(year, month, daysInMonth) {
   const out = new Map();
   try {
@@ -5061,12 +5067,7 @@ function findSiteRiders(year, month, daysInMonth) {
       const s = keyToDate(it.start), e = keyToDate(it.end);
       return { it, s, e, days: Math.round((e - s) / 864e5) + 1, core: siteCore(contactSiteName(it.title || firstLine(it.text))) };
     }).filter((x) => x.core.length >= 2);
-    const same = (a, b) => {
-      if (a[0] !== b[0]) return false;
-      const da = a.match(/\d+/g), db = b.match(/\d+/g);
-      if (da && db && !da.some((x) => db.includes(x))) return false;
-      return sameCharCount(a, b) >= 2;
-    };
+    const same = siteCoreSame;
     info.filter((r) => r.days <= 2).forEach((r) => {
       let best = null, bestGap = 1e9;
       info.forEach((h) => {
@@ -5170,6 +5171,39 @@ function buildMonthBlock(year, month) {
     });
   }
 
+  // 같은 현장 하루 일정(기간 일정이 아닌 일정, 예: 🚚 자재 입고)도 그 날짜를 지나가는 같은 현장 긴 기간 막대 위에 작은 상자로 올림
+  // dayRiders: 날짜 → [{ it, host(groupId) }] (막대 하나에 그 날 한 개만, 나머지는 원래처럼 칸 아래 목록에)
+  const dayRiders = new Map();
+  try {
+    for (let d = 1; d <= daysInMonth; d++) {
+      const k = keyOf(year, month, d);
+      const hosts = [];
+      const here = itemsWithFollow(k);
+      here.forEach((h) => {
+        if (!h.groupId || h._fl || !h.start || !h.end || riderOf.has(h.groupId) || hosts.some((x) => x.h.groupId === h.groupId)) return;
+        if (Math.round((keyToDate(h.end) - keyToDate(h.start)) / 864e5) + 1 < 3) return;
+        // 이 날 이 막대 줄에 이미 짧은 기간 일정 상자가 올라가 있으면 건너뜀
+        if ([...riderOf.entries()].some(([g, hg]) => hg === h.groupId && here.some((x) => x.groupId === g))) return;
+        const core = siteCore(contactSiteName(h.title || firstLine(h.text)));
+        if (core.length >= 2) hosts.push({ h, core });
+      });
+      if (!hosts.length) continue;
+      const used = new Set();
+      (memos[k] || []).filter((it) => it && !it.groupId).sort((a, b) => (a.order || 0) - (b.order || 0)).forEach((it) => {
+        if (FOLLOW_HIDE.has(it) || it.calHidden || it.followOf || it.contactOf || it.isTodo) return;
+        const core = siteCore(contactSiteName(it.title || firstLine(it.text)));
+        if (core.length < 2) return;
+        const host = hosts.find((x) => !used.has(x.h.groupId) && siteCoreSame(x.core, core));
+        if (!host) return;
+        used.add(host.h.groupId);
+        if (!dayRiders.has(k)) dayRiders.set(k, []);
+        dayRiders.get(k).push({ it, host: host.h.groupId });
+      });
+    }
+  } catch (e) { /* 못 찾으면 예전처럼 칸 아래 목록에 */ }
+  const dayRiderItems = new Set();
+  dayRiders.forEach((arr) => arr.forEach((o) => dayRiderItems.add(o.it)));
+
   let day = 1;
   for (let row = 0; row < 6 && day <= daysInMonth; row++) {
     const tr = document.createElement('tr');
@@ -5261,7 +5295,7 @@ function buildMonthBlock(year, month) {
 
         // 기간 막대들 아래로, 하루짜리 항목들을 꽉 찬 색상 막대로 순서대로 쌓음
         // 확인일로 이어진 건 점선 줄에 따로 그림 / 졸린곰: 기간 일정에 포함해 달력에서 숨긴 일정은 안 그림 (날짜 옆 스티커로만)
-        const listItems = normalItems.filter((it) => !FOLLOW_HIDE.has(it) && !it.calHidden);
+        const listItems = normalItems.filter((it) => !FOLLOW_HIDE.has(it) && !it.calHidden && !dayRiderItems.has(it));
         if (listItems.length > 0) {
           const list = document.createElement('div');
           list.className = 'memo-list';
@@ -5445,15 +5479,23 @@ function buildMonthBlock(year, month) {
 
             // 같은 줄에 올라간 짧은 일정 상자가 막대 앞쪽·뒤쪽 칸을 덮으면, 막대 글자는 그 칸을 비켜서 가운데 맞춤
             const myRiders = [...riderOf.entries()].filter(([, h]) => h === seg.item.groupId).map(([g]) => g);
-            if (myRiders.length) {
+            if (myRiders.length || rowCells.some((cl) => cl && !cl.ghost && (dayRiders.get(cl.k) || []).some((o) => o.host === seg.item.groupId))) {
               const covered = new Array(seg.length).fill(false);
               for (let ci = seg.startCol; ci <= seg.endCol; ci++) {
                 const cl = rowCells[ci];
                 if (cl && cl.rangeItems.some((x) => myRiders.includes(x.groupId))) covered[ci - seg.startCol] = true;
+                if (cl && !cl.ghost && (dayRiders.get(cl.k) || []).some((o) => o.host === seg.item.groupId)) covered[ci - seg.startCol] = true;
               }
-              let lead = 0; while (lead < seg.length && covered[lead]) lead++;
-              let tail = 0; while (tail < seg.length - lead && covered[seg.length - 1 - tail]) tail++;
-              if (lead < seg.length) {
+              // 덮이지 않은 칸 중 가장 길게 이어진 곳에 막대 글자를 놓음 (가운데 칸에 상자가 있어도 글자가 가려지지 않게)
+              let bs = -1, bl = 0;
+              for (let i = 0; i < seg.length;) {
+                if (covered[i]) { i++; continue; }
+                let j = i; while (j < seg.length && !covered[j]) j++;
+                if (j - i > bl) { bl = j - i; bs = i; }
+                i = j;
+              }
+              if (bs >= 0) {
+                const lead = bs, tail = seg.length - bs - bl;
                 if (lead) label.style.marginLeft = 'calc(' + (lead / seg.length * 100) + '% + 6px)';
                 if (tail) label.style.marginRight = 'calc(' + (tail / seg.length * 100) + '% + 6px)';
               }
@@ -5463,6 +5505,43 @@ function buildMonthBlock(year, month) {
           seg = item ? { item, length: 1, startTd: cell.td, startK: cell.k, startCol: c, endK: cell.k, endCol: c } : null;
         }
       }
+    });
+    // 같은 현장 하루 일정 상자 (긴 막대와 같은 줄, 막대 위에)
+    rowCells.forEach((cl, c) => {
+      if (!cl || cl.ghost) return;
+      (dayRiders.get(cl.k) || []).forEach(({ it, host }) => {
+        if (!laneOf.has(host)) return;
+        const lane = laneOf.get(host);
+        const idx = (memos[cl.k] || []).indexOf(it);
+        const wrap = document.createElement('div');
+        wrap.className = 'range-line range-rider range-short range-on-host day-rider';
+        wrap.dataset.lane = lane;
+        wrap.dataset.startCol = c;
+        wrap.dataset.endCol = c;
+        wrap.style.top = (LANE_TOP0 + lane * LANE_STEP) + 'px';
+        wrap.style.width = '100%';
+        const hostItem = cl.rangeItems.find((x) => x.groupId === host);
+        wrap.style.setProperty('--line-color', it.bgColor || it.color || (hostItem && (hostItem.bgColor || hostItem.color)) || '#3d8fc0');
+        const track = document.createElement('div');
+        track.className = 'range-line-track';
+        wrap.appendChild(track);
+        const label = document.createElement('div');
+        label.className = 'range-line-label';
+        label.style.color = it.color || '#33546b';
+        label.style.backgroundColor = it.bgColor || '#fff';
+        label.dataset.date = cl.k;
+        label.dataset.idx = idx;
+        const full = (it.alarmTime ? '⏰ ' : '') + calendarLabel(it);
+        label.title = full;
+        const m = full.match(/^[^\p{L}\p{N}]*/u);
+        const head = m ? m[0] : '';
+        if (head.trim()) { const ic = document.createElement('span'); ic.className = 'rider-ico'; ic.textContent = head.trim(); label.appendChild(ic); }
+        const tx = document.createElement('span'); tx.className = 'rider-txt'; tx.textContent = full.slice(head.length);
+        label.appendChild(tx);
+        wrap.appendChild(label);
+        attachLongPressMove(wrap, () => ({ type: 'normal', key: cl.k, idx, text: it.text }));
+        cl.td.appendChild(wrap);
+      });
     });
 
     tbody.appendChild(tr);
