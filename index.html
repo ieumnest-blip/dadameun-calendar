@@ -9549,7 +9549,7 @@ document.getElementById('nextMonth').addEventListener('click', () => {
      줄 수는 그 일정에 저장(calLines)돼서 다른 기기에서도 같게 보임 */
 function applyOneLineView() {
   const wrap = document.getElementById('calendarWrap');
-  if (wrap) wrap.classList.add('one-line');
+  if (wrap) wrap.classList.toggle('one-line', currentAccount === '1'); // 졸린곰만 (고민곰은 예전처럼 글자 전체)
 }
 function dayItemOf(prow) {
   const td = prow.closest('td');
@@ -9577,7 +9577,7 @@ function hideDayItemFloat() {
 }
 function markOneLineExpandable() {
   const wrap = document.getElementById('calendarWrap');
-  if (!wrap) return;
+  if (!wrap || currentAccount !== '1') return;
   wrap.querySelectorAll('.memo-preview').forEach((prow) => {
     if (prow._lineSetup) return;
     prow._lineSetup = true;
