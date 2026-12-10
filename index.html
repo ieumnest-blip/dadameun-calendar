@@ -4945,15 +4945,20 @@ function siteRangesOf(obj) {
     const core = siteCore(it.title || firstLine(it.text));
     if (core.length < 2) return;
     const d = keyToDate(it.start); d.setDate(d.getDate() - SITE_LEAD_DAYS);
-    ranges.set(it.groupId, { gid: it.groupId, start: it.start, from: keyOf(d.getFullYear(), d.getMonth(), d.getDate()), end: it.end, color: it.color, core, item: it });
+    ranges.set(it.groupId, { gid: it.groupId, start: it.start, from: keyOf(d.getFullYear(), d.getMonth(), d.getDate()), end: it.end, color: it.color, bg: it.bgColor, core, item: it });
   }));
   return Array.from(ranges.values());
 }
 /* 하루 일정 하나가 기간 일정 x 와 같은 현장이면 같은 글자 수(2 이상), 아니면 0 */
 /* 손으로 바꾼 연결: it.siteLink = 이 기간에 꼭 연관 / it.siteUnlink = [이 기간들과는 연관 아님] */
 function siteUnlinked(it, gid) { return !!(it.siteUnlink && it.siteUnlink.includes(gid)); }
+/* 하루 일정 제목에서 현장 이름 핵심 글자 (앞에 붙은 청구 번호 "2 미락 …" 같은 숫자는 빼고) */
+function itemSiteCore(it) {
+  const t = String(it.title || firstLine(it.text) || '').replace(/^([^\p{L}\p{N}]*)\d{1,2}\s+/u, '$1');
+  return siteCore(contactSiteName(t));
+}
 function siteScore(k, it, x, lateEnd, earlyStart) {
-  const core = siteCore(contactSiteName(it.title || firstLine(it.text)));
+  const core = itemSiteCore(it);
   if (!core || k < (earlyStart || x.from) || k > (lateEnd || x.end) || x.core[0] !== core[0]) return 0;
   const dx = x.core.match(/\d+/g), dc = core.match(/\d+/g);
   if (dx && dc && !dx.some((d) => dc.includes(d))) return 0;
@@ -4962,7 +4967,7 @@ function siteScore(k, it, x, lateEnd, earlyStart) {
 }
 /* 하루 일정 하나가 어느 기간 일정과 같은 현장인지 (없으면 null) */
 function siteRangeFor(k, it, rl) {
-  const core = siteCore(contactSiteName(it.title || firstLine(it.text)));
+  const core = itemSiteCore(it);
   let r = null, best = 1;
   if (core) rl.forEach((x) => {
     if (k < x.from || k > x.end || x.core[0] !== core[0]) return;
@@ -5025,7 +5030,7 @@ function linkedDeliveriesOf(groupId, obj) {
 }
 function applySiteColors(obj, acc) {
   if ((acc || currentAccount) !== '1') return;
-  const rl = siteRangesOf(obj).filter((x) => x.color);
+  const rl = siteRangesOf(obj).filter((x) => x.color || x.bg);
   Object.keys(obj).forEach((k) => (obj[k] || []).forEach((it) => {
     if (!it || it.groupId || it.contactOf || it.siteKeep) return;
     const r = siteRangeFor(k, it, rl);
@@ -5034,7 +5039,8 @@ function applySiteColors(obj, acc) {
       delete it.siteAuto; delete it.siteOrig; it.siteKeep = true; return;
     }
     if (r) {
-      const c = r.color, b = lightBg(r.color);
+      // 기간 일정의 글자색·배경색을 그대로 (배경색이 없으면 글자색을 연하게 해서 배경으로)
+      const c = r.color || null, b = r.bg || lightBg(r.color) || null;
       if (!it.siteAuto) it.siteOrig = { c: it.color || null, b: it.bgColor || null };
       it.color = c; it.bgColor = b; it.siteAuto = { c, b };
     } else if (it.siteAuto) {
@@ -6005,6 +6011,8 @@ function selectMonth(year, month, smooth) {
 }
 
 function renderCalendar() {
+  // 졸린곰: 기간 일정이 새로 생기거나 색이 바뀌면 같은 현장 하루 일정 색도 바로 맞춤 (저장은 다음 저장 때 같이)
+  try { applySiteColors(memos, currentAccount); } catch (e) { /* 무시 */ }
   buildSubStickerMap();
   buildFollowLinks();
   document.getElementById('monthYearLabel').textContent = `${curYear}년 ${curMonth + 1}월`;
