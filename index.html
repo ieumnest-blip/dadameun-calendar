@@ -2357,6 +2357,7 @@
   .site-status .ss-table thead { position: sticky; top: 0; z-index: 1; background: #fff; }
   .site-status .ss-head-ico { display: inline-flex; align-items: center; justify-content: center; height: 22px; font-size: 16px; line-height: 1; }
   .site-status .ss-head-ico svg { display: block; }
+  .site-status .ss-count { margin-left: 6px; padding: 0 6px; border-radius: 9px; background: #eef4f8; color: #33546b; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
   /* 묶음 머리: 왼쪽 착공 칸 가운데에서 오른쪽 완료 칸 가운데까지 화살표 */
   .site-status .ss-table th.ss-grp { text-align: left; }
   .site-status .ss-grp-ico { position: absolute; left: 25%; top: 50%; transform: translate(-50%, -62%); font-size: 15px; line-height: 1; z-index: 1; }
@@ -4164,8 +4165,8 @@ function renderSiteStatus() {
     const e = document.createElement('div'); e.className = 'ss-empty'; e.textContent = '지난달 ~ 다음 달에 등록된 현장이 없어요.';
     box.appendChild(e);
   } else {
-    const W0 = [100, 40, 40, 40, 40, 22];
-    const W = (Array.isArray(ui.colW6) && ui.colW6.length === 6) ? ui.colW6.map((w, i) => Number(w) || W0[i]) : W0.slice();
+    const W0 = [118, 38, 38, 38, 38, 22];
+    const W = (Array.isArray(ui.colW7) && ui.colW7.length === 6) ? ui.colW7.map((w, i) => Number(w) || W0[i]) : W0.slice();
     const tb = document.createElement('table');
     tb.className = 'ss-table';
     const cg = document.createElement('colgroup');
@@ -4188,11 +4189,11 @@ function renderSiteStatus() {
         cols[i].style.width = W[i] + 'px';
         setTableW();
       });
-      const end = () => { if (!drag) return; drag = false; g.classList.remove('dragging'); ui.colW6 = W.slice(); saveUi(); };
+      const end = () => { if (!drag) return; drag = false; g.classList.remove('dragging'); ui.colW7 = W.slice(); saveUi(); };
       g.addEventListener('pointerup', end);
       g.addEventListener('pointercancel', end);
       g.addEventListener('click', (e) => e.stopPropagation());
-      g.addEventListener('dblclick', (e) => { e.stopPropagation(); delete ui.colW6; saveUi(); renderSiteStatus(); });
+      g.addEventListener('dblclick', (e) => { e.stopPropagation(); delete ui.colW7; saveUi(); renderSiteStatus(); });
       th.appendChild(g);
     };
     // 머리 한 줄: 현장 | 🔩(구조물 착공) | 구조물이 다 세워진 그림(구조물 완료) | 🎛️(전기 착공) | 모듈이 발전하는 그림(전기 완료)
@@ -4203,6 +4204,15 @@ function renderSiteStatus() {
       if (svg) th.innerHTML = '<span class="ss-head-ico">' + svg + '</span>';
       else if (i > 0 && t) { const ic = document.createElement('span'); ic.className = 'ss-head-ico'; ic.textContent = t; th.appendChild(ic); }
       else th.textContent = t;
+      if (i === 0) {
+        // 현장 이름 옆에: 전체 현장 수 중 구조물 착공한 현장 수 (뺀 현장은 빼고)
+        const vis = list.filter((x) => !x.hidden);
+        const cnt = document.createElement('span');
+        cnt.className = 'ss-count';
+        cnt.textContent = '🔩 ' + vis.filter((x) => x.a.on).length + '/' + vis.length;
+        cnt.title = '전체 ' + vis.length + '곳 중 구조물 착공 ' + vis.filter((x) => x.a.on).length + '곳';
+        th.appendChild(cnt);
+      }
       if (tip) th.title = tip;
       if (i < 5) mkGrip(th, i);
       htr.appendChild(th);
