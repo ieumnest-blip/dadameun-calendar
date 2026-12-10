@@ -839,6 +839,9 @@
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal;
   }
   /* 같은 현장 긴 막대와 같은 줄에 올라간 짧은 일정 상자 (예: 자재 입고): 막대보다 위에, 한 줄, 그림 2개는 보이게 */
+  /* 상자 앞뒤 빈칸에 나눠 쓴 막대 글자 */
+  .range-line-label.split-label { position: relative; white-space: nowrap; overflow: hidden; padding-left: 0 !important; padding-right: 0 !important; }
+  .range-line-label.split-label .split-piece { position: absolute; top: 0; display: block; padding: 0 5px; box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .range-line.range-rider { z-index: 2; }
   .range-line.range-rider .range-line-label { padding: 2px 3px; margin: 3px 2px 0; text-overflow: ellipsis; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
   .range-line.range-rider.range-on-host .range-line-track { visibility: hidden; }
@@ -5501,11 +5504,19 @@ function buildMonthBlock(year, month) {
               }
               // 덮이지 않은 칸 중 가장 길게 이어진 곳에 막대 글자를 놓음 (가운데 칸에 상자가 있어도 글자가 가려지지 않게)
               let bs = -1, bl = 0;
+              const runs = [];
               for (let i = 0; i < seg.length;) {
                 if (covered[i]) { i++; continue; }
                 let j = i; while (j < seg.length && !covered[j]) j++;
+                runs.push([i, j - i]);
                 if (j - i > bl) { bl = j - i; bs = i; }
                 i = j;
+              }
+              // 빈 칸이 상자 앞뒤로 나뉘어 있으면, 글자가 한 칸에 다 안 들어갈 때 앞 빈칸 → 뒤 빈칸으로 이어서 씀 (fitSplitRangeLabels)
+              if (runs.length >= 2) {
+                label.dataset.runs = JSON.stringify(runs);
+                label.dataset.len = seg.length;
+                label.dataset.full = label.textContent;
               }
               if (bs >= 0) {
                 const lead = bs, tail = seg.length - bs - bl;
@@ -5698,8 +5709,68 @@ function renderCalendar() {
   for (let m = 0; m < 12; m++) {
     wrap.appendChild(buildMonthBlock(curYear, m));
   }
-  requestAnimationFrame(() => { fitRangeStickers(); adjustRangeLaneHeights(); scheduleFollowDraw(); });
+  requestAnimationFrame(() => { fitRangeStickers(); fitSplitRangeLabels(); adjustRangeLaneHeights(); scheduleFollowDraw(); });
 }
+/* 기간 막대 글자가 중간에 얹힌 일정 상자 때문에 나뉜 빈 칸 하나에 다 안 들어가면,
+   앞 빈칸부터 채우고 남은 글자를 상자 뒤 빈칸에 이어서 씀 (마지막 칸에서도 넘치면 … ) */
+function fitSplitRangeLabels() {
+  const cv = fitSplitRangeLabels._cv || (fitSplitRangeLabels._cv = document.createElement('canvas'));
+  const ctx = cv.getContext('2d');
+  const seg = (typeof Intl !== 'undefined' && Intl.Segmenter) ? new Intl.Segmenter('ko', { granularity: 'grapheme' }) : null;
+  document.querySelectorAll('.month-block .range-line-label[data-runs]').forEach((label) => {
+    try {
+      const wrap = label.closest('.range-line');
+      const runs = JSON.parse(label.dataset.runs), n = Number(label.dataset.len) || 1;
+      const full = label.dataset.full || '';
+      // 처음 상태로 되돌림 (가장 긴 빈칸에 가운데 맞춤)
+      label.classList.remove('split-label');
+      if (label._split) { label.textContent = full; label._split = false; }
+      const cs = getComputedStyle(label);
+      const fs = parseFloat(cs.fontSize) || 12;
+      ctx.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+      const cw = wrap.offsetWidth / n;
+      if (!cw) return;
+      const gs = seg ? [...seg.segment(full)].map((x) => x.segment) : Array.from(full);
+      const wOf = (g) => (/\p{Extended_Pictographic}|[\u2460-\u2473]|\u20E3/u.test(g) ? fs * 1.15 : ctx.measureText(g).width);
+      const total = gs.reduce((a, g) => a + wOf(g), 0);
+      const PAD = 10;
+      const longest = Math.max(...runs.map((r) => r[1]));
+      if (total <= longest * cw - PAD - 12) return; // 한 칸에 다 들어가면 그대로
+      // 앞 빈칸부터 채워 나눔
+      const pieces = [];
+      let i = 0;
+      runs.forEach(([st, len], ri) => {
+        while (i < gs.length && gs[i] === ' ' && pieces.length) i++;
+        const avail = len * cw - PAD - (ri === 0 || ri === runs.length - 1 ? 8 : 0);
+        let w = 0, j = i;
+        if (ri === runs.length - 1) j = gs.length;
+        else while (j < gs.length && w + wOf(gs[j]) <= avail) { w += wOf(gs[j]); j++; }
+        pieces.push({ st, len, text: gs.slice(i, j).join(''), ri });
+        i = j;
+      });
+      const used = pieces.filter((p) => p.text.trim());
+      if (used.length < 2) return;
+      label.textContent = '\u00a0';
+      label.classList.add('split-label');
+      label._split = true;
+      const bl = parseFloat(cs.borderLeftWidth) || 0;
+      const lOff = label.offsetLeft + bl; // 막대(wrap) 왼쪽에서 글자 상자 안쪽까지
+      used.forEach((p, k) => {
+        const sp = document.createElement('span');
+        sp.className = 'split-piece';
+        sp.textContent = p.text.trim();
+        const left = Math.max(0, p.st * cw - lOff);
+        const right = Math.min(label.clientWidth, (p.st + p.len) * cw - lOff);
+        sp.style.left = left + 'px';
+        sp.style.width = Math.max(0, right - left) + 'px';
+        sp.style.textAlign = k === 0 ? 'right' : k === used.length - 1 ? 'left' : 'center';
+        sp.style.lineHeight = label.clientHeight + 'px';
+        label.appendChild(sp);
+      });
+    } catch (e) { /* 못 나누면 그대로 */ }
+  });
+}
+window.addEventListener('resize', () => requestAnimationFrame(fitSplitRangeLabels));
 /* 말풍선이 다음 날짜 숫자에 닿지 않게: 칸 폭에서 숫자 폭을 뺀 만큼(숫자~다음 숫자 사이)에 맞춰 그림 크기를 줄임 */
 function fitRangeStickers() { /* 트럭 하나만 쓰면서 크기 맞춤은 필요 없어짐 */ }
 window.addEventListener('resize', () => requestAnimationFrame(fitRangeStickers));
