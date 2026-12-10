@@ -2327,6 +2327,7 @@
   /* 🏗️ 현장 현황 (졸린곰): 지난달~다음 달 기간 일정의 현장 목록 + 구조물 착공·전기 착공 체크 */
   .site-status { font-size: 14px; }
   .site-status table { width: 100%; border-collapse: collapse; }
+  .site-status thead th { position: sticky; top: 0; background: #fff; z-index: 1; }
   .site-status th { font-size: 12px; font-weight: 700; color: #5b7f99; padding: 2px 4px 6px; text-align: center; white-space: nowrap; }
   .site-status th:first-child { text-align: left; }
   .site-status td { font-size: 13px; padding: 3px 4px; border-top: 1px dashed #e3eaef; text-align: center; vertical-align: middle; height: auto; }
@@ -2853,7 +2854,7 @@
   <div class="memo-freebox-wrap movable-block" id="siteStatusWrap" style="display:none;">
     <button type="button" class="block-move-handle" title="끌어서 위치 옮기기 (두 번 누르면 원래 자리로)">⠿</button>
     <div class="memo-freebox-title">🏗️ 현장 현황</div>
-    <div class="site-status" id="siteStatusBox"></div>
+    <div class="memo-box site-status" id="siteStatusBox"></div>
   </div>
 </div>
 
@@ -9568,8 +9569,8 @@ document.getElementById('imgLightbox').addEventListener('click', () => {
    오른쪽 위 ⠿ 손잡이를 끌어서 왼쪽 패널이나 오른쪽 패널(디데이 아래) 아무 자리로 옮길 수 있음.
    손잡이를 두 번 누르면 원래 자리로. 위치는 이 기기에만 저장됨 (PC와 휴대폰은 화면 모양이 달라서 따로 기억). */
 const BLOCK_LAYOUT_KEY = 'dadameunBlockLayout';
-const MOVABLE_BLOCK_IDS = ['agendaBlock', 'checkMemoWrap', 'installMemoWrap', 'freeMemoWrap'];
-const BLOCK_HOME = { agendaBlock: 'left', checkMemoWrap: 'left', installMemoWrap: 'right', freeMemoWrap: 'right' };
+const MOVABLE_BLOCK_IDS = ['agendaBlock', 'checkMemoWrap', 'siteStatusWrap', 'installMemoWrap', 'freeMemoWrap'];
+const BLOCK_HOME = { agendaBlock: 'left', checkMemoWrap: 'left', siteStatusWrap: 'left', installMemoWrap: 'right', freeMemoWrap: 'right' };
 // 오른쪽 패널에서 옮긴 칸들은 항상 "견적서 & 제안서"(고민곰 전용) 칸 위에 놓임
 function rightEndAnchor() { return document.getElementById('quoteMemoWrap'); }
 function saveBlockLayout() {
