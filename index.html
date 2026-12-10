@@ -5274,8 +5274,9 @@ function buildMonthBlock(year, month) {
           const st = document.createElement('span');
           st.className = 'range-sticker';
           st.dataset.icons = SUB_PARTS().filter((x) => subsHere.some((o) => (o.s.p || []).includes(x))).join('');
-          // 자재 입고면 세부에서 고른 자재 그림 (예: 구조물 → 🔩, 두 개 넘게 골랐으면 앞 두 개), 아니면 그 일정 앞 그림(없으면 📌)
-          st.textContent = st.dataset.icons ? [...st.dataset.icons.matchAll(/🟦|📟|🔩|🎛️|🏗️|📦/gu)].map((x) => x[0]).slice(0, 2).join('') : subsHere.some((o) => o.s.p && o.s.p.length) ? '🚚' : (subsHere[0].s.emoji || '📌');
+          // 자재 입고면 세부에서 고른 자재가 하나일 때 그 자재 그림 (예: 구조물 → 🔩), 여러 개면 윗분류 그림(자재 입고 🚚), 아니면 그 일정 앞 그림(없으면 📌)
+          const pickedParts = st.dataset.icons ? [...st.dataset.icons.matchAll(/🟦|📟|🔩|🎛️|🏗️|📦/gu)].map((x) => x[0]) : [];
+          st.textContent = pickedParts.length === 1 ? pickedParts[0] : (pickedParts.length > 1 || subsHere.some((o) => o.s.p && o.s.p.length)) ? '🚚' : (subsHere[0].s.emoji || '📌');
           st.title = subsHere.map((o) => subDeliveryLabel(o.s) + (o.s.m ? ' - ' + o.s.m : '')).join('\n');
           st.addEventListener('click', (e) => { e.stopPropagation(); }); // 눌러도 설명 창은 안 띄움
           // 마우스를 갖다 대면 설명이 뜨고, 떼면 사라짐
