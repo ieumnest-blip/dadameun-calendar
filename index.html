@@ -4154,8 +4154,8 @@ function renderSiteStatus() {
     const e = document.createElement('div'); e.className = 'ss-empty'; e.textContent = '지난달 ~ 다음 달에 등록된 현장이 없어요.';
     box.appendChild(e);
   } else {
-    const W0 = [96, 46, 46, 46, 46, 24];
-    const W = (Array.isArray(ui.colW3) && ui.colW3.length === 6) ? ui.colW3.map((w, i) => Number(w) || W0[i]) : W0.slice();
+    const W0 = [92, 50, 50, 50, 50, 22];
+    const W = (Array.isArray(ui.colW4) && ui.colW4.length === 6) ? ui.colW4.map((w, i) => Number(w) || W0[i]) : W0.slice();
     const tb = document.createElement('table');
     tb.className = 'ss-table';
     const cg = document.createElement('colgroup');
@@ -4164,8 +4164,6 @@ function renderSiteStatus() {
     const setTableW = () => { tb.style.width = W.reduce((x, y) => x + y, 0) + 'px'; };
     setTableW();
     const thead = document.createElement('thead');
-    // 머리 두 줄: [현장] [구조물: 착공·완료] [전기: 착공·완료] [ ]
-    const htr0 = document.createElement('tr');
     const htr = document.createElement('tr');
     const mkGrip = (th, i) => {
       // 열 오른쪽 끝을 마우스(손가락)로 끌어서 너비 조절, 두 번 누르면 원래 너비
@@ -4179,18 +4177,21 @@ function renderSiteStatus() {
         W[i] = Math.round(Math.max(i === 0 ? 50 : 30, Math.min(400, sw + e.clientX - sx)));
         cols[i].style.width = W[i] + 'px'; setTableW();
       });
-      const end = () => { if (!drag) return; drag = false; g.classList.remove('dragging'); ui.colW3 = W.slice(); saveUi(); };
+      const end = () => { if (!drag) return; drag = false; g.classList.remove('dragging'); ui.colW4 = W.slice(); saveUi(); };
       g.addEventListener('pointerup', end);
       g.addEventListener('pointercancel', end);
       g.addEventListener('click', (e) => e.stopPropagation());
-      g.addEventListener('dblclick', (e) => { e.stopPropagation(); delete ui.colW3; saveUi(); renderSiteStatus(); });
+      g.addEventListener('dblclick', (e) => { e.stopPropagation(); delete ui.colW4; saveUi(); renderSiteStatus(); });
       th.appendChild(g);
     };
-    const thName = document.createElement('th'); thName.rowSpan = 2; thName.textContent = '현장'; mkGrip(thName, 0); htr0.appendChild(thName);
-    [['구조물', 'ss-grp-str'], ['전기', 'ss-grp-elec']].forEach(([t, c]) => { const th = document.createElement('th'); th.colSpan = 2; th.className = 'ss-grp ' + c; th.textContent = t; htr0.appendChild(th); });
-    const thX = document.createElement('th'); thX.rowSpan = 2; htr0.appendChild(thX);
-    ['착공', '완료', '착공', '완료'].forEach((t, j) => { const th = document.createElement('th'); th.className = 'ss-sub'; th.textContent = t; mkGrip(th, j + 1); htr.appendChild(th); });
-    thead.appendChild(htr0);
+    // 머리 한 줄: 현장 | 🔩착공 | 🔩완료 | 🎛️착공 | 🎛️완료 (달력에 쓰는 구조물·전기 스티커 그림)
+    [['현장', ''], ['🔩착공', '구조물 착공'], ['🔩완료', '구조물 완료'], ['🎛️착공', '전기 착공'], ['🎛️완료', '전기 완료'], ['', '']].forEach(([t, tip], i) => {
+      const th = document.createElement('th');
+      th.textContent = t;
+      if (tip) th.title = tip;
+      if (i < 5) mkGrip(th, i);
+      htr.appendChild(th);
+    });
     thead.appendChild(htr);
     tb.appendChild(thead);
     const body = document.createElement('tbody');
