@@ -5547,7 +5547,14 @@ function buildMonthBlock(year, month) {
           st.addEventListener('click', (e) => { e.stopPropagation(); }); // 눌러도 설명 창은 안 띄움
           // 마우스를 갖다 대면 설명이 뜨고, 떼면 사라짐
           st.removeAttribute('title');
-          st.addEventListener('mouseenter', () => showStickerTip(st, subsHere, true));
+          // 설명에는 스티커 그림과 관련된 일정만 (자재 그림이면 자재 입고 일정만, 아니면 같은 그림의 일정만)
+          const tipSubs = subsHere.some((o) => o.s.p && o.s.p.length)
+            ? subsHere.filter((o) => o.s.p && o.s.p.length)
+            : subsHere.filter((o) => (o.s.emoji || '📌') === (subsHere[0].s.emoji || '📌'));
+          st.addEventListener('mouseenter', () => {
+            st.querySelectorAll('[title]').forEach((x) => x.removeAttribute('title')); // 그림 이름 작은 풍선(예: 모듈)은 안 띄움
+            showStickerTip(st, tipSubs, true);
+          });
           st.addEventListener('mouseleave', () => { const tp = document.getElementById('stickerTip'); if (tp) { tp.classList.remove('show'); tp._for = null; } });
           ['mousedown', 'pointerdown', 'touchstart'].forEach((ev) => st.addEventListener(ev, (e) => e.stopPropagation(), { passive: true }));
           dNum.appendChild(st);
