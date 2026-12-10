@@ -988,7 +988,7 @@
   }
   .memo-list {
     position: relative;
-    z-index: 1;
+    z-index: 3; /* 기간 막대(1)·막대 위 일정 상자(2)보다 위 → 일정 위에 걸터앉은 오리가 막대에 안 가려짐 */
   }
   .memo-more {
     font-size: 17px;
@@ -1612,7 +1612,7 @@
       border-radius: 16px;
       border: 2px solid #3d8fc0;
       box-shadow: 0 8px 28px rgba(0,0,0,0.22);
-      max-height: 70vh;
+      max-height: calc(100vh - 24px); /* 화면 높이만큼 키워서 웬만하면 안쪽 스크롤이 안 생기게 */
       cursor: move;
     }
     .modal.quickadd-modal { cursor: move; }
