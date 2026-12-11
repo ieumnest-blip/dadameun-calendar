@@ -2369,6 +2369,9 @@
   .site-status table { width: 100%; border-collapse: collapse; }
   .site-status thead th { background: #fff; }
   .site-status { overflow-x: auto; }
+  /* PC: 현장 현황 칸에 마우스를 올리면 칸이 오른쪽으로 넓어져서 옆 스크롤 없이 열이 다 보임 (달력 위에 겹쳐 보임) */
+  #siteStatusWrap.ss-wide { position: fixed !important; z-index: 60; width: max-content !important; box-shadow: 0 8px 26px rgba(0,0,0,.18); margin: 0 !important; }
+  #siteStatusWrap.ss-wide .site-status { overflow-x: visible; }
   .site-status .ss-table { table-layout: fixed; border-collapse: collapse; }
   .site-status .ss-table th { position: relative; }
   .site-status .ss-table thead { position: sticky; top: 0; z-index: 1; background: #fff; }
@@ -4089,6 +4092,44 @@ function siteStageOf(title) {
   if (/(구조물\s*(착공|설치|공사|시공)|^[^\p{L}\p{N}]*[\p{L}\p{N}]+\s*착공)/u.test(t) || (/구조물/.test(t) && /착공/.test(t))) return 'str';
   return null;
 }
+/* PC: 현장 현황 칸에 마우스를 올리면 그 자리에서 오른쪽으로 넓어져(달력 위에 겹쳐) 옆 스크롤 없이 열이 다 보임 */
+(function wireSiteStatusWide() {
+  const w = document.getElementById('siteStatusWrap');
+  if (!w || !window.matchMedia || !window.matchMedia('(hover: hover)').matches) return;
+  let ph = null;
+  const open = () => {
+    if (w.classList.contains('ss-wide') || w.style.display === 'none') return;
+    const box = document.getElementById('siteStatusBox');
+    if (!box || box.scrollWidth <= box.clientWidth + 1) return; // 이미 다 보이면 그대로
+    if (document.body.classList.contains('block-dragging')) return;
+    const r = w.getBoundingClientRect();
+    ph = document.createElement('div');
+    ph.style.height = r.height + 'px';
+    ph.style.width = r.width + 'px';
+    ph.className = 'ss-wide-ph';
+    w.parentNode.insertBefore(ph, w);
+    w.style.left = r.left + 'px';
+    w.style.top = r.top + 'px';
+    w.style.minWidth = r.width + 'px';
+    w.style.height = r.height + 'px';
+    w.classList.add('ss-wide');
+  };
+  const close = () => {
+    if (!w.classList.contains('ss-wide')) return;
+    w.classList.remove('ss-wide');
+    ['left', 'top', 'minWidth', 'height'].forEach((k) => { w.style[k] = ''; });
+    if (ph) { ph.remove(); ph = null; }
+  };
+  w.addEventListener('mouseenter', open);
+  w.addEventListener('mouseleave', (e) => {
+    // 정렬 고르기 목록이 열려 있으면 닫지 않음
+    if (document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('ss-sort')) return;
+    close();
+  });
+  window.addEventListener('scroll', close, true);
+  window.addEventListener('resize', close);
+  wireSiteStatusWide.close = close;
+})();
 function renderSiteStatus() {
   const box = document.getElementById('siteStatusBox');
   if (!box) return;
