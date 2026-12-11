@@ -1363,6 +1363,9 @@
   /* 고른 종류 버튼 + 소분류 버튼을 한 테두리로 묶어 옆으로 */
   .cat-inline-group { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; padding: 3px 5px 3px 3px; border: 2px solid var(--grp-c); border-radius: 22px; background: color-mix(in srgb, var(--grp-bg) 45%, #fff); max-width: 100%; }
   .cat-inline-group .cat-btn { border-color: transparent !important; box-shadow: none !important; }
+  .cat-row .cat-btn { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .cat-row.cat-drag-on .cat-btn { cursor: grabbing; }
+  .cat-btn.cat-dragging { opacity: .55; outline: 2px dashed #5b7f99; outline-offset: 2px; transform: scale(1.06); }
   .cat-inline-group .cat-part-btn, .cat-inline-group .cat-num-btn { padding: 4px 8px; font-size: 13px; border-radius: 16px; border-color: color-mix(in srgb, var(--grp-c) 45%, #fff); color: var(--grp-c); }
   .cat-inline-group .cat-part-btn.active, .cat-inline-group .cat-num-btn.active { padding: 3px 7px; }
   .cat-part-btn.active { border: 2px solid #2f9e44; background: #e3f6e6; padding: 5px 9px; font-weight: bold; }
@@ -9243,11 +9246,89 @@ function syncTitlePreview() {
   if (box) new MutationObserver(() => syncTitlePreview()).observe(box, { subtree: true, attributes: true, attributeFilter: ['class'] });
 });
 let selectedEventCat = '';
+/* 종류 버튼 순서: 끌어서 옮기기 (PC는 끌기, 휴대폰은 꾹 누른 뒤 끌기), 졸린곰·고민곰 따로 저장 (클라우드 동기화) */
+const CAT_ORDER_KEY = 'yearlyCalendarCatOrder_acc';
+function applyCatOrder() {
+  const row = document.getElementById('catRow');
+  if (!row) return;
+  let order = [];
+  try { order = JSON.parse(localStorage.getItem(CAT_ORDER_KEY + currentAccount) || '[]') || []; } catch (e) { order = []; }
+  if (!order.length) return;
+  const g = document.getElementById('catInlineGroup');
+  if (g) { const cb = g.querySelector('.cat-btn'); if (cb) row.insertBefore(cb, g); g.remove(); }
+  const btns = [...row.querySelectorAll(':scope > .cat-btn')];
+  const pos = (b) => { const i = order.indexOf(b.dataset.cat); return i < 0 ? 999 + btns.indexOf(b) : i; };
+  btns.sort((a, b) => pos(a) - pos(b)).forEach((b) => row.appendChild(b));
+}
+function saveCatOrder() {
+  const row = document.getElementById('catRow');
+  const order = [...row.querySelectorAll('.cat-btn')].map((b) => b.dataset.cat);
+  try { localStorage.setItem(CAT_ORDER_KEY + currentAccount, JSON.stringify(order)); } catch (e) { /* 무시 */ }
+  if (typeof pushToCloud === 'function') pushToCloud();
+}
+(function wireCatDrag() {
+  const row = document.getElementById('catRow');
+  if (!row) return;
+  let drag = null; // { btn, sx, sy, started, timer, pid, touch }
+  let swallowClick = false;
+  const begin = () => {
+    if (!drag || drag.started) return;
+    drag.started = true;
+    // 소분류 테두리는 잠깐 풀고 버튼만 옮김
+    const g = document.getElementById('catInlineGroup');
+    if (g) { const cb = g.querySelector('.cat-btn'); if (cb) row.insertBefore(cb, g); g.remove(); }
+    drag.btn.classList.add('cat-dragging');
+    row.classList.add('cat-drag-on');
+    if (navigator.vibrate && drag.touch) { try { navigator.vibrate(15); } catch (e) { /* 무시 */ } }
+  };
+  row.addEventListener('pointerdown', (e) => {
+    const btn = e.target.closest('.cat-btn');
+    if (!btn || !row.contains(btn)) return;
+    drag = { btn, sx: e.clientX, sy: e.clientY, started: false, pid: e.pointerId, touch: e.pointerType !== 'mouse' };
+    if (drag.touch) drag.timer = setTimeout(begin, 380);
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.pid) return;
+    const d = Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy);
+    if (!drag.started) {
+      if (drag.touch) { if (d > 10) { clearTimeout(drag.timer); drag = null; } return; } // 휴대폰: 꾹 누르기 전에 움직이면 그냥 화면 넘기기
+      if (d < 6) return;
+      begin();
+    }
+    const over = document.elementFromPoint(e.clientX, e.clientY);
+    const tb = over && over.closest && over.closest('#catRow .cat-btn');
+    if (!tb || tb === drag.btn) return;
+    const r = tb.getBoundingClientRect();
+    const after = e.clientX > r.left + r.width / 2;
+    row.insertBefore(drag.btn, after ? tb.nextSibling : tb);
+  });
+  const end = () => {
+    if (!drag) return;
+    clearTimeout(drag.timer);
+    if (drag.started) {
+      drag.btn.classList.remove('cat-dragging');
+      row.classList.remove('cat-drag-on');
+      saveCatOrder();
+      swallowClick = true;
+      setTimeout(() => { swallowClick = false; }, 50);
+      try { placeCatSubsInline(); } catch (er) { /* 무시 */ }
+    }
+    drag = null;
+  };
+  window.addEventListener('pointerup', end);
+  window.addEventListener('pointercancel', end);
+  // 끌기 중에는 휴대폰 화면이 같이 움직이지 않게
+  row.addEventListener('touchmove', (e) => { if (drag && drag.started) e.preventDefault(); }, { passive: false });
+  row.addEventListener('contextmenu', (e) => { if (drag) e.preventDefault(); });
+  // 끌어서 놓은 뒤에는 그 버튼이 눌린 걸로 치지 않음
+  row.addEventListener('click', (e) => { if (swallowClick) { e.stopPropagation(); e.preventDefault(); } }, true);
+})();
 function resetEventCat() {
   selectedEventCat = '';
   // 바로 전에 종류 색이 들어가 있었으면 기본색으로 돌려 둠 (직접 고른 색은 그대로)
   if (Object.values(EVENT_CATS).some((c) => c[2] === selectedColor && c[3] === selectedBgColor) ||
       (selectedColor === ALARM_COLORS[0] && selectedBgColor === ALARM_COLORS[1])) setQuickAddColors(null, null);
+  try { applyCatOrder(); } catch (e) { /* 무시 */ }
   document.querySelectorAll('#catRow .cat-btn').forEach((b) => b.classList.toggle('active', b.dataset.cat === ''));
   document.getElementById('catRow').classList.add('show');
   document.querySelectorAll('#catRow .cat-btn[data-acc]').forEach((b) => b.classList.toggle('other-acc', !b.dataset.acc.includes(currentAccount)));
