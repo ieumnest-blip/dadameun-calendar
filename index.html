@@ -1044,6 +1044,11 @@
   #calendarWrap.one-line .memo-preview.todo-preview span.mp-clamp { flex: 1 1 auto; }
   /* 소분류 없는 종류 그림: 글자 자리는 그대로 두고 왼쪽으로만 크게 */
   /* 줄 높이는 그대로, 그림만 커짐: 기간 막대는 그림 아래끝이 상자 안(아래 테두리 위)에 있고, 위로는 막대 위 선까지 걸쳐도 됨 */
+  /* 졸린곰 청구 일정: 스티커와 현장 이름을 한 줄로 (넘치면 … , 마우스 올리면 전체 이름) */
+  .memo-preview.bill-short, .memo-preview.bill-short > .mp-txt { display: flex; align-items: flex-start; gap: 3px; }
+  .memo-preview.bill-short > .mp-txt { flex: 1 1 auto; min-width: 0; }
+  .memo-preview.bill-short .bill-ico { flex: none; white-space: nowrap; }
+  .memo-preview.bill-short .bill-name { flex: 1 1 auto; min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
   .cat-big { display: inline-block; height: 1em; line-height: 1em; vertical-align: -0.12em; transform-origin: 100% 100%; transform: scale(1.9); margin-right: .12em; position: relative; z-index: 1; }
   .mod-ico.cat-big { transform-origin: 100% 100%; transform: scale(1.9); }
   /* 막대 위에 얹힌 작은 일정 상자 안 그림: 상자 아래 안쪽에 맞추고 위로 넘쳐도 됨 (상자 글자 줄임 … 에 안 잘리게) */
@@ -5910,6 +5915,19 @@ function buildMonthBlock(year, month) {
               const txt = document.createElement('span');
               txt.textContent = (it.alarmTime ? '⏰ ' : '') + (it.isDday && it.ddayTarget ? '[' + computeDdayLabel(it.ddayTarget) + '] ' : '') + calendarLabel(it);
               if (calendarLabel(it) !== previewLabel(it)) prow.title = previewLabel(it); // 줄여 보인 일정은 마우스 올리면 전체 이름
+              if (currentAccount === '1' && !it.isTodo && /^🧾/.test(previewLabel(it))) {
+                // 청구: 스티커(🧾+번호)는 왼쪽, 현장 이름은 그 오른쪽 칸에 (길면 오른쪽 칸 안에서 줄바꿈)
+                prow.classList.add('bill-short');
+                const full0 = prow.textContent;
+                const m0 = full0.match(/^[^\p{L}]*?(?=\s*[\p{L}])/u);
+                const head0 = m0 ? m0[0] : '';
+                if (head0.trim()) {
+                  prow.textContent = '';
+                  const a0 = document.createElement('span'); a0.className = 'bill-ico'; a0.textContent = head0.trim();
+                  const b0 = document.createElement('span'); b0.className = 'bill-name'; b0.textContent = full0.slice(head0.length).trim();
+                  prow.append(a0, b0);
+                }
+              }
               if (todoTextClass(it)) txt.classList.add(todoTextClass(it));
               if (it.color) txt.style.color = it.color;
               if (it.followOf) txt.appendChild(makeFollowFromEl(it));
@@ -5925,6 +5943,19 @@ function buildMonthBlock(year, month) {
               if (it.bgColor) prow.style.backgroundColor = it.bgColor;
               prow.textContent = (it.alarmTime ? '⏰ ' : '') + (it.isDday && it.ddayTarget ? '[' + computeDdayLabel(it.ddayTarget) + '] ' : '') + calendarLabel(it);
               if (calendarLabel(it) !== previewLabel(it)) prow.title = previewLabel(it); // 줄여 보인 일정은 마우스 올리면 전체 이름
+              if (currentAccount === '1' && !it.isTodo && /^🧾/.test(previewLabel(it))) {
+                // 청구: 스티커(🧾+번호)는 왼쪽, 현장 이름은 그 오른쪽 칸에 (길면 오른쪽 칸 안에서 줄바꿈)
+                prow.classList.add('bill-short');
+                const full0 = prow.textContent;
+                const m0 = full0.match(/^[^\p{L}]*?(?=\s*[\p{L}])/u);
+                const head0 = m0 ? m0[0] : '';
+                if (head0.trim()) {
+                  prow.textContent = '';
+                  const a0 = document.createElement('span'); a0.className = 'bill-ico'; a0.textContent = head0.trim();
+                  const b0 = document.createElement('span'); b0.className = 'bill-name'; b0.textContent = full0.slice(head0.length).trim();
+                  prow.append(a0, b0);
+                }
+              }
               if (it.color) prow.style.color = it.color;
               // 기본 일정(색을 안 고른 일정): 빨간 점선 + 오른쪽 위 오리 (화면에서만, 저장 내용은 그대로)
               if (!it.color && !it.bgColor && !it.followOf) {
