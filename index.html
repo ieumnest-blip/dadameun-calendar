@@ -1051,6 +1051,7 @@
   .memo-preview.bill-short .bill-name { flex: 1 1 auto; min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
   .cat-big { display: inline-block; height: 1em; line-height: 1em; vertical-align: -0.12em; transform-origin: 100% 100%; transform: scale(1.9); margin-right: .12em; position: relative; z-index: 1; }
   .mod-ico.cat-big { transform-origin: 100% 100%; transform: scale(1.9); }
+  .cat-big .mod-ico { transform: none !important; }
   /* 막대 위에 얹힌 작은 일정 상자 안 그림: 상자 아래 안쪽에 맞추고 위로 넘쳐도 됨 (상자 글자 줄임 … 에 안 잘리게) */
   .range-line.range-rider .range-line-label { overflow: visible; }
   .range-line.range-rider .rider-ico.cat-big { transform: scale(1.8); margin-right: .25em; }
@@ -10200,7 +10201,7 @@ function markOneLineExpandable() {
 }
 /* 소분류가 없는 종류(🤝 한전 미팅, ⚡ 사용전 검사, 📐 현장 실측, 🏗️ 양중, 🪜 사다리 설치)의 일정은
    제목 앞 그림을 그 자리에서 왼쪽 빈 공간 쪽으로 크게 (글자 자리는 그대로) - 두 탭 */
-const CAT_BIG_RE = /^(\s*)(🤝|📐|🏗️?|🪜)(?=\s)/u;
+const CAT_BIG_RE = /^(\s*)(🤝|📐|🏗\uFE0F?|🪜|⚡\uFE0F?)(?=\s)/u; // ⚡(사용전 검사)는 그림으로 바뀌기 전 글자일 때도 잡음
 function enlargeNoSubCatIcons() {
   const wrap = document.getElementById('calendarWrap');
   if (!wrap) return;
@@ -10214,7 +10215,7 @@ function enlargeNoSubCatIcons() {
     if (n.nodeType === 1 && n.classList.contains('rider-ico')) {
       // 막대 위에 얹힌 작은 일정 상자: 앞 그림이 소분류 없는 종류 그림 하나뿐이면 그것만 크게
       const t = (n.textContent || '').trim();
-      if (/^(🤝|📐|🏗\uFE0F?|🪜)$/u.test(t)) { n.classList.add('cat-big'); n.classList.add('cat-big-rider'); }
+      if (/^(🤝|📐|🏗\uFE0F?|🪜|⚡\uFE0F?)$/u.test(t)) { n.classList.add('cat-big'); n.classList.add('cat-big-rider'); }
       else if (n.children.length === 1 && n.children[0].classList.contains('insp-ico') && !t.replace(/\s/g, '')) { n.children[0].classList.add('cat-big'); }
       return;
     }
