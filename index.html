@@ -2412,6 +2412,15 @@
   .site-status .ss-chk { width: 18px; height: 18px; border-radius: 4px; border: 1.5px solid #9fb3c2; background: #fff; font-size: 12px; line-height: 15px; padding: 0; cursor: pointer; color: #fff; vertical-align: middle; }
   .site-status .ss-chk.on { background: #2f9e44; border-color: #2f9e44; }
   .site-status .ss-chk.auto.on { background: #69c47a; border-color: #69c47a; }
+  .site-status .ss-chk.na { background: #eceff1; border-color: #c3ccd3; border-style: dashed; color: #8a99a6; font-weight: 700; }
+  .site-status th.ss-col-done { opacity: .55; }
+  .site-status .ss-col-hide { position: absolute; top: -2px; right: 0; width: 14px; height: 14px; padding: 0; border: none; border-radius: 7px; background: #fff; color: #8aa0b0; font-size: 12px; line-height: 13px; cursor: pointer; display: none; z-index: 3; }
+  .site-status th[data-col]:hover .ss-col-hide { display: block; }
+  .site-status th[data-col] .ss-col-hide:hover { background: #ffe3e3; color: #c92a2a; }
+  @media (hover: none) { .site-status th[data-col] .ss-col-hide { display: block; opacity: .6; } }
+  .site-status .ss-hidcols { margin-top: 6px; font-size: 12px; color: #6b8799; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+  .site-status .ss-hidcol-btn { display: inline-flex; align-items: center; gap: 2px; border: 1px dashed #b9cbd8; background: #fff; border-radius: 10px; padding: 1px 7px; font-size: 12px; color: #33546b; cursor: pointer; font-family: inherit; }
+  .site-status .ss-hidcol-btn svg { display: inline-block; vertical-align: middle; }
   .site-status .ss-hide { border: none; background: none; color: #b3c2cc; font-size: 13px; cursor: pointer; padding: 0 2px; }
   .site-status .ss-empty { color: #8aa0b0; font-size: 13px; padding: 6px 2px; }
   .site-status .ss-foot { margin-top: 6px; font-size: 11.5px; color: #8aa0b0; }
@@ -4126,7 +4135,14 @@ function siteStageOf(title) {
     if (document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('ss-sort')) return;
     close();
   });
-  window.addEventListener('scroll', close, true);
+  // 칸 안쪽(표) 스크롤은 무시하고, 왼쪽 판이나 화면이 스크롤되면 닫지 않고 칸이 제자리(원래 자리)를 따라 움직임
+  window.addEventListener('scroll', (e) => {
+    if (e.target && e.target.nodeType === 1 && w.contains(e.target)) return;
+    if (!w.classList.contains('ss-wide') || !ph) return;
+    const r = ph.getBoundingClientRect();
+    w.style.left = r.left + 'px';
+    w.style.top = r.top + 'px';
+  }, true);
   window.addEventListener('resize', close);
   wireSiteStatusWide.close = close;
 })();
@@ -4168,7 +4184,7 @@ function renderSiteStatus() {
     if (!stage) return;
     const day = it.groupId ? (it.start || k) : k;
     const endDay = it.groupId ? (it.end || k) : k;
-    if (day > todayK) return;
+    if (day > todayK && !/^bill/.test(stage)) return; // 청구는 달력에 들어가 있기만 하면 체크 (날짜 상관없음)
     const name = siteShortName(title);
     if (!name) return;
     const x = findSite(name);
@@ -4180,6 +4196,7 @@ function renderSiteStatus() {
   const st = loadSiteStatus();
   const valOf = (name, stage) => {
     const m = st[name] && st[name][stage];
+    if (m === 'na') return { on: false, na: true, auto: false }; // 이 현장은 이 단계가 필요 없음 (예: 청구 4번 없음)
     if (m === true || m === false) return { on: m, auto: false };
     return { on: !!(auto[name] && auto[name][stage]), auto: true };
   };
@@ -4209,7 +4226,7 @@ function renderSiteStatus() {
     const ae = valOf(x.name, 'strEnd'), be = valOf(x.name, 'elecEnd');
     const vals = { str: a, strEnd: ae, elec: b, elecEnd: be };
     [1, 2, 3, 4].forEach((n) => { vals['bill' + n] = valOf(x.name, 'bill' + n); });
-    return { ...x, a, b, ae, be, vals, done: ae.on && be.on, hidden: isHidden(x) };
+    return { ...x, a, b, ae, be, vals, done: (ae.on || ae.na) && (be.on || be.na), hidden: isHidden(x) };
   }).sort((SORTS[sortBy] || SORTS.start)[1]);
   const hiddenCount = sites.filter(isHidden).length;
   box.innerHTML = '';
@@ -4251,6 +4268,19 @@ function renderSiteStatus() {
     try { colOrder = JSON.parse(localStorage.getItem(COL_KEY) || '[]') || []; } catch (e) { colOrder = []; }
     colOrder = colOrder.filter((k) => COL_DEFS[k]);
     Object.keys(COL_DEFS).forEach((k) => { if (!colOrder.includes(k)) colOrder.push(k); });
+    // 청구 열은 (뺀 현장 빼고) 모든 현장이 체크(또는 필요 없음)되면 맨 오른쪽으로 (끌어서 정한 순서는 기억해 둠)
+    // 숨긴 열 (예: 🧾4를 안 쓸 때) - 아래 "숨긴 열"에서 다시 꺼낼 수 있음
+    const HID_KEY = 'yearlyCalendarSiteColHidden_acc1';
+    let hidCols = [];
+    try { hidCols = JSON.parse(localStorage.getItem(HID_KEY) || '[]') || []; } catch (e) { hidCols = []; }
+    hidCols = hidCols.filter((k) => COL_DEFS[k]);
+    renderSiteStatus._hidCols = hidCols;
+    renderSiteStatus._colDefs = COL_DEFS;
+    colOrder = colOrder.filter((k) => !hidCols.includes(k));
+    const visRows = list.filter((x) => !x.hidden);
+    const colDone = (k) => /^bill/.test(k) && visRows.length > 0 && visRows.every((x) => x.vals[k] && (x.vals[k].on || x.vals[k].na));
+    const savedOrder = colOrder.slice();
+    colOrder = [...colOrder.filter((k) => !colDone(k)), ...colOrder.filter((k) => colDone(k))];
     const keys = ['name', ...colOrder, 'x'];
     const wDef = (k) => (k === 'name' ? 118 : k === 'x' ? 22 : /^bill/.test(k) ? 40 : 38);
     const WK = (ui.colWk && typeof ui.colWk === 'object') ? ui.colWk : {};
@@ -4300,7 +4330,7 @@ function renderSiteStatus() {
           if (tth && tth.dataset.col !== key) {
             const r = tth.getBoundingClientRect();
             const after = e.clientX > r.left + r.width / 2;
-            const ord = colOrder.filter((k) => k !== key);
+            const ord = savedOrder.filter((k) => k !== key);
             let at = ord.indexOf(tth.dataset.col) + (after ? 1 : 0);
             ord.splice(at, 0, key);
             try { localStorage.setItem(COL_KEY, JSON.stringify(ord)); } catch (er) { /* 무시 */ }
@@ -4355,7 +4385,22 @@ function renderSiteStatus() {
         th.dataset.col = key;
         if (def.svg) th.innerHTML = '<span class="ss-head-ico">' + def.svg + '</span>';
         else { const ic = document.createElement('span'); ic.className = 'ss-head-ico'; ic.textContent = def.ico; th.appendChild(ic); }
-        th.title = def.tip + ' · 끌어서 열 순서 바꾸기';
+        th.title = def.tip + (colDone(key) ? ' · 모든 현장 끝남' : '') + ' · 끌어서 열 순서 바꾸기';
+        if (colDone(key)) th.classList.add('ss-col-done');
+        const hb2 = document.createElement('button');
+        hb2.type = 'button';
+        hb2.className = 'ss-col-hide';
+        hb2.textContent = '×';
+        hb2.title = '이 열 숨기기 (아래 "숨긴 열"에서 다시 꺼낼 수 있어요)';
+        ['pointerdown', 'mousedown', 'touchstart'].forEach((ev) => hb2.addEventListener(ev, (e) => e.stopPropagation(), { passive: true }));
+        hb2.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const h = hidCols.concat([key]);
+          try { localStorage.setItem(HID_KEY, JSON.stringify(h)); } catch (er) { /* 무시 */ }
+          if (typeof pushToCloud === 'function') pushToCloud();
+          renderSiteStatus();
+        });
+        th.appendChild(hb2);
         mkColDrag(th, key);
       }
       if (key !== 'x') mkGrip(th, i);
@@ -4381,17 +4426,26 @@ function renderSiteStatus() {
         const td = document.createElement('td');
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = 'ss-chk' + (v.on ? ' on' : '') + (v.auto ? ' auto' : '');
-        b.textContent = v.on ? '✓' : '';
-        b.title = label + (v.auto ? (v.on ? (/완료/.test(label) ? ' (기간 끝나는 날이 지나서 자동 체크)' : ' (일정 날짜가 지나서 자동 체크)') : '') : ' (직접 체크)');
-        b.addEventListener('click', (e) => {
-          e.stopPropagation();
+        b.className = 'ss-chk' + (v.on ? ' on' : '') + (v.auto ? ' auto' : '') + (v.na ? ' na' : '');
+        b.textContent = v.on ? '✓' : v.na ? '–' : '';
+        b.title = label + (v.na ? ' (이 현장은 필요 없음)' : v.auto ? (v.on ? (/청구/.test(label) ? ' (달력에 청구 일정이 있어서 자동 체크)' : /완료/.test(label) ? ' (기간 끝나는 날이 지나서 자동 체크)' : ' (일정 날짜가 지나서 자동 체크)') : '') : ' (직접 체크)') + '\n오른쪽 클릭(휴대폰은 꾹 누르기) = 필요 없음';
+        const setVal = (val) => {
           const s2 = loadSiteStatus();
           s2[x.name] = s2[x.name] || {};
-          s2[x.name][stage] = !v.on;
+          s2[x.name][stage] = val;
           saveSiteStatus(s2);
           renderSiteStatus();
+        };
+        let lpTimer = null, lpDone = false;
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (lpDone) { lpDone = false; return; }
+          setVal(v.na ? false : !v.on);
         });
+        // 필요 없음 (–) 표시/풀기: PC 오른쪽 클릭, 휴대폰 꾹 누르기
+        b.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); setVal(v.na ? false : 'na'); });
+        b.addEventListener('touchstart', () => { lpDone = false; lpTimer = setTimeout(() => { lpDone = true; setVal(v.na ? false : 'na'); }, 550); }, { passive: true });
+        ['touchend', 'touchmove', 'touchcancel'].forEach((ev) => b.addEventListener(ev, () => clearTimeout(lpTimer), { passive: true }));
         td.appendChild(b);
         tr.appendChild(td);
       });
@@ -4415,9 +4469,34 @@ function renderSiteStatus() {
     tb.appendChild(body);
     box.appendChild(tb);
   }
+  const hidNow = renderSiteStatus._hidCols || [];
+  if (hidNow.length && renderSiteStatus._colDefs) {
+    const hr = document.createElement('div');
+    hr.className = 'ss-hidcols';
+    hr.append('숨긴 열: ');
+    hidNow.forEach((k) => {
+      const def = renderSiteStatus._colDefs[k];
+      const bb = document.createElement('button');
+      bb.type = 'button';
+      bb.className = 'ss-hidcol-btn';
+      bb.title = def.tip + ' 다시 꺼내기';
+      if (def.svg) bb.innerHTML = def.svg.replace("width='20' height='20'", "width='15' height='15'");
+      else bb.textContent = def.ico;
+      bb.append(' 꺼내기');
+      bb.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const h = hidNow.filter((x) => x !== k);
+        try { localStorage.setItem('yearlyCalendarSiteColHidden_acc1', JSON.stringify(h)); } catch (er) { /* 무시 */ }
+        if (typeof pushToCloud === 'function') pushToCloud();
+        renderSiteStatus();
+      });
+      hr.appendChild(bb);
+    });
+    box.appendChild(hr);
+  }
   const foot = document.createElement('div');
   foot.className = 'ss-foot';
-  foot.textContent = '연한 초록 = 일정 날짜가 지나서 자동 체크 · 눌러서 바꿀 수 있어요';
+  foot.textContent = '연한 초록 = 자동 체크 · 눌러서 바꾸기 · 오른쪽 클릭(휴대폰은 꾹) = 필요 없음(–)';
   if (hiddenCount || showHidden) {
     const rb = document.createElement('button');
     rb.type = 'button';
@@ -5430,6 +5509,8 @@ function previewLabel(item) {
 function calendarLabel(item) {
   const s = previewLabel(item);
   if (currentAccount === '1' && !item.isTodo && !item.groupId && /^🚚/.test(s)) return s.replace(/\s*자재 입고/, '').replace(/\s{2,}/g, ' ');
+  // 졸린곰 청구: 달력에는 스티커 + 현장 이름만 (예: 🧾2️⃣ 승림), 전체 이름은 마우스 올리면
+  if (currentAccount === '1' && !item.isTodo && /^🧾/.test(s)) return s.replace(/\s*(계약금|중도금|잔금)?\s*청구\s*$/, '').replace(/\s{2,}/g, ' ').trim();
   return s;
 }
 
@@ -5828,6 +5909,7 @@ function buildMonthBlock(year, month) {
               }
               const txt = document.createElement('span');
               txt.textContent = (it.alarmTime ? '⏰ ' : '') + (it.isDday && it.ddayTarget ? '[' + computeDdayLabel(it.ddayTarget) + '] ' : '') + calendarLabel(it);
+              if (calendarLabel(it) !== previewLabel(it)) prow.title = previewLabel(it); // 줄여 보인 일정은 마우스 올리면 전체 이름
               if (todoTextClass(it)) txt.classList.add(todoTextClass(it));
               if (it.color) txt.style.color = it.color;
               if (it.followOf) txt.appendChild(makeFollowFromEl(it));
@@ -5842,6 +5924,7 @@ function buildMonthBlock(year, month) {
               prow.dataset.idx = itemIdx;
               if (it.bgColor) prow.style.backgroundColor = it.bgColor;
               prow.textContent = (it.alarmTime ? '⏰ ' : '') + (it.isDday && it.ddayTarget ? '[' + computeDdayLabel(it.ddayTarget) + '] ' : '') + calendarLabel(it);
+              if (calendarLabel(it) !== previewLabel(it)) prow.title = previewLabel(it); // 줄여 보인 일정은 마우스 올리면 전체 이름
               if (it.color) prow.style.color = it.color;
               // 기본 일정(색을 안 고른 일정): 빨간 점선 + 오른쪽 위 오리 (화면에서만, 저장 내용은 그대로)
               if (!it.color && !it.bgColor && !it.followOf) {
@@ -6060,7 +6143,7 @@ function buildMonthBlock(year, month) {
         label.dataset.date = cl.k;
         label.dataset.idx = idx;
         const full = (it.alarmTime ? '⏰ ' : '') + calendarLabel(it);
-        label.title = full;
+        label.title = previewLabel(it);
         const m = full.match(/^[^\p{L}\p{N}]*/u);
         const head = m ? m[0] : '';
         if (head.trim()) { const ic = document.createElement('span'); ic.className = 'rider-ico'; ic.textContent = head.trim(); label.appendChild(ic); }
