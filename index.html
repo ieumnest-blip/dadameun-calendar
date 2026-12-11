@@ -1468,6 +1468,7 @@
   .num-ico.n2::after { content: '2'; color: #2b8a3e !important; }
   .num-ico.n3::after { content: '3'; color: #1971c2 !important; }
   .num-ico.n4::after { content: '4'; color: #9c36b5 !important; }
+  .num-ico.n5::after { content: '5'; color: #c92a2a !important; }
   .cat-btn[data-cat].active { border: 2px solid #333; padding: 5px 11px; font-weight: bold; }
   .image-drop-zone {
     width: 100%;
@@ -3078,6 +3079,7 @@
     <button type="button" class="cat-num-btn main-num" data-num="2️⃣" data-name="중도금">2️⃣ 중도금</button>
     <button type="button" class="cat-num-btn main-num" data-num="3️⃣" data-name="중도금">3️⃣ 중도금</button>
     <button type="button" class="cat-num-btn main-num" data-num="4️⃣" data-name="잔금">4️⃣ 잔금</button>
+    <button type="button" class="cat-num-btn main-num" data-num="5️⃣" data-name="한전 불입금">5️⃣ 한전 불입금</button>
   </div>
   <div class="input-row1 cat-time-row" id="catTimeRow">
     <span class="color-label">🕒 시간</span>
@@ -5190,7 +5192,7 @@ function subDeliveryOrigins(obj) {
    같은 현장 = 공사·입고·모듈 같은 흔한 말과 날짜 숫자를 뺀 현장 이름끼리 첫 글자가 같고,
    (기간 시작 2주 전 ~ 기간 끝 날짜에 있는 일정만) 순서대로 같은 글자가 2개 이상 (예: 한빛2 ↔ 한빛케이에스이_2공장, 승림 ↔ 승림전자). 번호가 둘 다 있는데 다르면 다른 현장
    원래 색은 siteOrig 에 남겨 두고, 기간이 없어지면 되돌림. 손으로 색을 바꾼 일정은 건드리지 않음. */
-const SITE_COMMON = ['기타자재', '자재', '입고', '구조물', '공사', '착공', '완료', '준공', '모듈', '인버터', '저압반', '양중', '한전', '미팅', '사용전', '검사', '설치', '정밀진단', '진단', '고압', '저압', '실측', '현장', '업체연락', '연락', '청구', '입금', '계약금', '중도금', '잔금', '사다리', '확인', '협의중', '오전', '오후'];
+const SITE_COMMON = ['기타자재', '자재', '입고', '구조물', '공사', '착공', '완료', '준공', '모듈', '인버터', '저압반', '양중', '한전', '미팅', '사용전', '검사', '설치', '정밀진단', '진단', '고압', '저압', '실측', '현장', '업체연락', '연락', '청구', '입금', '계약금', '중도금', '잔금', '불입금', '사다리', '확인', '협의중', '오전', '오후'];
 function siteCore(s) {
   let x = String(s || '').replace(/\(주\)|㈜|주식회사|유한회사|\(유\)/g, ' ').replace(/^[^\p{L}\p{N}]+/u, '');
   x = x.split(/[\s,]+/).filter((w) => w && !/~/.test(w) && !/\d{3,}/.test(w) && !/^\d+시/.test(w)).join(' ');
@@ -5515,7 +5517,7 @@ function calendarLabel(item) {
   const s = previewLabel(item);
   if (currentAccount === '1' && !item.isTodo && !item.groupId && /^🚚/.test(s)) return s.replace(/\s*자재 입고/, '').replace(/\s{2,}/g, ' ');
   // 졸린곰 청구: 달력에는 스티커 + 현장 이름만 (예: 🧾2️⃣ 승림), 전체 이름은 마우스 올리면
-  if (currentAccount === '1' && !item.isTodo && /^🧾/.test(s)) return s.replace(/\s*(계약금|중도금|잔금)?\s*청구\s*$/, '').replace(/\s{2,}/g, ' ').trim();
+  if (currentAccount === '1' && !item.isTodo && /^🧾/.test(s)) return s.replace(/\s*(계약금|중도금|잔금|한전 불입금)?\s*청구\s*$/, '').replace(/\s{2,}/g, ' ').trim();
   return s;
 }
 
@@ -9386,11 +9388,11 @@ const EVENT_CATS = {
 (function moduleIconSwap() {
   // 🟦 → 모듈 그림, ①②③④ → 동그라미 없는 작은 색깔 숫자 (청구·입금 차수)
   // 1️⃣2️⃣3️⃣4️⃣ 숫자 이모지도 같은 색깔 숫자로 (달력 안에서만. 알림·위젯에서는 숫자 이모지 그대로)
-  const RE = /(🦆|🩺|🔺|🔻|🟦|🔩|📟|🎛\uFE0F?|🗼|🛢\uFE0F?|🪢|[①②③④]|[1-4]\uFE0F?\u20E3)/;
+  const RE = /(🦆|🩺|🔺|🔻|🟦|🔩|📟|🎛\uFE0F?|🗼|🛢\uFE0F?|🪢|[①②③④]|[1-5]\uFE0F?\u20E3)/;
   const NUM = { '①': '1', '②': '2', '③': '3', '④': '4' };
   const numOf = (t) => NUM[t] || t.charAt(0);
   // 🔌·⚡는 다른 곳에도 쓰는 그림이라, 한전 설치·사용전 검사 일정 글자에서만 바꿈
-  const RE_K = /(🔌|⚡\uFE0F?|🦆|🩺|🔺|🔻|🟦|🔩|📟|🎛\uFE0F?|🗼|🛢\uFE0F?|🪢|[①②③④]|[1-4]\uFE0F?\u20E3)/;
+  const RE_K = /(🔌|⚡\uFE0F?|🦆|🩺|🔺|🔻|🟦|🔩|📟|🎛\uFE0F?|🗼|🛢\uFE0F?|🪢|[①②③④]|[1-5]\uFE0F?\u20E3)/;
   const kepcoText = (v) => /🔌/.test(v) && (/한전/.test(v) || /🔌(🗼|🛢|🪢)/.test(v));
   const inspText = (v) => /⚡/.test(v) && /사용전/.test(v);
   const reFor = (v) => (kepcoText(v) || inspText(v)) ? RE_K : RE;
