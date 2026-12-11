@@ -1360,6 +1360,11 @@
     border: 1px solid #e0b98a; background: #fff; color: #7a3300; border-radius: 8px; padding: 6px 10px; line-height: 1.2;
   }
   .cat-part-btn.part-hide { display: none; }
+  /* 고른 종류 버튼 + 소분류 버튼을 한 테두리로 묶어 옆으로 */
+  .cat-inline-group { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; padding: 3px 5px 3px 3px; border: 2px solid var(--grp-c); border-radius: 22px; background: color-mix(in srgb, var(--grp-bg) 45%, #fff); max-width: 100%; }
+  .cat-inline-group .cat-btn { border-color: transparent !important; box-shadow: none !important; }
+  .cat-inline-group .cat-part-btn, .cat-inline-group .cat-num-btn { padding: 4px 8px; font-size: 13px; border-radius: 16px; border-color: color-mix(in srgb, var(--grp-c) 45%, #fff); color: var(--grp-c); }
+  .cat-inline-group .cat-part-btn.active, .cat-inline-group .cat-num-btn.active { padding: 3px 7px; }
   .cat-part-btn.active { border: 2px solid #2f9e44; background: #e3f6e6; padding: 5px 9px; font-weight: bold; }
   .cat-part-btn.active::after {
     content: '✓'; position: absolute; right: -5px; top: -8px; font-size: 16px; font-weight: 900; color: #2b8a3e;
@@ -3022,25 +3027,25 @@
   </div>
   <!-- 졸린곰 자재 입고: 무엇이 들어오는지 고르기 (여러 개 가능) → 🚚 옆에 그림으로 붙음 -->
   <div class="input-row1 cat-time-row" id="catPartRow">
-    <button type="button" class="cat-part-btn" data-for="입고" data-part="🟦">🟦 모듈</button>
-    <button type="button" class="cat-part-btn" data-for="입고" data-part="📟">📟 인버터</button>
-    <button type="button" class="cat-part-btn" data-for="입고" data-part="🔩">🔩 구조물</button>
-    <button type="button" class="cat-part-btn" data-for="입고" data-part="🎛️">🎛️ 저압반</button>
-    <button type="button" class="cat-part-btn" data-for="입고" data-part="🏗️">🏗️ 양중</button>
-    <button type="button" class="cat-part-btn" data-for="입고" data-part="📦">📦 기타자재</button>
-    <button type="button" class="cat-part-btn" data-for="착공" data-part="🔩">🔩 구조물</button>
-    <button type="button" class="cat-part-btn" data-for="착공" data-part="💡">💡 전기</button>
-    <button type="button" class="cat-part-btn" data-for="설치" data-part="🗼">🗼 전봇대</button>
-    <button type="button" class="cat-part-btn" data-for="설치" data-part="🛢️">🛢️ 주상변압기</button>
-    <button type="button" class="cat-part-btn" data-for="설치" data-part="🪢">🪢 인입공사</button>
-    <button type="button" class="cat-part-btn" data-for="진단" data-part="🔺">🔺 고압</button>
-    <button type="button" class="cat-part-btn" data-for="진단" data-part="🔻">🔻 저압</button>
+    <button type="button" class="cat-part-btn main-part" data-for="입고" data-part="🟦">🟦 모듈</button>
+    <button type="button" class="cat-part-btn main-part" data-for="입고" data-part="📟">📟 인버터</button>
+    <button type="button" class="cat-part-btn main-part" data-for="입고" data-part="🔩">🔩 구조물</button>
+    <button type="button" class="cat-part-btn main-part" data-for="입고" data-part="🎛️">🎛️ 저압반</button>
+    <button type="button" class="cat-part-btn main-part" data-for="입고" data-part="🏗️">🏗️ 양중</button>
+    <button type="button" class="cat-part-btn main-part" data-for="입고" data-part="📦">📦 기타자재</button>
+    <button type="button" class="cat-part-btn main-part" data-for="착공" data-part="🔩">🔩 구조물</button>
+    <button type="button" class="cat-part-btn main-part" data-for="착공" data-part="💡">💡 전기</button>
+    <button type="button" class="cat-part-btn main-part" data-for="설치" data-part="🗼">🗼 전봇대</button>
+    <button type="button" class="cat-part-btn main-part" data-for="설치" data-part="🛢️">🛢️ 주상변압기</button>
+    <button type="button" class="cat-part-btn main-part" data-for="설치" data-part="🪢">🪢 인입공사</button>
+    <button type="button" class="cat-part-btn main-part" data-for="진단" data-part="🔺">🔺 고압</button>
+    <button type="button" class="cat-part-btn main-part" data-for="진단" data-part="🔻">🔻 저압</button>
   </div>
   <div class="input-row1 cat-time-row" id="catNumRow">
-    <button type="button" class="cat-num-btn" data-num="1️⃣" data-name="계약금">1️⃣ 계약금</button>
-    <button type="button" class="cat-num-btn" data-num="2️⃣" data-name="중도금">2️⃣ 중도금</button>
-    <button type="button" class="cat-num-btn" data-num="3️⃣" data-name="중도금">3️⃣ 중도금</button>
-    <button type="button" class="cat-num-btn" data-num="4️⃣" data-name="잔금">4️⃣ 잔금</button>
+    <button type="button" class="cat-num-btn main-num" data-num="1️⃣" data-name="계약금">1️⃣ 계약금</button>
+    <button type="button" class="cat-num-btn main-num" data-num="2️⃣" data-name="중도금">2️⃣ 중도금</button>
+    <button type="button" class="cat-num-btn main-num" data-num="3️⃣" data-name="중도금">3️⃣ 중도금</button>
+    <button type="button" class="cat-num-btn main-num" data-num="4️⃣" data-name="잔금">4️⃣ 잔금</button>
   </div>
   <div class="input-row1 cat-time-row" id="catTimeRow">
     <span class="color-label">🕒 시간</span>
@@ -9255,37 +9260,76 @@ function resetEventCat() {
    고르면 🧾·💵 옆에 작은 숫자가 붙고 이름도 들어감 (예: 🧾① 구림 계약금 청구) */
 const isMoneyCat = (k) => k === '청구' || k === '입금';
 let selectedCatNum = '';
-document.querySelectorAll('#catNumRow .cat-num-btn').forEach((btn) => {
+document.querySelectorAll('.cat-num-btn.main-num').forEach((btn) => {
   btn.addEventListener('click', () => {
     selectedCatNum = selectedCatNum === btn.dataset.num ? '' : btn.dataset.num;
-    document.querySelectorAll('#catNumRow .cat-num-btn').forEach((b) => b.classList.toggle('active', b.dataset.num === selectedCatNum));
+    document.querySelectorAll('.cat-num-btn.main-num').forEach((b) => b.classList.toggle('active', b.dataset.num === selectedCatNum));
   });
 });
 /* 자재 입고·한전 미팅·사용전 검사를 고르면 시간 칸이 나옴 */
 let selectedParts = [];
 const showPartRow = () => selectedEventCat === '입고' || selectedEventCat === '설치' || selectedEventCat === '착공' || selectedEventCat === '진단'; // 졸린곰·고민곰 둘 다 (자재 입고: 자재 / 한전 설치: 전봇대·주상변압기)
-document.querySelectorAll('#catPartRow .cat-part-btn').forEach((btn) => {
+document.querySelectorAll('.cat-part-btn.main-part').forEach((btn) => {
   btn.addEventListener('click', () => {
     const p = btn.dataset.part;
     selectedParts = selectedParts.includes(p) ? selectedParts.filter((x) => x !== p) : [...selectedParts, p];
-    document.querySelectorAll('#catPartRow .cat-part-btn[data-part="' + p + '"]').forEach((b) => b.classList.toggle('active', selectedParts.includes(p)));
+    document.querySelectorAll('.cat-part-btn.main-part[data-part="' + p + '"]').forEach((b) => b.classList.toggle('active', selectedParts.includes(p)));
   });
 });
 function showCatTimeRow() {
   document.getElementById('catPartRow').classList.toggle('show', showPartRow());
   // 고른 종류에 맞는 버튼만 보이고, 종류가 바뀌면 고른 것은 지움
-  selectedParts = selectedParts.filter((p) => !!document.querySelector('#catPartRow .cat-part-btn[data-for="' + selectedEventCat + '"][data-part="' + p + '"]'));
-  document.querySelectorAll('#catPartRow .cat-part-btn').forEach((b) => {
+  selectedParts = selectedParts.filter((p) => !!document.querySelector('.cat-part-btn.main-part[data-for="' + selectedEventCat + '"][data-part="' + p + '"]'));
+  document.querySelectorAll('.cat-part-btn.main-part').forEach((b) => {
     b.classList.toggle('part-hide', b.dataset.for !== selectedEventCat);
     b.classList.toggle('active', selectedParts.includes(b.dataset.part));
   });
   document.getElementById('catNumRow').classList.toggle('show', !!curCat(selectedEventCat) && isMoneyCat(selectedEventCat));
   if (!isMoneyCat(selectedEventCat)) {
     selectedCatNum = '';
-    document.querySelectorAll('#catNumRow .cat-num-btn').forEach((b) => b.classList.remove('active'));
+    document.querySelectorAll('.cat-num-btn.main-num').forEach((b) => b.classList.remove('active'));
   }
   const cat = curCat(selectedEventCat);
   document.getElementById('catTimeRow').classList.toggle('show', !!(cat && cat[4]));
+  try { placeCatSubsInline(); } catch (e) { /* 처음 불러올 때 */ }
+}
+/* 소분류(착공 → 구조물·전기, 자재 입고 → 모듈·인버터…, 청구 → 계약금…)는 맨 아래 따로 줄이 아니라
+   고른 종류 버튼 테두리 안에서 그 버튼 옆으로 열림 */
+const CAT_SUB_HOME = {
+  part: [...document.querySelectorAll('.cat-part-btn.main-part')],
+  num: [...document.querySelectorAll('.cat-num-btn.main-num')],
+};
+function placeCatSubsInline() {
+  const row = document.getElementById('catRow');
+  if (!row) return;
+  // 1) 먼저 전부 제자리로
+  let g = document.getElementById('catInlineGroup');
+  if (g) {
+    const cb = g.querySelector('.cat-btn');
+    if (cb) g.parentNode.insertBefore(cb, g);
+    g.remove();
+  }
+  const pr = document.getElementById('catPartRow'), nr = document.getElementById('catNumRow');
+  CAT_SUB_HOME.part.forEach((b) => pr.appendChild(b));
+  CAT_SUB_HOME.num.forEach((b) => nr.appendChild(b));
+  // 2) 고른 종류에 소분류가 있으면 그 버튼 옆, 같은 테두리 안으로
+  const cat = curCat(selectedEventCat);
+  if (!cat) return;
+  const subs = showPartRow() ? CAT_SUB_HOME.part.filter((b) => b.dataset.for === selectedEventCat)
+    : isMoneyCat(selectedEventCat) ? CAT_SUB_HOME.num : [];
+  if (!subs.length) return;
+  const btn = [...row.querySelectorAll('.cat-btn')].find((b) => b.dataset.cat === selectedEventCat);
+  if (!btn) return;
+  g = document.createElement('span');
+  g.id = 'catInlineGroup';
+  g.className = 'cat-inline-group';
+  g.style.setProperty('--grp-c', cat[2] || '#5b7f99');
+  g.style.setProperty('--grp-bg', cat[3] || '#f3f6f8');
+  row.insertBefore(g, btn);
+  g.appendChild(btn);
+  subs.forEach((b) => g.appendChild(b));
+  pr.classList.remove('show');
+  nr.classList.remove('show');
 }
 /* 시간 칸 읽기: 비었으면 '', "14"·"930"·"1430"·"14:30" 모두 받음, 틀리면 null */
 function readCatTime() {
@@ -9311,11 +9355,11 @@ function applyEventCat(title, time) {
   let icon = cat[0], name = cat[1];
   // 졸린곰 자재 입고: 고른 자재 그림을 🚚 옆에 (버튼 순서대로) 예: 🚚🟦📟 진진 자재 입고
   if (showPartRow() && selectedParts.length) {
-    const order = [...document.querySelectorAll('#catPartRow .cat-part-btn[data-for="' + selectedEventCat + '"]')].map((b) => b.dataset.part);
+    const order = [...document.querySelectorAll('.cat-part-btn.main-part[data-for="' + selectedEventCat + '"]')].map((b) => b.dataset.part);
     icon += order.filter((p) => selectedParts.includes(p)).join('');
   }
   if (isMoneyCat(selectedEventCat) && selectedCatNum) {
-    const nb = document.querySelector('#catNumRow .cat-num-btn[data-num="' + selectedCatNum + '"]');
+    const nb = document.querySelector('.cat-num-btn.main-num[data-num="' + selectedCatNum + '"]');
     icon += selectedCatNum;
     name = (nb ? nb.dataset.name + ' ' : '') + cat[1];
   }
