@@ -1042,6 +1042,12 @@
   #calendarWrap.one-line .memo-preview { position: relative; }
   #calendarWrap.one-line .memo-preview .mp-clamp { display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines, 1); line-clamp: var(--lines, 1); overflow: hidden; white-space: normal; text-overflow: ellipsis; overflow-wrap: anywhere; }
   #calendarWrap.one-line .memo-preview.todo-preview span.mp-clamp { flex: 1 1 auto; }
+  /* 소분류 없는 종류 그림: 글자 자리는 그대로 두고 왼쪽으로만 크게 */
+  /* 줄 높이는 그대로, 그림만 커짐: 기간 막대는 그림 아래끝이 상자 안(아래 테두리 위)에 있고, 위로는 막대 위 선까지 걸쳐도 됨 */
+  .cat-big { display: inline-block; height: 1em; line-height: 1em; vertical-align: -0.12em; transform-origin: 100% 100%; transform: scale(1.9); margin-right: .12em; position: relative; z-index: 1; }
+  .mod-ico.cat-big { transform-origin: 100% 100%; transform: scale(1.9); }
+  /* 하루 일정: 왼쪽 위로 살짝 기울여서 옆·아래 글자를 가리지 않게 */
+  .memo-preview .cat-big, .memo-preview .mod-ico.cat-big { transform-origin: 100% 100%; transform: translate(-0.35em, -0.2em) rotate(-18deg) scale(1.6); }
   #calendarWrap.one-line .memo-preview .mp-grip { position: absolute; left: 0; right: 0; bottom: -2px; height: 6px; cursor: ns-resize; touch-action: none; z-index: 3; }
   #calendarWrap.one-line .memo-preview:hover .mp-grip::after, #calendarWrap.one-line .memo-preview .mp-grip.dragging::after { content: ''; position: absolute; left: 50%; bottom: 2px; width: 18px; margin-left: -9px; height: 2px; border-radius: 1px; background: rgba(51,84,107,.45); }
   @media (hover: none) { #calendarWrap.one-line .memo-preview .mp-grip { display: none; } }
@@ -6080,7 +6086,7 @@ function renderCalendar() {
   for (let m = 0; m < 12; m++) {
     wrap.appendChild(buildMonthBlock(curYear, m));
   }
-  requestAnimationFrame(() => { fitRangeStickers(); fitSplitRangeLabels(); try { applyOneLineView(); markOneLineExpandable(); } catch (e) { /* 무시 */ } adjustRangeLaneHeights(); scheduleFollowDraw(); });
+  requestAnimationFrame(() => { fitRangeStickers(); fitSplitRangeLabels(); try { applyOneLineView(); markOneLineExpandable(); } catch (e) { /* 무시 */ } try { enlargeNoSubCatIcons(); } catch (e) { /* 무시 */ } adjustRangeLaneHeights(); scheduleFollowDraw(); });
   if (typeof renderSiteStatus === 'function') renderSiteStatus();
 }
 /* 기간 막대 글자가 중간에 얹힌 일정 상자 때문에 나뉜 빈 칸 하나에 다 안 들어가면,
@@ -9949,6 +9955,38 @@ function markOneLineExpandable() {
       const item = dayItemOf(prow);
       if (item && item.calLines) { delete item.calLines; saveMemos(); }
     });
+  });
+}
+/* 소분류가 없는 종류(🤝 한전 미팅, ⚡ 사용전 검사, 📐 현장 실측, 🏗️ 양중, 🪜 사다리 설치)의 일정은
+   제목 앞 그림을 그 자리에서 왼쪽 빈 공간 쪽으로 크게 (글자 자리는 그대로) - 두 탭 */
+const CAT_BIG_RE = /^(\s*)(🤝|📐|🏗️?|🪜)(?=\s)/u;
+function enlargeNoSubCatIcons() {
+  const wrap = document.getElementById('calendarWrap');
+  if (!wrap) return;
+  wrap.querySelectorAll('.range-line-label, .memo-preview:not(.todo-preview)').forEach((lb) => {
+    if (lb.querySelector('.cat-big')) return;
+    const host = lb.querySelector(':scope > .mp-txt') || lb.querySelector(':scope > .split-piece') || lb;
+    // 맨 앞 의미 있는 조각 찾기
+    let n = host.firstChild;
+    while (n && n.nodeType === 3 && !n.nodeValue.trim()) n = n.nextSibling;
+    if (!n) return;
+    if (n.nodeType === 1) {
+      // ⚡ 사용전 검사 그림(그림으로 바뀐 것)이 맨 앞이고, 바로 뒤가 다른 그림이 아니면
+      if (n.classList.contains('insp-ico')) {
+        const nx = n.nextSibling;
+        if (nx && nx.nodeType === 3 && /^\s/.test(nx.nodeValue)) n.classList.add('cat-big');
+      }
+      return;
+    }
+    const m = n.nodeValue.match(CAT_BIG_RE);
+    if (!m) return;
+    const rest = n.splitText(m[1].length);
+    const after = rest.splitText(m[2].length);
+    const sp = document.createElement('span');
+    sp.className = 'cat-big';
+    sp.textContent = rest.nodeValue;
+    rest.replaceWith(sp);
+    void after;
   });
 }
 window.addEventListener('scroll', hideDayItemFloat, true);
