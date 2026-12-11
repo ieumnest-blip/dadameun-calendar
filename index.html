@@ -1046,6 +1046,9 @@
   /* 줄 높이는 그대로, 그림만 커짐: 기간 막대는 그림 아래끝이 상자 안(아래 테두리 위)에 있고, 위로는 막대 위 선까지 걸쳐도 됨 */
   .cat-big { display: inline-block; height: 1em; line-height: 1em; vertical-align: -0.12em; transform-origin: 100% 100%; transform: scale(1.9); margin-right: .12em; position: relative; z-index: 1; }
   .mod-ico.cat-big { transform-origin: 100% 100%; transform: scale(1.9); }
+  /* 막대 위에 얹힌 작은 일정 상자 안 그림: 상자 아래 안쪽에 맞추고 위로 넘쳐도 됨 (상자 글자 줄임 … 에 안 잘리게) */
+  .range-line.range-rider .range-line-label { overflow: visible; }
+  .range-line.range-rider .rider-ico.cat-big { transform: scale(1.8); margin-right: .25em; }
   /* 하루 일정: 왼쪽 위로 살짝 기울여서 옆·아래 글자를 가리지 않게 */
   .memo-preview .cat-big, .memo-preview .mod-ico.cat-big { transform-origin: 100% 100%; transform: translate(-0.35em, -0.2em) rotate(-18deg) scale(1.6); }
   #calendarWrap.one-line .memo-preview .mp-grip { position: absolute; left: 0; right: 0; bottom: -2px; height: 6px; cursor: ns-resize; touch-action: none; z-index: 3; }
@@ -2373,6 +2376,10 @@
   .site-status .ss-head-ico svg { display: block; }
   .site-status .ss-name-head { display: flex; align-items: center; }
   .site-status .ss-name-head .ss-count { margin: 0 auto; }
+  .site-status th.ss-col-move { cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .site-status th.ss-col-dragging { opacity: .5; cursor: grabbing; }
+  .site-status th.ss-drop-l { box-shadow: inset 3px 0 0 #3d8fc0; }
+  .site-status th.ss-drop-r { box-shadow: inset -3px 0 0 #3d8fc0; }
   .site-status .ss-count { padding: 0 6px; border-radius: 9px; background: #eef4f8; color: #33546b; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
   /* 묶음 머리: 왼쪽 착공 칸 가운데에서 오른쪽 완료 칸 가운데까지 화살표 */
   .site-status .ss-table th.ss-grp { text-align: left; }
@@ -4068,7 +4075,7 @@ function saveSiteStatus(st) {
   if (typeof pushToCloud === 'function') pushToCloud();
 }
 function siteShortName(title) {
-  const t = String(title || '').replace(/^[^\p{L}\p{N}]+/u, '').replace(/\(주\)|㈜|주식회사|유한회사|\(유\)/g, ' ').trim();
+  const t = String(title || '').replace(/[0-9#*]\uFE0F?\u20E3/gu, ' ').replace(/^[^\p{L}\p{N}]+/u, '').replace(/\(주\)|㈜|주식회사|유한회사|\(유\)/g, ' ').trim();
   const first = t.split(/[\s,_/]+/).filter(Boolean)[0] || '';
   let x = first;
   SITE_COMMON.forEach((w) => { if (x !== w) x = x.split(w).join(''); });
@@ -4113,7 +4120,10 @@ function renderSiteStatus() {
   Object.keys(memos).forEach((k) => (memos[k] || []).forEach((it) => {
     if (!it) return;
     const title = it.title || firstLine(it.text);
-    const stage = siteStageOf(title);
+    let stage = siteStageOf(title);
+    // 청구 1~4 (계약금·중도금·중도금·잔금): "🧾2️⃣ 미락 중도금 청구" 처럼 번호가 붙은 청구 일정
+    const billM = /청구/.test(title) && String(title).match(/([1-4])\uFE0F?\u20E3/);
+    if (!stage && billM) stage = 'bill' + billM[1];
     if (!stage) return;
     const day = it.groupId ? (it.start || k) : k;
     const endDay = it.groupId ? (it.end || k) : k;
@@ -4123,8 +4133,8 @@ function renderSiteStatus() {
     const x = findSite(name);
     if (!x) return;
     const a0 = (auto[x.name] = auto[x.name] || {});
-    a0[stage] = true; // 시작일이 오늘이거나 지났으면 착공
-    if (endDay < todayK) a0[stage + 'End'] = true; // 끝나는 날이 지났으면 완료
+    a0[stage] = true; // 시작일이 오늘이거나 지났으면 착공 (청구는 그날이 오늘이거나 지났으면)
+    if (!/^bill/.test(stage) && endDay < todayK) a0[stage + 'End'] = true; // 끝나는 날이 지났으면 완료
   }));
   const st = loadSiteStatus();
   const valOf = (name, stage) => {
@@ -4156,7 +4166,9 @@ function renderSiteStatus() {
   const list = sites.filter((x) => showHidden || !isHidden(x)).map((x) => {
     const a = valOf(x.name, 'str'), b = valOf(x.name, 'elec');
     const ae = valOf(x.name, 'strEnd'), be = valOf(x.name, 'elecEnd');
-    return { ...x, a, b, ae, be, done: ae.on && be.on, hidden: isHidden(x) };
+    const vals = { str: a, strEnd: ae, elec: b, elecEnd: be };
+    [1, 2, 3, 4].forEach((n) => { vals['bill' + n] = valOf(x.name, 'bill' + n); });
+    return { ...x, a, b, ae, be, vals, done: ae.on && be.on, hidden: isHidden(x) };
   }).sort((SORTS[sortBy] || SORTS.start)[1]);
   const hiddenCount = sites.filter(isHidden).length;
   box.innerHTML = '';
@@ -4180,8 +4192,28 @@ function renderSiteStatus() {
     const e = document.createElement('div'); e.className = 'ss-empty'; e.textContent = '지난달 ~ 다음 달에 등록된 현장이 없어요.';
     box.appendChild(e);
   } else {
-    const W0 = [118, 38, 38, 38, 38, 22];
-    const W = (Array.isArray(ui.colW7) && ui.colW7.length === 6) ? ui.colW7.map((w, i) => Number(w) || W0[i]) : W0.slice();
+    // 열: 현장 | (사용자가 끌어서 순서를 바꿀 수 있는 체크 열들) | ✕
+    const SS_STR_DONE = "<svg viewBox='0 0 24 24' width='20' height='20' aria-hidden='true'><g stroke-linecap='round' stroke-linejoin='round'><path d='M2 21.5h20' stroke='#8a8f6a' stroke-width='1.2'/><path d='M3.5 14.5L20.5 8' stroke='#5c6670' stroke-width='2.2'/><path d='M3.5 17.5L20.5 11' stroke='#7d8892' stroke-width='1.4'/><path d='M5.5 14v7.5M12 11.5v10M18.5 9v12.5' stroke='#5c6670' stroke-width='1.6'/><path d='M5.5 21.5l6.5-10M12 21.5l6.5-12.5' stroke='#9aa4ad' stroke-width='.9'/><circle cx='19' cy='4.5' r='3.3' fill='#2f9e44'/><path d='M17.4 4.6l1.1 1.1 2-2.2' fill='none' stroke='#fff' stroke-width='1.1'/></g></svg>";
+    const SS_ELEC_DONE = "<svg viewBox='0 0 24 24' width='20' height='20' aria-hidden='true'><g stroke-linejoin='round' stroke-linecap='round'><circle cx='5' cy='5' r='2.6' fill='#ffc107' stroke='#e08a00' stroke-width='.6'/><path d='M5 .8v1M5 8.2v1M.8 5h1M8.2 5h1M2 2l.7.7M7.3 7.3l.7.7M8 2l-.7.7M2.7 7.3L2 8' stroke='#f0a000' stroke-width='.8'/><path d='M4 20.5L8.5 10.5h13l-4.5 10z' fill='#2b5fb4' stroke='#173f80' stroke-width='.7'/><path d='M7.3 13.8h12.8M5.8 17.1h12.8M12.8 10.5l-3 10M17.1 10.5l-3 10' stroke='#9cc2ff' stroke-width='.55'/><path d='M10 21v2M15.5 21v2' stroke='#5c6670' stroke-width='1'/><path d='M20.6 1.8l-2.6 4h2.2l-1.6 3.6 4.2-5h-2.3l1.7-2.6z' fill='#ffd43b' stroke='#b07800' stroke-width='.5'/></g></svg>";
+    const COL_DEFS = {
+      str: { ico: '🔩', tip: '구조물 착공' },
+      strEnd: { svg: SS_STR_DONE, tip: '구조물 완료' },
+      elec: { ico: '🎛️', tip: '전기 착공' },
+      elecEnd: { svg: SS_ELEC_DONE, tip: '전기 완료' },
+      bill1: { ico: '🧾1️⃣', tip: '청구 1 (계약금)' },
+      bill2: { ico: '🧾2️⃣', tip: '청구 2 (중도금)' },
+      bill3: { ico: '🧾3️⃣', tip: '청구 3 (중도금)' },
+      bill4: { ico: '🧾4️⃣', tip: '청구 4 (잔금)' },
+    };
+    const COL_KEY = 'yearlyCalendarSiteColOrder_acc1';
+    let colOrder = [];
+    try { colOrder = JSON.parse(localStorage.getItem(COL_KEY) || '[]') || []; } catch (e) { colOrder = []; }
+    colOrder = colOrder.filter((k) => COL_DEFS[k]);
+    Object.keys(COL_DEFS).forEach((k) => { if (!colOrder.includes(k)) colOrder.push(k); });
+    const keys = ['name', ...colOrder, 'x'];
+    const wDef = (k) => (k === 'name' ? 118 : k === 'x' ? 22 : /^bill/.test(k) ? 40 : 38);
+    const WK = (ui.colWk && typeof ui.colWk === 'object') ? ui.colWk : {};
+    const W = keys.map((k) => Number(WK[k]) || wDef(k));
     const tb = document.createElement('table');
     tb.className = 'ss-table';
     const cg = document.createElement('colgroup');
@@ -4204,38 +4236,88 @@ function renderSiteStatus() {
         cols[i].style.width = W[i] + 'px';
         setTableW();
       });
-      const end = () => { if (!drag) return; drag = false; g.classList.remove('dragging'); ui.colW7 = W.slice(); saveUi(); };
+      const end = () => { if (!drag) return; drag = false; g.classList.remove('dragging'); ui.colWk = Object.assign({}, WK, { [keys[i]]: W[i] }); saveUi(); };
       g.addEventListener('pointerup', end);
       g.addEventListener('pointercancel', end);
       g.addEventListener('click', (e) => e.stopPropagation());
-      g.addEventListener('dblclick', (e) => { e.stopPropagation(); delete ui.colW7; saveUi(); renderSiteStatus(); });
+      g.addEventListener('dblclick', (e) => { e.stopPropagation(); const w2 = Object.assign({}, WK); delete w2[keys[i]]; ui.colWk = w2; saveUi(); renderSiteStatus(); });
       th.appendChild(g);
     };
-    // 머리 한 줄: 현장 | 🔩(구조물 착공) | 구조물이 다 세워진 그림(구조물 완료) | 🎛️(전기 착공) | 모듈이 발전하는 그림(전기 완료)
-    const SS_STR_DONE = "<svg viewBox='0 0 24 24' width='20' height='20' aria-hidden='true'><g stroke-linecap='round' stroke-linejoin='round'><path d='M2 21.5h20' stroke='#8a8f6a' stroke-width='1.2'/><path d='M3.5 14.5L20.5 8' stroke='#5c6670' stroke-width='2.2'/><path d='M3.5 17.5L20.5 11' stroke='#7d8892' stroke-width='1.4'/><path d='M5.5 14v7.5M12 11.5v10M18.5 9v12.5' stroke='#5c6670' stroke-width='1.6'/><path d='M5.5 21.5l6.5-10M12 21.5l6.5-12.5' stroke='#9aa4ad' stroke-width='.9'/><circle cx='19' cy='4.5' r='3.3' fill='#2f9e44'/><path d='M17.4 4.6l1.1 1.1 2-2.2' fill='none' stroke='#fff' stroke-width='1.1'/></g></svg>";
-    const SS_ELEC_DONE = "<svg viewBox='0 0 24 24' width='20' height='20' aria-hidden='true'><g stroke-linejoin='round' stroke-linecap='round'><circle cx='5' cy='5' r='2.6' fill='#ffc107' stroke='#e08a00' stroke-width='.6'/><path d='M5 .8v1M5 8.2v1M.8 5h1M8.2 5h1M2 2l.7.7M7.3 7.3l.7.7M8 2l-.7.7M2.7 7.3L2 8' stroke='#f0a000' stroke-width='.8'/><path d='M4 20.5L8.5 10.5h13l-4.5 10z' fill='#2b5fb4' stroke='#173f80' stroke-width='.7'/><path d='M7.3 13.8h12.8M5.8 17.1h12.8M12.8 10.5l-3 10M17.1 10.5l-3 10' stroke='#9cc2ff' stroke-width='.55'/><path d='M10 21v2M15.5 21v2' stroke='#5c6670' stroke-width='1'/><path d='M20.6 1.8l-2.6 4h2.2l-1.6 3.6 4.2-5h-2.3l1.7-2.6z' fill='#ffd43b' stroke='#b07800' stroke-width='.5'/></g></svg>";
-    [['현장', '', ''], ['🔩', '구조물 착공', ''], ['', '구조물 완료', SS_STR_DONE], ['🎛️', '전기 착공', ''], ['', '전기 완료', SS_ELEC_DONE], ['', '', '']].forEach(([t, tip, svg], i) => {
+    // 체크 열 머리를 끌어서 순서 바꾸기 (PC는 끌기, 휴대폰은 꾹 누른 뒤 끌기) - 클라우드 동기화
+    const mkColDrag = (th, key) => {
+      th.classList.add('ss-col-move');
+      let st = null;
+      const finish = (e) => {
+        if (!st) return;
+        clearTimeout(st.timer);
+        const was = st.started;
+        th.classList.remove('ss-col-dragging');
+        htr.querySelectorAll('.ss-drop-l, .ss-drop-r').forEach((x) => x.classList.remove('ss-drop-l', 'ss-drop-r'));
+        if (was && e) {
+          const over = document.elementFromPoint(e.clientX, e.clientY);
+          const tth = over && over.closest && over.closest('th[data-col]');
+          if (tth && tth.dataset.col !== key) {
+            const r = tth.getBoundingClientRect();
+            const after = e.clientX > r.left + r.width / 2;
+            const ord = colOrder.filter((k) => k !== key);
+            let at = ord.indexOf(tth.dataset.col) + (after ? 1 : 0);
+            ord.splice(at, 0, key);
+            try { localStorage.setItem(COL_KEY, JSON.stringify(ord)); } catch (er) { /* 무시 */ }
+            if (typeof pushToCloud === 'function') pushToCloud();
+            st = null;
+            renderSiteStatus();
+            return;
+          }
+        }
+        st = null;
+      };
+      th.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('.ss-col-grip')) return;
+        st = { sx: e.clientX, sy: e.clientY, started: false, touch: e.pointerType !== 'mouse' };
+        if (st.touch) st.timer = setTimeout(() => { if (st) { st.started = true; th.classList.add('ss-col-dragging'); } }, 380);
+        try { th.setPointerCapture(e.pointerId); } catch (er) { /* 무시 */ }
+      });
+      th.addEventListener('pointermove', (e) => {
+        if (!st) return;
+        const d = Math.hypot(e.clientX - st.sx, e.clientY - st.sy);
+        if (!st.started) {
+          if (st.touch) { if (d > 10) { clearTimeout(st.timer); st = null; } return; }
+          if (d < 6) return;
+          st.started = true; th.classList.add('ss-col-dragging');
+        }
+        htr.querySelectorAll('.ss-drop-l, .ss-drop-r').forEach((x) => x.classList.remove('ss-drop-l', 'ss-drop-r'));
+        const over = document.elementFromPoint(e.clientX, e.clientY);
+        const tth = over && over.closest && over.closest('th[data-col]');
+        if (tth && tth !== th) { const r = tth.getBoundingClientRect(); tth.classList.add(e.clientX > r.left + r.width / 2 ? 'ss-drop-r' : 'ss-drop-l'); }
+      });
+      th.addEventListener('pointerup', finish);
+      th.addEventListener('pointercancel', () => finish(null));
+      th.addEventListener('touchmove', (e) => { if (st && st.started) e.preventDefault(); }, { passive: false });
+      th.addEventListener('contextmenu', (e) => { if (st) e.preventDefault(); });
+    };
+    keys.forEach((key, i) => {
       const th = document.createElement('th');
-      if (svg) th.innerHTML = '<span class="ss-head-ico">' + svg + '</span>';
-      else if (i > 0 && t) { const ic = document.createElement('span'); ic.className = 'ss-head-ico'; ic.textContent = t; th.appendChild(ic); }
-      else th.textContent = t;
-      if (i === 0) {
+      if (key === 'name') {
         // 현장 이름 옆에: 전체 현장 수 중 구조물 착공한 현장 수 (뺀 현장은 빼고)
         const vis = list.filter((x) => !x.hidden);
         const cnt = document.createElement('span');
         cnt.className = 'ss-count';
-        cnt.textContent = '🔩 ' + vis.filter((x) => x.a.on).length + '/' + vis.length;
-        cnt.title = '전체 ' + vis.length + '곳 중 구조물 착공 ' + vis.filter((x) => x.a.on).length + '곳';
-        // "현장" 글자와 🔩 그림 사이 빈자리 가운데쯤에
+        cnt.textContent = '🔩 ' + vis.filter((x) => x.vals.str.on).length + '/' + vis.length;
+        cnt.title = '전체 ' + vis.length + '곳 중 구조물 착공 ' + vis.filter((x) => x.vals.str.on).length + '곳';
         const wrapH = document.createElement('span');
         wrapH.className = 'ss-name-head';
-        const lb = document.createElement('span'); lb.textContent = t;
-        th.textContent = '';
+        const lb = document.createElement('span'); lb.textContent = '현장';
         wrapH.append(lb, cnt);
         th.appendChild(wrapH);
+      } else if (key !== 'x') {
+        const def = COL_DEFS[key];
+        th.dataset.col = key;
+        if (def.svg) th.innerHTML = '<span class="ss-head-ico">' + def.svg + '</span>';
+        else { const ic = document.createElement('span'); ic.className = 'ss-head-ico'; ic.textContent = def.ico; th.appendChild(ic); }
+        th.title = def.tip + ' · 끌어서 열 순서 바꾸기';
+        mkColDrag(th, key);
       }
-      if (tip) th.title = tip;
-      if (i < 5) mkGrip(th, i);
+      if (key !== 'x') mkGrip(th, i);
       htr.appendChild(th);
     });
     thead.appendChild(htr);
@@ -4252,7 +4334,9 @@ function renderSiteStatus() {
       nm.appendChild(sm);
       nm.title = x.titles.join('\n');
       tr.appendChild(nm);
-      [['str', x.a, '구조물 착공'], ['strEnd', x.ae, '구조물 완료'], ['elec', x.b, '전기 착공'], ['elecEnd', x.be, '전기 완료']].forEach(([stage, v, label]) => {
+      colOrder.forEach((stage) => {
+        const v = x.vals[stage];
+        const label = COL_DEFS[stage].tip;
         const td = document.createElement('td');
         const b = document.createElement('button');
         b.type = 'button';
@@ -9970,6 +10054,13 @@ function enlargeNoSubCatIcons() {
     let n = host.firstChild;
     while (n && n.nodeType === 3 && !n.nodeValue.trim()) n = n.nextSibling;
     if (!n) return;
+    if (n.nodeType === 1 && n.classList.contains('rider-ico')) {
+      // 막대 위에 얹힌 작은 일정 상자: 앞 그림이 소분류 없는 종류 그림 하나뿐이면 그것만 크게
+      const t = (n.textContent || '').trim();
+      if (/^(🤝|📐|🏗\uFE0F?|🪜)$/u.test(t)) { n.classList.add('cat-big'); n.classList.add('cat-big-rider'); }
+      else if (n.children.length === 1 && n.children[0].classList.contains('insp-ico') && !t.replace(/\s/g, '')) { n.children[0].classList.add('cat-big'); }
+      return;
+    }
     if (n.nodeType === 1) {
       // ⚡ 사용전 검사 그림(그림으로 바뀐 것)이 맨 앞이고, 바로 뒤가 다른 그림이 아니면
       if (n.classList.contains('insp-ico')) {
