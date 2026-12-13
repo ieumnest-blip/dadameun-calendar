@@ -3,7 +3,7 @@
    - 로그인/동기화에 영향 없도록 Firebase 등 대부분의 요청은 그대로 네트워크로 보냄
    - 페이지 자체(index.html)만 "네트워크 우선, 실패하면 캐시" 방식으로 오프라인에서도 열리게 함 */
 
-const CACHE_NAME = 'dadameun-calendar-v3';
+const CACHE_NAME = 'dadameun-calendar-v4';
 const APP_SHELL = ['./index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -26,6 +26,8 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   // 페이지 이동(HTML) 요청만 네트워크 우선 + 캐시 폴백으로 처리.
   // 그 외(Firebase, 이미지 등)는 손대지 않고 그대로 통과시킴.
+  // 결혼준비 노트(wedding.html) 등 달력이 아닌 페이지는 index.html 캐시에 덮어쓰면 안 되니 그대로 통과
+  if (req.mode === 'navigate' && !/\/(index\.html)?$/.test(new URL(req.url).pathname)) return;
   if (req.mode === 'navigate') {
     event.respondWith(
       fetch(req)

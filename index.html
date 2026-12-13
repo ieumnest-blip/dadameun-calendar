@@ -257,6 +257,12 @@
     letter-spacing: 0.5px;
   }
   .logo .txt b { color: #1f7bb5; }
+  /* "note 다담은," 을 누르면 결혼준비 노트가 열림 */
+  .logo .wed-open { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .logo .wed-open:active { opacity: .6; }
+  #wedBg { position: fixed; inset: 0; z-index: 9000; background: #fff; display: none; }
+  #wedBg.show { display: block; }
+  #wedBg iframe { width: 100%; height: 100%; border: 0; display: block; }
 
   .today-jump-btn {
     font-family: inherit;
@@ -2893,8 +2899,8 @@
   <div class="top-row">
     <div class="left-group">
       <div class="logo">
-        <span class="stamp">note</span>
-        <span class="txt"><b>다담은,</b> 달력</span>
+        <span class="stamp wed-open" title="결혼준비 노트 열기">note</span>
+        <span class="txt"><b class="wed-open" title="결혼준비 노트 열기">다담은,</b> 달력</span>
       </div>
       <button type="button" class="today-jump-btn" id="todayJumpBtn" title="오늘이 있는 달로 이동">
         <svg class="today-cloud" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
@@ -3358,6 +3364,7 @@ function getLastAppliedUpdate() {
    커서가 있을 때)에는 쓰던 글자가 날아가지 않게 다 쓰고 창을 닫을 때까지 기다렸다가 새로고침 */
 let reloadWaitTimer = null;
 function userIsEditing() {
+  if (document.querySelector('#wedBg.show')) return true; // 결혼준비 노트를 보는 중에는 새로고침하지 않음
   if (document.querySelector('.modal-bg.show, #quickAddBg.show, #itemBg.show')) return true;
   const a = document.activeElement;
   return !!(a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable));
@@ -11551,6 +11558,29 @@ document.getElementById('excelImportInput').addEventListener('change', async (e)
 renderCalendar();
 scrollToMonth(curYear, curMonth, false);
 
+/* ===== 결혼준비 노트 (wedding.html) =====
+   제목의 "note 다담은," 을 누르면 달력 위에 전체 화면으로 열림.
+   노트 내용은 localStorage의 yearlyCalendarWed_ 키에 저장되어 달력 데이터와 함께 클라우드로 동기화되고,
+   사진은 용량 때문에 달력 문서가 아니라 따로(calendarData/내 문서/wedPhotos) 저장함. */
+window.wedCloudDoc = function () { return cloudDocRef; };
+window.openWeddingNote = function () {
+  const bg = document.getElementById('wedBg');
+  bg.innerHTML = '';
+  const f = document.createElement('iframe');
+  f.title = '결혼준비 노트';
+  f.src = 'wedding.html?v=' + Date.now();
+  bg.appendChild(f);
+  bg.classList.add('show');
+};
+window.closeWeddingNote = function () {
+  const bg = document.getElementById('wedBg');
+  bg.classList.remove('show');
+  setTimeout(() => { if (!bg.classList.contains('show')) bg.innerHTML = ''; }, 300);
+};
+document.querySelectorAll('.logo .wed-open').forEach((el) => {
+  el.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); window.openWeddingNote(); });
+});
+
 /* ===== 모바일 뒤로가기: 로그아웃/앱종료 대신 열려있는 창(팝업)만 닫기 =====
    팝업이 열릴 때 히스토리를 하나 쌓아두고, 뒤로가기(popstate)가 오면
    실제 페이지 이동 대신 열려있는 팝업만 닫는다. 팝업이 하나도 없으면
@@ -11558,11 +11588,11 @@ scrollToMonth(curYear, curMonth, false);
 (function setupBackButtonClosesModal() {
   const watchSelectors = [
     '#pickerBg', '#itemBg', '#modalBg', '#manageBg', '#searchBg',
-    '#quickAddBg', '#imgLightbox', '#alarmOverlay', '#yearOverview'
+    '#quickAddBg', '#imgLightbox', '#alarmOverlay', '#yearOverview', '#wedBg'
   ];
   // 뒤로가기 눌렀을 때 닫을 우선순위(가장 위에 떠 있을 가능성이 높은 것부터)
   const closePriority = [
-    '#pickerBg', '#itemBg', '#modalBg', '#manageBg', '#searchBg',
+    '#wedBg', '#pickerBg', '#itemBg', '#modalBg', '#manageBg', '#searchBg',
     '#quickAddBg', '#imgLightbox', '#alarmOverlay', '#yearOverview'
   ];
 
@@ -11624,5 +11654,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   });
 }
 </script>
+<div id="wedBg" role="dialog" aria-modal="true" aria-label="결혼준비 노트"></div>
 </body>
 </html>
