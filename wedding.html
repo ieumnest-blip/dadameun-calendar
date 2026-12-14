@@ -224,6 +224,8 @@ textarea{width:100%;min-height:160px;font:16px/1.6 "Poor Story";padding:12px;bor
 body.psel .grid .pdel,body.psel .grid .pheart{display:none}
 .grid .pheart{position:absolute;left:4px;bottom:4px;width:28px;height:28px;border-radius:14px;border:0;background:rgba(255,255,255,.85);color:#e03131;font-size:17px;line-height:28px;padding:0;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.25)}
 .grid .pheart.on{background:#fff0f3}
+.hcnt{color:#e03131;font-weight:700;white-space:nowrap}
+h3 .hcnt{font-size:.8em;margin-left:4px}
 body.psel .grid .ph::after{content:"";position:absolute;top:6px;left:6px;width:20px;height:20px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.25);box-shadow:0 0 0 1px rgba(0,0,0,.3);pointer-events:none}
 body.psel .grid .ph.sel::after{background:#e03131;content:"✓";color:#fff;font-size:13px;line-height:20px;text-align:center}
 body.psel .grid .ph.sel img{opacity:.6}
@@ -550,10 +552,12 @@ const drawS=()=>{const inK=all().filter(x=>kOf(x)===skat);
 $("stcat").innerHTML=KC.map(([k,n])=>{const c=all().filter(x=>kOf(x)===k).length;return(c||k===skat||k==="etc")?`<button type="button" data-sk="${k}" aria-selected="${k===skat}">${n} ${c}</button>`:""}).join("");
 $("stfil").innerHTML=SF.map(([f,n])=>{const c=f==="all"?inK.length:inK.filter(x=>stOf(x)===f).length;return`<button type="button" data-sf="${f}" aria-selected="${f===sfil}">${n} ${c}</button>`}).join("");
 const list=inK.filter(x=>sfil==="all"||stOf(x)===sfil).sort((a,b)=>RANK[stOf(a)]-RANK[stOf(b)]);
-$("stjump").innerHTML=list.length>4?list.map(x=>`<button type="button" data-j="${esc(x.id)}">${esc(x.n.replace(/ ?스튜디오$/,""))}</button>`).join(""):"";
+const hcnt=id=>bfor(id).concat(photos.filter(p=>p.s===id)).filter(isH).length;
+$("stjump").innerHTML=list.length>4?list.map(x=>{const h=hcnt(x.id);return`<button type="button" data-j="${esc(x.id)}">${esc(x.n.replace(/ ?스튜디오$/,""))}${h?`<span class="hcnt"> ♥${h}</span>`:""}</button>`}).join(""):"";
 const cw=(KC.find(k=>k[0]===skat)||[])[2]||"";
 $("stlist").innerHTML=list.map(x=>{const ps=hsort(bfor(x.id).concat(photos.filter(p=>p.s===x.id)));const me=cmeta[x.id]||{};const st=me.st||"none";const by=me.by||[];const nm=x.n.replace(/[\(（].*?[\)）]/g,"").trim();const q=encodeURIComponent("대구 "+nm+(cw&&!nm.includes(cw.slice(0,2))?" "+cw:""));const tag=encodeURIComponent(nm.replace(/\s+/g,""));const pr=priceOf(x);
-return`<div class="st${st==="no"?" no":""}${x.id===actSt?" act":""}" tabindex="0" data-s="${esc(x.id)}"><h3>${esc(x.n)}<small>${esc([x.t,pr,me.region].filter(Boolean).join(" · "))}</small></h3>
+const hn=ps.filter(isH).length;
+return`<div class="st${st==="no"?" no":""}${x.id===actSt?" act":""}" tabindex="0" data-s="${esc(x.id)}"><h3>${esc(x.n)}${hn?`<span class="hcnt"> ♥ ${hn}</span>`:""}<small>${esc([x.t,pr,me.region].filter(Boolean).join(" · "))}</small></h3>
 <div class="sbt">${[["like","♥ 관심"],["hold","보류"],["no","✕ 제외"]].map(([v,n])=>`<button type="button" data-st2="${v}" class="${st===v?"on":""}">${n}</button>`).join("")}</div>
 ${by.length?`<div class="by">추천: ${esc(by.join(", "))}</div>`:""}${x.m?`<p>${esc(x.m)}</p>`:""}
 <div class="grid">${ps.map(p=>`<span class="ph" data-pid="${esc(String(p.id))}"><img src="${p.u}" alt="${esc(x.n)} 샘플" data-p="${esc(String(p.id))}"${p.loc?' class="loc" title="이 기기에만 있는 사진 (다른 기기에는 아직 안 보여요)"':''}><button type="button" class="pdel" aria-label="이 사진 지우기">✕</button><button type="button" class="pheart${isH(p)?' on':''}" aria-label="좋아요">${isH(p)?'♥':'♡'}</button></span>`).join("")||'<div class="empty" style="grid-column:1/-1">아직 사진이 없어요. 이 칸을 누르고 Ctrl+V 하거나 사진 추가를 눌러 넣으세요.</div>'}</div>
