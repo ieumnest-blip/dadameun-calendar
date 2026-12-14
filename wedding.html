@@ -250,7 +250,7 @@ body.psel .grid .ph.sel img{opacity:.6}
 #vw .bar2{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;color:#fff;gap:8px}
 #vw .bar2 button{font:15px "Poor Story";min-height:44px;padding:6px 14px;border-radius:22px;border:1px solid #fff;background:none;color:#fff;cursor:pointer}
 #vs{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory}
-#vs div{flex:none;width:100%;scroll-snap-align:center;display:flex;align-items:center;justify-content:center;min-width:0}
+#vs div{flex:none;width:100%;scroll-snap-align:center;scroll-snap-stop:always;display:flex;align-items:center;justify-content:center;min-width:0}
 #vs img{max-width:100%;max-height:100%;object-fit:contain}
 </style>
 <section id="studio">
@@ -680,6 +680,22 @@ onPhotos.push(()=>{document.querySelectorAll("#plbody .grid[data-g]").forEach(g=
 drawPL();
 
 
+
+/* ===== 목록 화면에서 좌우로 밀면: 업체 후보 → 다음/이전 업체, 상담 내용 → 다음/이전 플래너 ===== */
+(()=>{let sx=0,sy=0,st=0,ok=false;
+const navH=()=>{const n=document.querySelector("nav");return n?n.getBoundingClientRect().height:0};
+const hScroll=el=>{for(let e=el;e&&e!==document.body;e=e.parentElement){const cs=getComputedStyle(e);if(/(auto|scroll)/.test(cs.overflowX)&&e.scrollWidth>e.clientWidth+2)return true}return false};
+document.addEventListener("touchstart",e=>{ok=false;if(e.touches.length!==1)return;const t=e.target;if($("vw").classList.contains("on")||document.getElementById("pwlock")||document.body.classList.contains("psel"))return;
+if(!($("studio").classList.contains("on")||$("consult").classList.contains("on")))return;
+if(t.closest("input,textarea,select,button,label,a,details,table,.chips,#plchips,#pselbar,#pwarn")||hScroll(t))return;
+sx=e.touches[0].clientX;sy=e.touches[0].clientY;st=Date.now();ok=true},{passive:true});
+document.addEventListener("touchend",e=>{if(!ok)return;ok=false;const t=e.changedTouches[0];const dx=t.clientX-sx,dy=t.clientY-sy;if(Date.now()-st>700||Math.abs(dx)<70||Math.abs(dx)<Math.abs(dy)*2)return;const dir=dx<0?1:-1;
+if($("studio").classList.contains("on")){const cards=[...document.querySelectorAll("#stlist .st")].filter(c=>c.offsetParent);if(!cards.length)return;const top=navH()+4;
+let cur=-1;cards.forEach((c,i)=>{if(c.getBoundingClientRect().top<=top+40)cur=i});if(cur<0&&dir<0)return;const nx=cur+dir;if(nx<0||nx>=cards.length){msg(dir>0?"마지막 업체예요":"첫 업체예요");return}
+const c=cards[nx];window.scrollTo({top:c.getBoundingClientRect().top+window.scrollY-navH()-6,behavior:"smooth"});const h3=c.querySelector("h3");const nm=h3&&h3.firstChild?h3.firstChild.textContent.trim():"";msg((dir>0?"다음 업체: ":"이전 업체: ")+nm);return}
+if($("consult").classList.contains("on")){const L=PL.list;if(!L.length)return;const i=L.findIndex(x=>x.id===psel);const nx=i+dir;if(nx<0||nx>=L.length){msg(dir>0?"마지막 플래너예요":"첫 플래너예요");return}
+const b=document.querySelector('#plchips [data-pl="'+CSS.escape(L[nx].id)+'"]');if(b)b.click();const sec=$("consult");window.scrollTo({top:sec.getBoundingClientRect().top+window.scrollY-navH()-6,behavior:"smooth"});msg((dir>0?"다음 플래너: ":"이전 플래너: ")+(L[nx].n||"이름 없음"))}},{passive:true});
+})();
 /* ===== 사진 지우기 잠금: 지울 때마다 달력 로그인 암호를 넣어야 지울 수 있음 ===== */
 let delUnlocked=false;
 const pwCheck=async pw=>{const P=window.parent;const fb=P&&P.firebase;const u=fb&&fb.auth&&fb.auth().currentUser;if(!u||!u.email)return{ok:false,why:"달력에 로그인된 상태가 아니에요"};
