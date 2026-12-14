@@ -144,6 +144,9 @@ section h2{font-size:26px;margin:8px 0 6px}
 .cr .bx b{white-space:nowrap;color:var(--rose);font-size:15px}
 .cr small{grid-column:2;color:var(--sub);font-size:13px;line-height:1.4}
 .cr.ref i{background:var(--sub);opacity:.5}.cr.ref .bx b{color:var(--sub)}
+.cr.cs{background:light-dark(#fdeef3,#3a1f2a);border-radius:10px;padding:10px 8px;margin:4px -8px;border-bottom:0}
+.cr.cs .nm em{display:block;font-style:normal;font-weight:400;font-size:12.5px;color:var(--rose)}
+.cr.cs.none .bx b{color:var(--sub);font-weight:400}
 </style>
 <h2>업체 비교</h2>
 <div id="csub" class="chips"><button data-c="cmpP" aria-selected="true">금액 비교표</button><button data-c="cmpH" aria-selected="false">웨딩홀 상세</button><button data-c="cmpC" aria-selected="false">계약 사례</button><button data-c="cmpK" aria-selected="false">OK웨딩 가격표</button></div>
@@ -437,7 +440,18 @@ const PR=[
 {h:"스튜디오",r:[["다이렉트 계약서 (토탈)",134,"90만 + 원본·수정본 44만"],["OK웨딩 기본",162,"메즈·루나·어반, 원본·수정본 포함"],["비마이",196,"정찰제"],["라엔디",270,"OK웨딩"],["키아스튜디오",370,"OK웨딩"]]},
 {h:"본식 스냅",r:[["오케이웨딩 ② 본식 촬영",75,""],["제주 후기 본식 스냅",75,""],["연스냅 기본형",88,"부가세 포함"],["대구 범위",130,"40만~130만 (OK웨딩 자료)",1,"40~130만"]]},
 {h:"본식 영상",r:[["세컨드비 본식B",132,"계약서 120만, 후기 최종 132만 (부가세 포함)"]]}];
-$("cmpgrid").innerHTML=PR.map(g=>{const mx=Math.max(...g.r.map(r=>r[1]));return`<div class="cg"><h3>${g.h}</h3>${g.r.map(r=>`<div class="cr${r[3]?" ref":""}"><div class="nm">${r[0]}</div><div class="bx"><i style="width:${Math.max(4,r[1]/mx*50)}%"></i><b>${r[4]||r[1].toLocaleString()+"만"}</b></div>${r[2]?`<small>${r[2]}</small>`:""}</div>`).join("")}</div>`}).join("");
+/* 금액 비교표: 카페 자료 + 상담 내용에서 넣은 업체(💬) */
+const PRMAP={hall:0,studio:3,dress:2,makeup:2,snap:4};
+function drawPR(){
+const G=PR.map(g=>({h:g.h,r:g.r.map(r=>({n:esc(r[0]),a:r[1],note:r[2]||"",ref:r[3],lab:r[4]}))}));
+const etc={h:"기타 (상담)",r:[]};
+PL.list.forEach(p=>{const pn=p.n||"이름 없음";PC.forEach(([c,cn])=>{((p.items&&p.items[c])||[]).forEach(x=>{if(!String(x.v||"").trim()&&!String(x.price||"").trim())return;
+const a=nv(x.price),note=[x.inc&&"포함: "+x.inc,x.ext&&"추가금: "+x.ext].filter(Boolean).map(esc).join(" · ");
+const row={n:`💬 ${esc(x.v||"이름 없음")}<em>${esc(pn)} 플래너 상담${c==="dress"||c==="makeup"?" · "+cn:""}</em>`,a,note,cs:1};
+(PRMAP[c]!=null?G[PRMAP[c]]:etc).r.push(row)})})});
+if(etc.r.length)G.push(etc);
+$("cmpgrid").innerHTML=G.map(g=>{const rs=g.r.slice().sort((x,y)=>(x.a||1e9)-(y.a||1e9));const mx=Math.max(1,...rs.map(r=>r.a||0));return`<div class="cg"><h3>${g.h}</h3>${rs.map(r=>`<div class="cr${r.ref?" ref":""}${r.cs?" cs":""}${r.cs&&!r.a?" none":""}"><div class="nm">${r.n}</div><div class="bx"><i style="width:${r.a?Math.max(4,r.a/mx*50):0}%"></i><b>${r.lab||(r.a?r.a.toLocaleString()+"만":"견적 전")}</b></div>${r.note?`<small>${r.note}</small>`:""}</div>`).join("")}</div>`}).join("");
+}
 $("csub").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;document.querySelectorAll("#csub button").forEach(x=>x.setAttribute("aria-selected",x===b));["cmpP","cmpH","cmpC","cmpK"].forEach(id=>$(id).hidden=id!==b.dataset.c)});
 
 const HF=[["n","홀 이름","t",1],["hall","홀·층","t"],["time","예식 시간","t"],["rent","대관료 (만 원)","n"],["meal","식대 대인 (원)","n"],["kid","식대 소인 (원)","n"],["min","보증 인원 (명)","n"],["drink","음료·주류","t"],["helper","예식 도우미 (만 원)","n"],["flower","꽃장식 (만 원)","n"],["etc","기타 추가금 (만 원)","n"],["etcn","기타 추가금 내용","t",1],["incl","포함·서비스","t",1],["dep","계약금 (만 원)","n"],["cancel","취소·위약 규정","t",1],["park","주차","t"],["memo","메모","t",1]];
@@ -451,7 +465,8 @@ const drawH=()=>{const tots=halls.map(htot);const valid=tots.filter(t=>!isNaN(t)
 const lowest=k=>{const v=halls.map(h=>num(h[k])).filter(x=>!isNaN(x));return v.length>1?Math.min(...v):null};
 const rows=HF.filter(f=>f[0]!=="n").map(([k,l])=>{const mn=["rent","meal","kid","helper","flower","etc"].includes(k)?lowest(k):null;return`<tr><td>${l.replace(/ \(.*\)/,"")}</td>${halls.map(h=>`<td${mn!==null&&num(h[k])===mn?' class="lo"':""}>${fmt(k,h[k])}</td>`).join("")}</tr>`});
 const sum=`<tr class="sum"><td>예상 합계</td>${tots.map(t=>`<td${lo!==null&&t===lo?' class="lo"':""}>${isNaN(t)?"투어 후":Math.round(t).toLocaleString()+"만"}</td>`).join("")}</tr>`;
-$("htab").innerHTML=`<thead><tr><th>항목</th>${halls.map(h=>`<th>${esc(h.n||"이름 없음")}</th>`).join("")}</tr></thead><tbody>${sum}${rows.join("")}</tbody>`;
+const cq=halls.some(h=>h.cq)?`<tr><td>💬 상담 견적</td>${halls.map(h=>`<td>${esc(h.cq||"")}</td>`).join("")}</tr>`:"";
+$("htab").innerHTML=`<thead><tr><th>항목</th>${halls.map(h=>`<th>${h.src?"💬 ":""}${esc(h.n||"이름 없음")}</th>`).join("")}</tr></thead><tbody>${sum}${cq}${rows.join("")}</tbody>`;
 };
 const drawHE=()=>{$("hedit").innerHTML=halls.map((h,i)=>`<details class="hc"><summary>${esc(h.n||"이름 없음")}<span style="color:var(--rose)">고치기</span></summary><div class="hf">${HF.map(([k,l,t,w])=>`<label${w?' class="w"':""}>${l}<input data-h="${i}" data-k="${k}" ${t==="n"?'inputmode="decimal"':""} value="${esc(h[k]||"")}"></label>`).join("")}<button class="btn" type="button" data-hdel="${i}">이 홀 지우기</button></div></details>`).join("")};
 $("hedit").addEventListener("input",e=>{const i=e.target.dataset.h;if(i==null)return;halls[i][e.target.dataset.k]=e.target.value;hsave();drawH();if(e.target.dataset.k==="n")e.target.closest("details").querySelector("summary").firstChild.textContent=e.target.value||"이름 없음"});
@@ -547,12 +562,23 @@ const PX=[["cond","혜택·조건"],["log","상담 기록"]];
 const CRIT=["소통이 편한지","견적·추가금 설명","제휴 업체·혜택","계약 후에도 도와주는지","내 준비 방식과 맞는지"];
 let PL;try{PL=JSON.parse(LSg("wd-plan")||"null")}catch(e){}if(!PL||!Array.isArray(PL.list))PL={list:[]};
 let psel=localStorage.getItem("wd-psel")||"",pcat=localStorage.getItem("wd-pcat")||"hall",actKey="";
-const psave=()=>LSs("wd-plan",JSON.stringify(PL));
+/* 상담 내용의 웨딩홀 업체를 웨딩홀 상세표에 한 칸씩 (src = 상담 항목 id) */
+const HDETAIL=["hall","time","rent","meal","kid","min","drink","helper","flower","etc","etcn","incl","dep","cancel","park"];
+const syncHalls=()=>{let ch=false;const seen=new Set();
+PL.list.forEach(p=>((p.items&&p.items.hall)||[]).forEach(x=>{const nm=String(x.v||"").trim();if(!nm)return;seen.add(x.id);
+const q=[(p.n||"이름 없음")+" 플래너",x.price?nv(x.price).toLocaleString()+"만":"견적 전",x.inc&&"포함: "+x.inc,x.ext&&"추가금: "+x.ext].filter(Boolean).join(" · ");
+let h=halls.find(y=>y.src===x.id);if(!h){halls.push({n:nm,src:x.id,cq:q});ch=true;return}
+if(h.n!==nm||h.cq!==q){h.n=nm;h.cq=q;ch=true}}));
+for(let i=halls.length-1;i>=0;i--){const h=halls[i];if(!h.src||seen.has(h.src))continue;
+if(HDETAIL.some(k=>String(h[k]||"").trim())){delete h.src;delete h.cq}else halls.splice(i,1);ch=true}
+if(ch){hsave();drawH();drawHE()}};
+const psave=()=>{LSs("wd-plan",JSON.stringify(PL));try{drawPR();syncHalls()}catch(e){}};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const curP=()=>PL.list.find(x=>x.id===psel);
 const nv=v=>{const n=parseFloat(String(v||"").replace(/[^0-9.]/g,""));return isNaN(n)?0:n};
 const catSum=(p,c)=>{const a=(p.items&&p.items[c])||[];const pk=a.filter(x=>x.pick);const use=pk.length?pk:(a.length===1?a:[]);return use.reduce((t,x)=>t+nv(x.price),0)};
 const pTotal=p=>PC.reduce((t,[c])=>t+catSum(p,c),0);
+try{drawPR();syncHalls()}catch(e){console.error(e)}
 const msg=t=>{const m=$("pmsg");m.textContent=t;m.style.display="block";clearTimeout(msg.t);msg.t=setTimeout(()=>m.style.display="none",2200)};
 const gridH=k=>{const ps=photos.filter(p=>p.s===k);return ps.map(p=>`<img src="${p.u}" alt="상담 사진" data-p="${esc(String(p.id))}" data-ps="${esc(k)}">`).join("")};
 const photoBlock=k=>`<div class="ph2"><div class="grid" data-g="${esc(k)}">${gridH(k)}</div></div><div class="acts"><label class="btn">사진 추가<input type="file" accept="image/*" multiple hidden data-pup="${esc(k)}"></label>`;
