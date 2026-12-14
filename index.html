@@ -1824,6 +1824,9 @@
   textarea.memo-inline-editor-field {
     min-height: 70px;
   }
+  .memo-inline-editor-row.period-row { flex-direction: row !important; gap: 8px; }
+  .memo-inline-editor-row.period-row .memo-inline-editor-datefield { flex: 1 1 0; min-width: 0; width: auto !important; }
+  .memo-inline-editor-row.period-row .memo-inline-editor-field { width: 100%; min-width: 0; box-sizing: border-box; padding-left: 6px; padding-right: 4px; font-size: 14px; }
   .memo-inline-editor-row {
     display: flex;
     flex-direction: column;
@@ -8166,7 +8169,7 @@ function buildMemoItemCard(key, idx, refreshFn) {
       const wrap = document.createElement('div');
       wrap.className = 'memo-inline-editor memo-inline-editor-기간수정';
       const row = document.createElement('div');
-      row.className = 'memo-inline-editor-row';
+      row.className = 'memo-inline-editor-row period-row'; // 시작일·종료일 좌우 한 줄
       const startWrap = document.createElement('div');
       startWrap.className = 'memo-inline-editor-datefield';
       const startLabel = document.createElement('label');
@@ -8205,7 +8208,8 @@ function buildMemoItemCard(key, idx, refreshFn) {
       actionsRow.appendChild(saveBtn);
       actionsRow.appendChild(cancelBtn);
       wrap.appendChild(actionsRow);
-      div.appendChild(wrap);
+      // 맨 아래가 아니라 일정 내용 바로 밑(위로·아래로 단추 줄 위)에 열림
+      if (actions.parentNode === div) div.insertBefore(wrap, actions); else div.appendChild(wrap);
       endField.focus();
   }
   if (item.groupId) {
