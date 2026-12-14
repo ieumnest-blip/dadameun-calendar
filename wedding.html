@@ -257,6 +257,7 @@ body.psel .grid .ph.sel img{opacity:.6}
 <h2>업체 후보</h2>
 <p class="note">플래너에게 받은 업체를 분류별로 모아 직접 찾아봐요. 안 맞는 곳은 ✕ 제외하고, ♥ 관심 업체만 골라 견적을 받으세요.</p>
 <p id="pnote" class="note" hidden style="color:var(--rose)"></p>
+<form id="addst" style="margin-bottom:12px"><b>업체 추가 + 사진 올리기</b><select id="stk" style="font:16px 'Poor Story';padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px"></select><input id="stn" placeholder="업체 이름 (이미 있는 업체면 그 업체에 사진만 더해요)" required><input id="stm" placeholder="한 줄 소개 (분위기, 지역 등)"><div class="row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="btn">사진 고르기<input type="file" id="stph" accept="image/*" multiple hidden></label><span id="stphn" class="note" style="margin:0">사진 없이도 추가돼요 · PC는 이 칸에서 Ctrl+V</span></div><div id="stphv" style="display:flex;gap:6px;flex-wrap:wrap"></div><button class="btn fill" type="submit">추가하기</button></form>
 <details id="pastebox" class="card" style="margin-bottom:12px"><summary style="cursor:pointer;font-weight:700">목록 붙여넣기</summary>
 <p class="note" style="margin:8px 0">플래너에게 받은 목록을 그대로 붙여넣으세요. "-스튜디오-"처럼 줄에 적힌 분류 이름을 보고 알아서 나눠 넣어요.</p>
 <textarea id="pst" placeholder="-스튜디오-&#10;바로오늘이그날, 아우라, 정성&#10;&#10;-웨딩샵-&#10;아델, 메종드벨라" style="min-height:140px"></textarea>
@@ -267,7 +268,6 @@ body.psel .grid .ph.sel img{opacity:.6}
 <div id="stfil" class="chips"></div>
 <div id="stjump" class="chips"></div>
 <div id="stlist"></div>
-<form id="addst"><b>업체 직접 추가</b><select id="stk" style="font:16px 'Poor Story';padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px"></select><input id="stn" placeholder="업체 이름" required><input id="stm" placeholder="한 줄 소개 (분위기, 지역 등)"><button class="btn fill" type="submit">추가하기</button></form>
 </section>
 
 <style>
@@ -575,7 +575,19 @@ $("stlist").addEventListener("click",e=>{const sb=e.target.closest("[data-st2]")
 $("vx").addEventListener("click",()=>$("vw").classList.remove("on"));
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("vw").classList.contains("on")){e.preventDefault();try{parent.closeWeddingNote()}catch(x){}return}if(!$("vw").classList.contains("on"))return;if(e.key==="Escape")$("vw").classList.remove("on");if(e.key==="ArrowRight")$("vs").scrollBy({left:$("vs").clientWidth});if(e.key==="ArrowLeft")$("vs").scrollBy({left:-$("vs").clientWidth})});
 $("vdel").addEventListener("click",async()=>{const b=$("vdel");if(!b.dataset.ok){b.dataset.ok=1;b.textContent="한 번 더 누르면 지워져요";setTimeout(()=>{delete b.dataset.ok;b.textContent="이 사진 지우기"},3000);return}delete b.dataset.ok;b.textContent="이 사진 지우기";const p=vlist[cur()];if(!p)return;if(!(await unlockDel()))return;if(p.built){hid.push(p.id);try{LSs("wd-hide",JSON.stringify(hid))}catch(x){}$("vw").classList.remove("on");drawS();return}Promise.resolve(delP(p)).then(()=>{$("vw").classList.remove("on");loadP()}).catch(()=>{$("vw").classList.remove("on");loadP()})});
-$("addst").addEventListener("submit",e=>{e.preventDefault();const n=$("stn").value.trim();if(!n)return;cs.push({id:"c"+Date.now(),n,k:$("stk").value,t:"직접 추가",m:$("stm").value.trim(),c:1});skat=$("stk").value;try{LSs("wd-studios",JSON.stringify(cs))}catch(x){}$("stn").value="";$("stm").value="";drawS()});
+/* 업체 추가 + 사진 올리기 (이미 있는 업체 이름이면 그 업체에 사진만 더함) */
+let stPend=[];
+const stPendDraw=()=>{$("stphn").textContent=stPend.length?("사진 "+stPend.length+"장 골랐어요"):"사진 없이도 추가돼요 · PC는 이 칸에서 Ctrl+V";$("stphv").innerHTML="";stPend.forEach(f=>{const u=URL.createObjectURL(f);const im=document.createElement("img");im.src=u;im.style.cssText="width:54px;height:54px;object-fit:cover;border-radius:8px";im.onload=()=>URL.revokeObjectURL(u);$("stphv").appendChild(im)})};
+$("stph").addEventListener("change",e=>{stPend=stPend.concat([...e.target.files]);e.target.value="";stPendDraw()});
+$("addst").addEventListener("paste",e=>{const fs=[...(e.clipboardData&&e.clipboardData.items||[])].filter(i=>i.kind==="file"&&/^image\//.test(i.type)).map(i=>i.getAsFile()).filter(Boolean);if(!fs.length)return;e.preventDefault();e.stopPropagation();stPend=stPend.concat(fs);stPendDraw()});
+$("addst").addEventListener("submit",async e=>{e.preventDefault();const n=$("stn").value.trim();if(!n)return;const btn=e.target.querySelector('button[type="submit"]');
+let x=all().find(z=>nk(z.n)===nk(n));let made=false;
+if(!x){x={id:"c"+Date.now(),n,k:$("stk").value,t:"직접 추가",m:$("stm").value.trim(),c:1};cs.push(x);made=true;try{LSs("wd-studios",JSON.stringify(cs))}catch(z){}}
+skat=kOf(x);actSt=x.id;const k=stPend.length;
+if(k){btn.disabled=true;btn.textContent="사진 올리는 중…";for(const f of stPend){await addP(x.id,await shrink(f))}btn.disabled=false;btn.textContent="추가하기"}
+stPend=[];stPendDraw();$("stn").value="";$("stm").value="";drawS();if(k)await loadP();
+msg((made?"업체를 추가했어요":"이미 있는 업체예요")+(k?" · 사진 "+k+"장 넣었어요":""));
+setTimeout(()=>{const el=document.querySelector('.st[data-s="'+CSS.escape(x.id)+'"]');if(el)el.scrollIntoView({behavior:"smooth",block:"center"})},150)});
 drawS();loadP();
 const catOf=h=>{h=String(h);return/영상|dvd|필름/i.test(h)?"film":/스냅/.test(h)?"snap":/스튜디오|촬영/.test(h)?"studio":/샵|드레스|헤메/.test(h)?"shop":/예물|반지|주얼/.test(h)?"ring":/예복|턱시도|정장/.test(h)?"suit":/허니문|신혼여행|여행/.test(h)?"honey":/한복/.test(h)?"hanbok":"etc"};
 const parseList=t=>{let k="etc";const out=[];String(t).split(/\n/).forEach(line=>{const L=line.trim();if(!L)return;if(!/[,，、]/.test(L)){const h=L.match(/^[-\[【<=*#~·]+\s*([^\]】>=*#~·-]+?)\s*[-\]】>=*#~·]*$/)||L.match(/^([^:：]{1,12})\s*[:：]\s*$/);if(h){k=catOf(h[1]);return}}let body=L;const m2=L.match(/^([^,:：]{1,12})\s*[:：]\s*(.+)$/);if(m2&&catOf(m2[1])!=="etc"){k=catOf(m2[1]);body=m2[2]}body.split(/[,，、]/).forEach(it=>{const v=it.trim().replace(/^[-·•]\s*/,"");if(!v)return;const pm=v.match(/^(.*?)\s*[\(（](.+?)[\)）]\s*$/);out.push({k,n:(pm?pm[1]:v).trim(),note:pm?pm[2].trim():""})})});return out};
