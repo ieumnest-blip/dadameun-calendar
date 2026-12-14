@@ -218,6 +218,18 @@ textarea{width:100%;min-height:160px;font:16px/1.6 "Poor Story";padding:12px;bor
 .btn.fill{background:var(--rose);color:#fff}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .grid img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px;cursor:pointer;display:block}
+.grid .ph{position:relative;display:block}
+.grid .pdel{position:absolute;top:4px;right:4px;min-width:24px;height:24px;border-radius:12px;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:13px;line-height:24px;padding:0 6px;cursor:pointer;font-family:inherit}
+.grid .pdel.ok{background:#e03131}
+body.psel .grid .pdel{display:none}
+body.psel .grid .ph::after{content:"";position:absolute;top:6px;left:6px;width:20px;height:20px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.25);box-shadow:0 0 0 1px rgba(0,0,0,.3);pointer-events:none}
+body.psel .grid .ph.sel::after{background:#e03131;content:"✓";color:#fff;font-size:13px;line-height:20px;text-align:center}
+body.psel .grid .ph.sel img{opacity:.6}
+#pselbar{position:fixed;left:10px;right:10px;bottom:10px;z-index:61;background:#fff;border:1.5px solid #e03131;border-radius:12px;padding:8px 10px;display:flex;align-items:center;gap:8px;box-shadow:0 4px 14px rgba(0,0,0,.15);font-size:14px}
+#pselbar span{flex:1}
+#pselbar button{border:0;border-radius:9px;padding:7px 12px;font-family:inherit;font-size:14px;cursor:pointer}
+#pselbar .go{background:#e03131;color:#fff}
+#pselbar .no{background:#f1f3f5}
 .grid img.loc{outline:3px dashed #e8590c;outline-offset:-3px}
 #pwarn{position:fixed;left:10px;right:10px;bottom:10px;z-index:60;background:#fff4e6;color:#a33b00;border:1.5px solid #ffa94d;border-radius:12px;padding:9px 12px;font-size:14px;line-height:1.45;box-shadow:0 4px 14px rgba(0,0,0,.12)}
 #pwarn button{float:right;margin-left:8px;border:0;background:none;font-size:16px;color:#a33b00;cursor:pointer}
@@ -532,8 +544,8 @@ $("stlist").innerHTML=list.map(x=>{const ps=bfor(x.id).concat(photos.filter(p=>p
 return`<div class="st${st==="no"?" no":""}${x.id===actSt?" act":""}" tabindex="0" data-s="${esc(x.id)}"><h3>${esc(x.n)}<small>${esc([x.t,pr,me.region].filter(Boolean).join(" · "))}</small></h3>
 <div class="sbt">${[["like","♥ 관심"],["hold","보류"],["no","✕ 제외"]].map(([v,n])=>`<button type="button" data-st2="${v}" class="${st===v?"on":""}">${n}</button>`).join("")}</div>
 ${by.length?`<div class="by">추천: ${esc(by.join(", "))}</div>`:""}${x.m?`<p>${esc(x.m)}</p>`:""}
-<div class="grid">${ps.map(p=>`<img src="${p.u}" alt="${esc(x.n)} 샘플" data-p="${esc(String(p.id))}"${p.loc?' class="loc" title="이 기기에만 있는 사진 (다른 기기에는 아직 안 보여요)"':''}>`).join("")||'<div class="empty" style="grid-column:1/-1">아직 사진이 없어요. 이 칸을 누르고 Ctrl+V 하거나 사진 추가를 눌러 넣으세요.</div>'}</div>
-<div class="row"><label class="btn fill">사진 추가<input type="file" accept="image/*" multiple hidden data-up="${esc(x.id)}"></label><a class="btn" href="https://search.naver.com/search.naver?where=image&query=${q}" target="_blank" rel="noopener">네이버 사진</a><a class="btn" href="https://search.naver.com/search.naver?query=${q}+후기" target="_blank" rel="noopener">후기 검색</a><a class="btn" href="https://www.instagram.com/explore/tags/${tag}/" target="_blank" rel="noopener">인스타 검색</a>${x.c?`<button class="btn" type="button" data-rm="${esc(x.id)}">업체 지우기</button>`:""}</div>
+<div class="grid">${ps.map(p=>`<span class="ph" data-pid="${esc(String(p.id))}"><img src="${p.u}" alt="${esc(x.n)} 샘플" data-p="${esc(String(p.id))}"${p.loc?' class="loc" title="이 기기에만 있는 사진 (다른 기기에는 아직 안 보여요)"':''}><button type="button" class="pdel" aria-label="이 사진 지우기">✕</button></span>`).join("")||'<div class="empty" style="grid-column:1/-1">아직 사진이 없어요. 이 칸을 누르고 Ctrl+V 하거나 사진 추가를 눌러 넣으세요.</div>'}</div>
+<div class="row"><label class="btn fill">사진 추가<input type="file" accept="image/*" multiple hidden data-up="${esc(x.id)}"></label><button type="button" class="btn" data-selmode>골라서 지우기</button><a class="btn" href="https://search.naver.com/search.naver?where=image&query=${q}" target="_blank" rel="noopener">네이버 사진</a><a class="btn" href="https://search.naver.com/search.naver?query=${q}+후기" target="_blank" rel="noopener">후기 검색</a><a class="btn" href="https://www.instagram.com/explore/tags/${tag}/" target="_blank" rel="noopener">인스타 검색</a>${x.c?`<button class="btn" type="button" data-rm="${esc(x.id)}">업체 지우기</button>`:""}</div>
 <textarea data-sm="${esc(x.id)}" placeholder="메모 (가격, 느낌, 상담 내용)">${esc(sm[x.id]||"")}</textarea></div>`}).join("")||`<div class="empty">이 분류에 보여줄 업체가 없어요.</div>`;
 $("stk").innerHTML=KC.map(([k,n])=>`<option value="${k}"${k===skat?" selected":""}>${n}</option>`).join("")};
 const shrink=f=>createImageBitmap(f).then(bm=>{const k=Math.min(1,1200/Math.max(bm.width,bm.height));const c=document.createElement("canvas");c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext("2d").drawImage(bm,0,0,c.width,c.height);return new Promise(r=>c.toBlob(b=>r(b||f),"image/jpeg",.8))}).catch(()=>f);
@@ -591,8 +603,8 @@ const catSum=(p,c)=>{const a=(p.items&&p.items[c])||[];const pk=a.filter(x=>x.pi
 const pTotal=p=>PC.reduce((t,[c])=>t+catSum(p,c),0);
 try{drawPR();syncHalls()}catch(e){console.error(e)}
 const msg=t=>{const m=$("pmsg");m.textContent=t;m.style.display="block";clearTimeout(msg.t);msg.t=setTimeout(()=>m.style.display="none",2200)};
-const gridH=k=>{const ps=photos.filter(p=>p.s===k);return ps.map(p=>`<img src="${p.u}" alt="상담 사진" data-p="${esc(String(p.id))}" data-ps="${esc(k)}"${p.loc?' class="loc" title="이 기기에만 있는 사진 (다른 기기에는 아직 안 보여요)"':''}>`).join("")};
-const photoBlock=k=>`<div class="ph2"><div class="grid" data-g="${esc(k)}">${gridH(k)}</div></div><div class="acts"><label class="btn">사진 추가<input type="file" accept="image/*" multiple hidden data-pup="${esc(k)}"></label>`;
+const gridH=k=>{const ps=photos.filter(p=>p.s===k);return ps.map(p=>`<span class="ph" data-pid="${esc(String(p.id))}"><img src="${p.u}" alt="상담 사진" data-p="${esc(String(p.id))}" data-ps="${esc(k)}"${p.loc?' class="loc" title="이 기기에만 있는 사진 (다른 기기에는 아직 안 보여요)"':''}><button type="button" class="pdel" aria-label="이 사진 지우기">✕</button></span>`).join("")};
+const photoBlock=k=>`<div class="ph2"><div class="grid" data-g="${esc(k)}">${gridH(k)}</div></div><div class="acts"><label class="btn">사진 추가<input type="file" accept="image/*" multiple hidden data-pup="${esc(k)}"></label><button type="button" class="btn" data-selmode>골라서 지우기</button>`;
 const drawChips=()=>{$("plchips").innerHTML=PL.list.map(p=>`<button data-pl="${esc(p.id)}" aria-selected="${p.id===psel}">${esc(p.n||"이름 없음")}</button>`).join("")+`<button data-pl="+">+ 플래너 추가</button>`+(PL.list.length?`<button data-pl="cmp" aria-selected="${psel==="cmp"}">플래너 비교표</button>`:"")};
 const entryCard=(p,c,x)=>{const k="pl:"+p.id+":"+x.id;return`<div class="pc" tabindex="0" data-pk="${esc(k)}" data-e="${esc(x.id)}">
 <label>업체<input data-f="v" value="${esc(x.v||"")}" placeholder="업체 이름"></label><label>견적 (만 원)<input data-f="price" inputmode="decimal" value="${esc(x.price||"")}"></label>
@@ -643,7 +655,22 @@ document.addEventListener("paste",async e=>{const onC=$("consult").classList.con
 onPhotos.push(()=>{document.querySelectorAll("#plbody .grid[data-g]").forEach(g=>{g.innerHTML=gridH(g.dataset.g)})});
 drawPL();
 
+/* ===== 사진 지우기: 한 장(✕ 두 번) / 골라서 여러 장 ===== */
+const findPh=pid=>photos.find(x=>String(x.id)===pid)||null;
+const delOne=async pid=>{const p=findPh(pid);if(p){try{await delP(p)}catch(e){}return}if(/-b\d+$/.test(pid)&&!hid.includes(pid)){hid.push(pid);try{LSs("wd-hide",JSON.stringify(hid))}catch(e){}}};
+let selSet=new Set();
+const selBar=()=>{let b=document.getElementById("pselbar");if(!document.body.classList.contains("psel")){if(b)b.remove();return}if(!b){b=document.createElement("div");b.id="pselbar";document.body.appendChild(b)}const n=selSet.size;b.innerHTML='<span>'+(n?n+'장 골랐어요':'지울 사진을 눌러 고르세요')+'</span>'+(n?'<button type="button" class="go">'+n+'장 지우기</button>':'')+'<button type="button" class="no">취소</button>'};
+const selEnd=()=>{selSet.clear();document.body.classList.remove("psel");document.querySelectorAll(".grid .ph.sel").forEach(x=>x.classList.remove("sel"));selBar()};
+document.addEventListener("click",async e=>{
+const sm=e.target.closest("[data-selmode]");if(sm){e.preventDefault();e.stopPropagation();if(document.body.classList.contains("psel"))selEnd();else{document.body.classList.add("psel");selBar()}return}
+const bar=e.target.closest("#pselbar");if(bar){e.stopPropagation();if(e.target.closest(".no")){selEnd();return}const go=e.target.closest(".go");if(go){if(!go.dataset.ok){go.dataset.ok=1;go.textContent="한 번 더 누르면 "+selSet.size+"장이 지워져요";return}const ids=[...selSet];go.textContent="지우는 중…";for(const id of ids)await delOne(id);selEnd();msg(ids.length+"장을 지웠어요");await loadP(true);drawS()}return}
+if(document.body.classList.contains("psel")){const ph=e.target.closest(".grid .ph");if(ph){e.preventDefault();e.stopPropagation();const id=ph.dataset.pid;if(selSet.has(id)){selSet.delete(id);ph.classList.remove("sel")}else{selSet.add(id);ph.classList.add("sel")}selBar();return}}
+const pd=e.target.closest(".grid .pdel");if(pd){e.preventDefault();e.stopPropagation();if(!pd.classList.contains("ok")){pd.classList.add("ok");pd.textContent="지울까요?";setTimeout(()=>{if(pd.isConnected){pd.classList.remove("ok");pd.textContent="✕"}},3000);return}const id=pd.closest(".ph").dataset.pid;pd.textContent="…";await delOne(id);msg("사진을 지웠어요");await loadP(true);drawS()}
+},true);
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&document.body.classList.contains("psel")){e.preventDefault();e.stopImmediatePropagation();selEnd()}},true);
+
 }
+
 </script>
 </body>
 </html>
