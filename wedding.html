@@ -251,6 +251,7 @@ body.psel .grid .ph.sel img{opacity:.6}
 #vw.on{display:flex}
 #vw .bar2{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;color:#fff;gap:8px}
 #vw .bar2 button{font:15px "Poor Story";min-height:44px;padding:6px 14px;border-radius:22px;border:1px solid #fff;background:none;color:#fff;cursor:pointer}
+#vheart{color:#ff6b81;font-size:20px;line-height:1;min-width:40px}#vheart.on{color:#ff2d55}
 #vs{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory}
 #vs div{flex:none;width:100%;scroll-snap-align:center;scroll-snap-stop:always;display:flex;align-items:center;justify-content:center;min-width:0}
 #vs img{max-width:100%;max-height:100%;object-fit:contain}
@@ -302,7 +303,7 @@ body.psel .grid .ph.sel img{opacity:.6}
 </section>
 <div id="pmsg"></div>
 </main>
-<div id="vw" role="dialog" aria-modal="true"><div class="bar2"><span id="vt"></span><span><button id="vdel" type="button">이 사진 지우기</button> <button id="vx" type="button">닫기</button></span></div><div id="vs"></div></div>
+<div id="vw" role="dialog" aria-modal="true"><div class="bar2"><span id="vt"></span><span><button id="vheart" type="button" aria-label="좋아요">♡</button> <button id="vdel" type="button">이 사진 지우기</button> <button id="vx" type="button">닫기</button></span></div><div id="vs"></div></div>
 
 <script>
 {
@@ -570,7 +571,10 @@ $("stlist").addEventListener("input",e=>{const id=e.target.dataset.sm;if(!id)ret
 let vlist=[],vname="";
 const openV=(sid,pid)=>{vlist=hsort(bfor(sid).concat(photos.filter(p=>p.s===sid)));vname=(all().find(x=>x.id===sid)||{}).n||"사진";$("vs").innerHTML=vlist.map(p=>`<div><img src="${p.u}" alt=""></div>`).join("");$("vw").classList.add("on");const i=Math.max(0,vlist.findIndex(p=>String(p.id)===pid));requestAnimationFrame(()=>{$("vs").scrollLeft=i*$("vs").clientWidth;upV()})};
 const cur=()=>Math.round($("vs").scrollLeft/Math.max(1,$("vs").clientWidth));
-const upV=()=>{$("vt").textContent=vname+" "+(cur()+1)+" / "+vlist.length};
+const upV=()=>{$("vt").textContent=vname+" "+(cur()+1)+" / "+vlist.length;const p=vlist[cur()];const h=$("vheart");if(h){const on=!!(p&&isH(p));h.textContent=on?"♥":"♡";h.classList.toggle("on",on)}};
+let vHeartChanged=false;
+$("vheart").addEventListener("click",()=>{const p=vlist[cur()];if(!p)return;const id=String(p.id);phearts=phearts.includes(id)?phearts.filter(x=>x!==id):[...phearts,id];LSs("wd-phearts",JSON.stringify(phearts));vHeartChanged=true;upV()});
+new MutationObserver(()=>{if(!$("vw").classList.contains("on")&&vHeartChanged){vHeartChanged=false;drawS();onPhotos.forEach(f=>{try{f()}catch(x){}})}}).observe($("vw"),{attributes:true,attributeFilter:["class"]});
 $("vs").addEventListener("scroll",upV);
 $("stcat").addEventListener("click",e=>{const b=e.target.closest("[data-sk]");if(!b)return;skat=b.dataset.sk;sfil="all";try{localStorage.setItem("wd-skat",skat);localStorage.setItem("wd-sfil",sfil)}catch(x){}drawS()});
 $("stfil").addEventListener("click",e=>{const b=e.target.closest("[data-sf]");if(!b)return;sfil=b.dataset.sf;try{localStorage.setItem("wd-sfil",sfil)}catch(x){}drawS()});
