@@ -730,6 +730,23 @@ const hb=e.target.closest(".grid .pheart");if(hb){e.preventDefault();e.stopPropa
 const pd=e.target.closest(".grid .pdel");if(pd){e.preventDefault();e.stopPropagation();if(!pd.classList.contains("ok")){pd.classList.add("ok");pd.textContent="지울까요?";setTimeout(()=>{if(pd.isConnected){pd.classList.remove("ok");pd.textContent="✕"}},3000);return}const id=pd.closest(".ph").dataset.pid;if(!(await unlockDel())){pd.classList.remove("ok");pd.textContent="✕";return}pd.textContent="…";await delOne(id);msg("사진을 지웠어요");await loadP(true);drawS()}
 },true);
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&document.body.classList.contains("psel")){e.preventDefault();e.stopImmediatePropagation();selEnd()}},true);
+/* ===== 뒤로가기는 한 단계씩: 암호 창 → 크게 보기 → 골라서 지우기 → (아무것도 없으면) 노트 닫기 =====
+   창이 열릴 때 노트 안에 기록을 하나씩 쌓고, 뒤로가기가 오면 맨 위 창만 닫음 */
+(()=>{const layers=()=>[document.getElementById("pwlock")?"lock":"",$("vw").classList.contains("on")?"view":"",document.body.classList.contains("psel")?"sel":""].filter(Boolean);
+let prev=[],fromPop=0,ignorePop=0;
+const sync=()=>{const now=layers();
+now.filter(x=>!prev.includes(x)).forEach(()=>{try{history.pushState({wdLayer:1},"")}catch(e){}});
+const closed=prev.filter(x=>!now.includes(x)).length;
+let n=0;for(let i=0;i<closed;i++){if(fromPop>0)fromPop--;else n++}if(n){ignorePop++;try{history.go(-n)}catch(e){ignorePop--}}
+prev=now};
+const mo=new MutationObserver(sync);
+mo.observe($("vw"),{attributes:true,attributeFilter:["class"]});
+mo.observe(document.body,{attributes:true,attributeFilter:["class"],childList:true});
+window.addEventListener("popstate",()=>{if(ignorePop>0){ignorePop--;return}const now=layers();if(!now.length)return;fromPop++;
+if(now.includes("lock")){const n=document.querySelector("#pwlock .no");if(n)n.click();else document.getElementById("pwlock").remove();return}
+if(now.includes("view")){$("vw").classList.remove("on");return}
+if(now.includes("sel")){selEnd();return}});
+})();
 
 }
 
