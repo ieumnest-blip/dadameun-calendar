@@ -11027,7 +11027,7 @@ document.addEventListener('keydown', (e) => {
   if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing) return;
   const t = e.target;
   if (t && (t.closest && t.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]'))) return;
-  if (document.querySelector('.modal-bg.show')) return;
+  if (document.querySelector('.modal-bg.show, #wedBg.show')) return;
   e.preventDefault();
   document.getElementById(e.key === 'ArrowLeft' ? 'prevMonth' : 'nextMonth').click();
 });
@@ -11580,6 +11580,7 @@ window.openWeddingNote = function () {
   const f = document.createElement('iframe');
   f.title = '결혼준비 노트';
   f.src = 'wedding.html?v=' + Date.now();
+  f.addEventListener('load', () => { try { f.contentWindow.focus(); } catch (e) {} });
   bg.appendChild(f);
   bg.classList.add('show');
 };
@@ -11588,6 +11589,12 @@ window.closeWeddingNote = function () {
   bg.classList.remove('show');
   setTimeout(() => { if (!bg.classList.contains('show')) bg.innerHTML = ''; }, 300);
 };
+/* 노트가 열려 있고 키보드 초점이 달력 쪽에 있을 때 Esc → 노트 닫기 (노트 안에서 누른 Esc는 노트가 직접 처리) */
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !document.querySelector('#wedBg.show')) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  window.closeWeddingNote();
+}, true);
 document.querySelectorAll('.logo .wed-open').forEach((el) => {
   el.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); window.openWeddingNote(); });
 });

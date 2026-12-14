@@ -37,7 +37,7 @@ header p{margin:6px 0 0;opacity:.9;font-size:15px}
 </style>
 <header><div class="wrap"><button type="button" id="wclose" aria-label="달력으로 돌아가기" style="position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:22px;border:0;background:rgba(255,255,255,.25);color:#fff;font-size:22px;cursor:pointer">✕</button>
 <h1>대구 결혼준비 노트</h1>
-<p>카페 자료와 여러 체크리스트를 모아 시기별로 정리했어요</p>
+<p>고민곰과 졸린곰의 대구 결혼준비 노트</p>
 <div class="dday"><label for="wd">예식일</label><input type="date" id="wd"><span id="dd"></span></div>
 <div class="bar"><i id="pb"></i></div><div id="pct"></div>
 </div></header>
@@ -231,6 +231,36 @@ textarea{width:100%;min-height:160px;font:16px/1.6 "Poor Story";padding:12px;bor
 <div id="stlist"></div>
 <form id="addst"><b>스튜디오 추가</b><input id="stn" placeholder="스튜디오 이름" required><input id="stm" placeholder="한 줄 소개 (분위기, 계약처 등)"><button class="btn fill" type="submit">추가하기</button></form>
 </section>
+
+<style>
+#consult .bar3{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 14px}
+.pf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pf label,.pc label{font-size:13px;color:var(--sub);display:grid;gap:3px}
+.pf label.w,.pc label.w{grid-column:1/-1}
+.pf input,.pf textarea,.pc input,.pc textarea,.pc select{font:16px "Poor Story";padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px;width:100%}
+.pf textarea,.pc textarea{min-height:64px}
+.stars{display:grid;gap:4px;margin-top:10px}
+.stars div{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;border-bottom:1px solid var(--line);padding:4px 0}
+.stars button{border:0;background:none;font-size:22px;color:var(--line);cursor:pointer;min-width:32px;min-height:40px;padding:0}
+.stars button.on{color:var(--rose)}
+.pc{border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;outline:none}
+.pc.act{border:2px solid var(--rose);box-shadow:0 0 0 3px var(--soft)}
+.pc .ph2{grid-column:1/-1}
+.pc .hint{grid-column:1/-1;font-size:13px;color:var(--sub);background:var(--soft);border-radius:8px;padding:6px 10px}
+.pc .acts{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pc .pick{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--ink)}
+.pc .pick input{width:22px;height:22px;min-height:0;accent-color:var(--rose)}
+.psum{background:var(--band);color:#fff;border-radius:14px;padding:12px 16px;display:flex;justify-content:space-between;margin-top:16px}.psum b{font-size:22px}
+#ctab td.best{color:var(--ok);font-weight:700}
+#pmsg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#33414d;color:#fff;border-radius:999px;padding:8px 16px;font-size:14px;z-index:60;display:none}
+</style>
+<section id="consult">
+<h2>상담 내용</h2>
+<p class="note">플래너마다 항목별 견적과 상담 기록을 적어요. PC에서는 칸을 누르고 Ctrl+V 하면 복사한 사진이 그 칸에 붙어요.</p>
+<div id="plchips" class="chips"></div>
+<div id="plbody"></div>
+</section>
+<div id="pmsg"></div>
 </main>
 <div id="vw" role="dialog" aria-modal="true"><div class="bar2"><span id="vt"></span><span><button id="vdel" type="button">이 사진 지우기</button> <button id="vx" type="button">닫기</button></span></div><div id="vs"></div></div>
 
@@ -239,7 +269,7 @@ textarea{width:100%;min-height:160px;font:16px/1.6 "Poor Story";padding:12px;bor
 const WP="yearlyCalendarWed_";
 const LSg=k=>localStorage.getItem(WP+k);
 const LSs=(k,v)=>{localStorage.setItem(WP+k,v);try{parent.pushToCloud&&parent.pushToCloud()}catch(e){}};
-const tabs=[["check","체크리스트"],["budget","예산"],["items","항목별 정리"],["extra","추가금"],["compare","업체 비교"],["memo","후기 메모"],["studio","스튜디오 사진"]];
+const tabs=[["check","체크리스트"],["budget","예산"],["items","항목별 정리"],["extra","추가금"],["compare","업체 비교"],["memo","후기 메모"],["studio","스튜디오 사진"],["consult","상담 내용"]];
 const P=[
 {t:"웨딩홀",w:"12~8개월 전",s:365,e:240,i:[
 ["웨딩홀 투어","식대·대관료·보증 인원 비교"],
@@ -431,13 +461,13 @@ let cs=[];try{cs=JSON.parse(LSg("wd-studios")||"[]")}catch(e){}
 let sm={};try{sm=JSON.parse(LSg("wd-smemo")||"{}")}catch(e){}
 const DB=new Promise((res,rej)=>{try{const r=indexedDB.open("wd-photos",1);r.onupgradeneeded=()=>{r.result.createObjectStore("p",{keyPath:"id",autoIncrement:true})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});
 const tx=(m,f)=>DB.then(d=>new Promise((res,rej)=>{const t=d.transaction("p",m);const q=f(t.objectStore("p"));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)}));
-let photos=[],urls=[],cloudOK=true;
+let photos=[],urls=[],cloudOK=true,onPhotos=[];
 const pref=()=>{try{const d=parent.wedCloudDoc&&parent.wedCloudDoc();return d?d.collection("wedPhotos"):null}catch(e){return null}};
 const pnote=m=>{const n=$("pnote");if(n){n.textContent=m;n.hidden=!m}};
 const loadP=async()=>{const out=[];const r=pref();
 if(r){try{const q=await r.get();q.forEach(d=>{const x=d.data();out.push({id:"c_"+d.id,fid:d.id,s:x.s,u:x.d,t:x.t||0})});cloudOK=true}catch(e){cloudOK=false}}else cloudOK=false;
 try{const a=await tx("readonly",o=>o.getAll());urls.forEach(u=>URL.revokeObjectURL(u));urls=[];(a||[]).forEach(p=>{const u=URL.createObjectURL(p.b);urls.push(u);out.push({id:p.id,s:p.s,u,t:p.t||0,loc:1})})}catch(e){}
-photos=out.sort((a,b)=>a.t-b.t);
+photos=out.sort((a,b)=>a.t-b.t);onPhotos.forEach(f=>{try{f()}catch(e){}});
 pnote(cloudOK?"":"사진이 이 기기에만 저장되고 있어요. 다른 기기에서도 보려면 달력 저장소 설정이 필요해요.");drawS()};
 const toURL=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.onerror=()=>r(null);f.readAsDataURL(b)});
 const addP=async(id,b)=>{const r=pref();if(r&&cloudOK){try{const d=await toURL(b);if(d&&d.length<900000){await r.add({s:id,d,t:Date.now()});return}}catch(e){cloudOK=false}}await tx("readwrite",o=>o.add({s:id,b,t:Date.now()})).catch(()=>{})};
@@ -448,13 +478,13 @@ const shrink=f=>createImageBitmap(f).then(bm=>{const k=Math.min(1,1200/Math.max(
 $("stlist").addEventListener("change",async e=>{const id=e.target.dataset.up;if(!id)return;for(const f of e.target.files){const b=await shrink(f);await addP(id,b)}e.target.value="";loadP()});
 $("stlist").addEventListener("input",e=>{const id=e.target.dataset.sm;if(!id)return;sm[id]=e.target.value;try{LSs("wd-smemo",JSON.stringify(sm))}catch(x){}});
 let vlist=[],vname="";
-const openV=(sid,pid)=>{vlist=bfor(sid).concat(photos.filter(p=>p.s===sid));vname=(all().find(x=>x.id===sid)||{}).n||"";$("vs").innerHTML=vlist.map(p=>`<div><img src="${p.u}" alt=""></div>`).join("");$("vw").classList.add("on");const i=Math.max(0,vlist.findIndex(p=>String(p.id)===pid));requestAnimationFrame(()=>{$("vs").scrollLeft=i*$("vs").clientWidth;upV()})};
+const openV=(sid,pid)=>{vlist=bfor(sid).concat(photos.filter(p=>p.s===sid));vname=(all().find(x=>x.id===sid)||{}).n||"사진";$("vs").innerHTML=vlist.map(p=>`<div><img src="${p.u}" alt=""></div>`).join("");$("vw").classList.add("on");const i=Math.max(0,vlist.findIndex(p=>String(p.id)===pid));requestAnimationFrame(()=>{$("vs").scrollLeft=i*$("vs").clientWidth;upV()})};
 const cur=()=>Math.round($("vs").scrollLeft/Math.max(1,$("vs").clientWidth));
 const upV=()=>{$("vt").textContent=vname+" "+(cur()+1)+" / "+vlist.length};
 $("vs").addEventListener("scroll",upV);
 $("stlist").addEventListener("click",e=>{const im=e.target.closest("img[data-p]");if(im){openV(im.closest(".st").dataset.s,im.dataset.p);return}const rm=e.target.closest("[data-rm]");if(rm){if(!rm.dataset.ok){rm.dataset.ok=1;rm.textContent="한 번 더 누르면 지워져요";return}const id=rm.dataset.rm;cs=cs.filter(x=>x.id!==id);try{LSs("wd-studios",JSON.stringify(cs))}catch(x){}photos.filter(p=>p.s===id).forEach(p=>{try{delP(p)}catch(x){}});setTimeout(loadP,200)}});
 $("vx").addEventListener("click",()=>$("vw").classList.remove("on"));
-document.addEventListener("keydown",e=>{if(!$("vw").classList.contains("on"))return;if(e.key==="Escape")$("vw").classList.remove("on");if(e.key==="ArrowRight")$("vs").scrollBy({left:$("vs").clientWidth});if(e.key==="ArrowLeft")$("vs").scrollBy({left:-$("vs").clientWidth})});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("vw").classList.contains("on")){e.preventDefault();try{parent.closeWeddingNote()}catch(x){}return}if(!$("vw").classList.contains("on"))return;if(e.key==="Escape")$("vw").classList.remove("on");if(e.key==="ArrowRight")$("vs").scrollBy({left:$("vs").clientWidth});if(e.key==="ArrowLeft")$("vs").scrollBy({left:-$("vs").clientWidth})});
 $("vdel").addEventListener("click",()=>{const b=$("vdel");if(!b.dataset.ok){b.dataset.ok=1;b.textContent="한 번 더 누르면 지워져요";setTimeout(()=>{delete b.dataset.ok;b.textContent="이 사진 지우기"},3000);return}delete b.dataset.ok;b.textContent="이 사진 지우기";const p=vlist[cur()];if(!p)return;if(p.built){hid.push(p.id);try{LSs("wd-hide",JSON.stringify(hid))}catch(x){}$("vw").classList.remove("on");drawS();return}Promise.resolve(delP(p)).then(()=>{$("vw").classList.remove("on");loadP()}).catch(()=>{$("vw").classList.remove("on");loadP()})});
 $("addst").addEventListener("submit",e=>{e.preventDefault();const n=$("stn").value.trim();if(!n)return;cs.push({id:"c"+Date.now(),n,t:"직접 추가",m:$("stm").value.trim(),c:1});try{LSs("wd-studios",JSON.stringify(cs))}catch(x){}$("stn").value="";$("stm").value="";drawS()});
 drawS();loadP();
@@ -464,6 +494,70 @@ $("addst").addEventListener("submit",()=>setTimeout(drawJ,0));
 
 $("wclose").addEventListener("click",()=>{try{parent.closeWeddingNote()}catch(e){history.back()}});
 $("impbtn").addEventListener("click",()=>{const b=$("impbtn"),m=$("impmsg");let o;try{o=JSON.parse($("impbox").value.trim())}catch(e){m.textContent="붙여넣은 내용을 읽지 못했어요";return}if(!o||o.app!=="wd"||!o.data){m.textContent="결혼준비 노트에서 복사한 내용이 아니에요";return}if(!b.dataset.ok){b.dataset.ok=1;b.textContent="한 번 더 누르면 지금 내용을 덮어써요";return}Object.keys(o.data).forEach(k=>{if(/^wd-[a-z0-9-]+$/.test(k)&&!["wd-tab","wd-sub"].includes(k))localStorage.setItem(WP+k,o.data[k])});try{parent.pushToCloud&&parent.pushToCloud()}catch(e){}m.textContent="가져왔어요. 다시 불러올게요";setTimeout(()=>location.reload(),800)});
+
+const PC=[["hall","웨딩홀"],["studio","스튜디오"],["dress","드레스"],["makeup","메이크업"],["snap","본식 스냅·영상"],["etc","기타"]];
+const PX=[["cond","혜택·조건"],["log","상담 기록"]];
+const CRIT=["소통이 편한지","견적·추가금 설명","제휴 업체·혜택","계약 후에도 도와주는지","내 준비 방식과 맞는지"];
+let PL;try{PL=JSON.parse(LSg("wd-plan")||"null")}catch(e){}if(!PL||!Array.isArray(PL.list))PL={list:[]};
+let psel=localStorage.getItem("wd-psel")||"",pcat=localStorage.getItem("wd-pcat")||"hall",actKey="";
+const psave=()=>LSs("wd-plan",JSON.stringify(PL));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const curP=()=>PL.list.find(x=>x.id===psel);
+const nv=v=>{const n=parseFloat(String(v||"").replace(/[^0-9.]/g,""));return isNaN(n)?0:n};
+const catSum=(p,c)=>{const a=(p.items&&p.items[c])||[];const pk=a.filter(x=>x.pick);const use=pk.length?pk:(a.length===1?a:[]);return use.reduce((t,x)=>t+nv(x.price),0)};
+const pTotal=p=>PC.reduce((t,[c])=>t+catSum(p,c),0);
+const msg=t=>{const m=$("pmsg");m.textContent=t;m.style.display="block";clearTimeout(msg.t);msg.t=setTimeout(()=>m.style.display="none",2200)};
+const gridH=k=>{const ps=photos.filter(p=>p.s===k);return ps.map(p=>`<img src="${p.u}" alt="상담 사진" data-p="${esc(String(p.id))}" data-ps="${esc(k)}">`).join("")};
+const photoBlock=k=>`<div class="ph2"><div class="grid" data-g="${esc(k)}">${gridH(k)}</div></div><div class="acts"><label class="btn">사진 추가<input type="file" accept="image/*" multiple hidden data-pup="${esc(k)}"></label>`;
+const drawChips=()=>{$("plchips").innerHTML=PL.list.map(p=>`<button data-pl="${esc(p.id)}" aria-selected="${p.id===psel}">${esc(p.n||"이름 없음")}</button>`).join("")+`<button data-pl="+">+ 플래너 추가</button>`+(PL.list.length?`<button data-pl="cmp" aria-selected="${psel==="cmp"}">플래너 비교표</button>`:"")};
+const entryCard=(p,c,x)=>{const k="pl:"+p.id+":"+x.id;return`<div class="pc" tabindex="0" data-pk="${esc(k)}" data-e="${esc(x.id)}">
+<label>업체<input data-f="v" value="${esc(x.v||"")}" placeholder="업체 이름"></label><label>견적 (만 원)<input data-f="price" inputmode="decimal" value="${esc(x.price||"")}"></label>
+<label class="w">포함 내용<input data-f="inc" value="${esc(x.inc||"")}"></label><label class="w">추가금<input data-f="ext" value="${esc(x.ext||"")}"></label>
+<label class="w">메모<textarea data-f="memo">${esc(x.memo||"")}</textarea></label>
+<div class="hint">이 칸을 누르고 Ctrl+V 하면 사진이 붙어요</div>
+${photoBlock(k)}<span class="pick"><input type="checkbox" data-f="pick" ${x.pick?"checked":""} id="pk${esc(x.id)}"><label for="pk${esc(x.id)}" style="color:var(--ink);font-size:14px">비교표에 넣기</label></span><button class="btn" type="button" data-del="${esc(x.id)}">지우기</button></div></div>`};
+const logCard=(p,x)=>{const k="pl:"+p.id+":"+x.id;return`<div class="pc" tabindex="0" data-pk="${esc(k)}" data-e="${esc(x.id)}"><label>날짜<input type="date" data-f="d" value="${esc(x.d||"")}"></label><label>방법<input data-f="how" value="${esc(x.how||"")}" placeholder="방문, 통화, 카톡"></label><label class="w">내용<textarea data-f="c">${esc(x.c||"")}</textarea></label><div class="hint">이 칸을 누르고 Ctrl+V 하면 사진이 붙어요</div>${photoBlock(k)}<button class="btn" type="button" data-del="${esc(x.id)}">지우기</button></div></div>`};
+const drawPL=()=>{drawChips();const b=$("plbody");
+if(!PL.list.length){b.innerHTML=`<div class="empty">아직 플래너가 없어요. "+ 플래너 추가"를 눌러 시작하세요.</div>`;return}
+if(psel==="cmp"){drawCmp();return}
+const p=curP();if(!p){psel=PL.list[0].id;return drawPL()}
+p.items=p.items||{};p.log=p.log||[];p.stars=p.stars||[];
+const cats=PC.concat(PX);
+let body="";
+if(pcat==="cond"){const k="pl:"+p.id+":cond";body=`<div class="pc" tabindex="0" data-pk="${esc(k)}" data-e="cond"><label class="w">플래너가 약속한 혜택·조건<textarea data-f="cond" style="min-height:120px" placeholder="당일 할인, 피팅 벌수, 계약금, 취소 규정 등. 계약서에 적혔는지 나중에 확인하세요">${esc(p.cond||"")}</textarea></label><div class="hint">이 칸을 누르고 Ctrl+V 하면 사진이 붙어요</div>${photoBlock(k)}</div></div>`}
+else if(pcat==="log"){body=`<button class="btn fill" type="button" data-add="log">+ 상담 기록 추가</button>`+p.log.slice().reverse().map(x=>logCard(p,x)).join("")}
+else{const a=p.items[pcat]||[];const nm=(PC.find(c=>c[0]===pcat)||[])[1];body=a.map(x=>entryCard(p,pcat,x)).join("")+`<button class="btn fill" type="button" data-add="item">+ ${nm} 업체 추가</button>`+(a.length>1?`<p class="note" style="margin-top:8px">업체가 여러 개면 "비교표에 넣기"로 하나를 고르세요. 고른 게 없으면 비교표에 안 들어가요.</p>`:"")}
+b.innerHTML=`<details class="card" ${p.n?"":"open"} style="margin-bottom:12px"><summary style="cursor:pointer;font-weight:700">플래너 정보·평가</summary><div class="pf" style="margin-top:10px">
+<label>이름<input data-pf="n" value="${esc(p.n||"")}"></label><label>소속<input data-pf="org" value="${esc(p.org||"")}" placeholder="오케이웨딩 1지사 등"></label>
+<label>연락처<input data-pf="tel" inputmode="tel" value="${esc(p.tel||"")}"></label><label>첫 상담일<input type="date" data-pf="first" value="${esc(p.first||"")}"></label>
+<label class="w">메모<textarea data-pf="memo">${esc(p.memo||"")}</textarea></label></div>
+<div class="stars">${CRIT.map((c,i)=>`<div><span>${c}</span><span>${[1,2,3,4,5].map(n=>`<button type="button" data-st="${i}" data-v="${n}" class="${(p.stars[i]||0)>=n?"on":""}" aria-label="${c} ${n}점">★</button>`).join("")}</span></div>`).join("")}</div>
+<button class="btn" type="button" data-pdel="1" style="margin-top:10px">이 플래너 지우기</button></details>
+<div id="pcats" class="chips">${cats.map(([c,n])=>`<button data-pc="${c}" aria-selected="${c===pcat}">${n}</button>`).join("")}</div>
+<div id="pcbody">${body}</div>
+<div class="psum"><span>이 플래너 견적 합계</span><b id="ptot">${pTotal(p).toLocaleString()}만 원</b></div>`};
+const drawCmp=()=>{const L=PL.list;const rows=PC.map(([c,n])=>{const v=L.map(p=>catSum(p,c));const pos=v.filter(x=>x>0);const mn=pos.length>1?Math.min(...pos):null;return`<tr><td><b>${n}</b></td>${L.map((p,i)=>{const a=((p.items||{})[c]||[]);const pk=a.filter(x=>x.pick);const use=pk.length?pk:(a.length===1?a:[]);return`<td class="${mn!==null&&v[i]===mn?"best":""}">${v[i]?v[i].toLocaleString()+"만":"-"}${use.length?`<small style="display:block;color:var(--sub)">${esc(use.map(x=>x.v||"").join(", "))}</small>`:""}</td>`}).join("")}</tr>`}).join("");
+const tot=L.map(pTotal);const pos=tot.filter(x=>x>0);const mn=pos.length>1?Math.min(...pos):null;
+$("plbody").innerHTML=`<p class="note">항목마다 "비교표에 넣기"로 고른 업체의 견적이에요. 가장 싼 칸은 초록색이에요.</p><div class="scroll"><table id="ctab" class="ht"><thead><tr><th>항목</th>${L.map(p=>`<th>${esc(p.n||"이름 없음")}</th>`).join("")}</tr></thead><tbody>${rows}<tr class="sum"><td>합계</td>${tot.map(t=>`<td class="${mn!==null&&t===mn?"best":""}">${t?t.toLocaleString()+"만":"-"}</td>`).join("")}</tr><tr><td>평가</td>${L.map(p=>{const s=(p.stars||[]).filter(Boolean);return`<td>${s.length?(s.reduce((a,b)=>a+b,0)/s.length).toFixed(1)+" / 5":"-"}</td>`}).join("")}</tr></tbody></table></div>`};
+const findE=(p,id)=>{for(const[c]of PC){const a=(p.items||{})[c]||[];const x=a.find(y=>y.id===id);if(x)return x}return(p.log||[]).find(y=>y.id===id)};
+$("plchips").addEventListener("click",e=>{const b=e.target.closest("[data-pl]");if(!b)return;const v=b.dataset.pl;if(v==="+"){const p={id:uid(),n:"",items:{},log:[],stars:[]};PL.list.push(p);psave();psel=p.id;pcat="hall"}else psel=v;try{localStorage.setItem("wd-psel",psel)}catch(x){}drawPL()});
+$("plbody").addEventListener("click",e=>{const p=curP();
+const c=e.target.closest("[data-pc]");if(c){pcat=c.dataset.pc;try{localStorage.setItem("wd-pcat",pcat)}catch(x){}drawPL();return}
+const st=e.target.closest("[data-st]");if(st&&p){p.stars[Number(st.dataset.st)]=Number(st.dataset.v);psave();st.parentElement.querySelectorAll("button").forEach(b=>b.classList.toggle("on",Number(b.dataset.v)<=Number(st.dataset.v)));return}
+const ad=e.target.closest("[data-add]");if(ad&&p){if(ad.dataset.add==="log"){p.log.push({id:uid(),d:new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10),how:"",c:""})}else{(p.items[pcat]=p.items[pcat]||[]).push({id:uid(),v:"",price:""})}psave();drawPL();const f=$("pcbody").querySelector(".pc");if(f&&ad.dataset.add==="log")f.querySelector("textarea").focus();else{const all=$("pcbody").querySelectorAll(".pc");if(all.length)all[all.length-1].querySelector("input").focus()}return}
+const dl=e.target.closest("[data-del]");if(dl&&p){if(!dl.dataset.ok){dl.dataset.ok=1;dl.textContent="한 번 더 누르면 지워져요";return}const id=dl.dataset.del;for(const[c]of PC){if(p.items[c])p.items[c]=p.items[c].filter(x=>x.id!==id)}p.log=p.log.filter(x=>x.id!==id);photos.filter(x=>x.s==="pl:"+p.id+":"+id).forEach(x=>{try{delP(x)}catch(z){}});psave();drawPL();return}
+const pd=e.target.closest("[data-pdel]");if(pd&&p){if(!pd.dataset.ok){pd.dataset.ok=1;pd.textContent="한 번 더 누르면 이 플래너가 지워져요";return}photos.filter(x=>x.s.startsWith("pl:"+p.id+":")).forEach(x=>{try{delP(x)}catch(z){}});PL.list=PL.list.filter(x=>x.id!==p.id);psel=PL.list.length?PL.list[0].id:"";psave();drawPL();return}
+const im=e.target.closest("img[data-ps]");if(im){openV(im.dataset.ps,im.dataset.p);return}});
+$("plbody").addEventListener("input",e=>{const p=curP();if(!p)return;const t=e.target;
+if(t.dataset.pf){p[t.dataset.pf]=t.value;psave();if(t.dataset.pf==="n")drawChips();return}
+const f=t.dataset.f;if(!f)return;const card=t.closest(".pc");
+if(f==="cond"){p.cond=t.value;psave();return}
+const x=findE(p,card.dataset.e);if(!x)return;x[f]=f==="pick"?t.checked:t.value;psave();const tt=$("ptot");if(tt)tt.textContent=pTotal(p).toLocaleString()+"만 원"});
+$("plbody").addEventListener("change",async e=>{const k=e.target.dataset.pup;if(!k)return;for(const f of e.target.files){await addP(k,await shrink(f))}e.target.value="";loadP()});
+$("plbody").addEventListener("focusin",e=>{const c=e.target.closest(".pc");if(!c)return;actKey=c.dataset.pk;document.querySelectorAll(".pc.act").forEach(x=>x.classList.remove("act"));c.classList.add("act")});
+document.addEventListener("paste",async e=>{if(!$("consult").classList.contains("on"))return;const fs=[...(e.clipboardData&&e.clipboardData.items||[])].filter(i=>i.kind==="file"&&/^image\//.test(i.type)).map(i=>i.getAsFile()).filter(Boolean);if(!fs.length)return;e.preventDefault();if(!actKey||!document.querySelector(`.pc[data-pk="${CSS.escape(actKey)}"]`)){msg("사진을 붙일 칸을 먼저 눌러주세요");return}msg("사진 붙이는 중…");for(const f of fs){await addP(actKey,await shrink(f))}await loadP();msg("사진을 붙였어요")});
+onPhotos.push(()=>{document.querySelectorAll("#plbody .grid[data-g]").forEach(g=>{g.innerHTML=gridH(g.dataset.g)})});
+drawPL();
 
 }
 </script>
