@@ -224,6 +224,10 @@ textarea{width:100%;min-height:160px;font:16px/1.6 "Poor Story";padding:12px;bor
 body.psel .grid .pdel,body.psel .grid .pheart{display:none}
 .grid .pheart{position:absolute;left:4px;bottom:4px;width:28px;height:28px;border-radius:14px;border:0;background:rgba(255,255,255,.85);color:#e03131;font-size:17px;line-height:28px;padding:0;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.25)}
 .grid .pheart.on{background:#fff0f3}
+.totop-row{display:flex;justify-content:flex-end;margin-top:8px}
+#fabtop{position:fixed;right:14px;bottom:18px;z-index:40;width:48px;height:48px;border-radius:50%;border:0;background:var(--rose,#a8325e);color:#fff;font-size:20px;box-shadow:0 3px 10px rgba(0,0,0,.25);cursor:pointer;opacity:0;pointer-events:none;transition:opacity .2s}
+#fabtop.on{opacity:.92;pointer-events:auto}
+body.psel #fabtop{display:none}
 .hcnt{color:#e03131;font-weight:700;white-space:nowrap}
 h3 .hcnt{font-size:.8em;margin-left:4px}
 body.psel .grid .ph::after{content:"";position:absolute;top:6px;left:6px;width:20px;height:20px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.25);box-shadow:0 0 0 1px rgba(0,0,0,.3);pointer-events:none}
@@ -563,7 +567,7 @@ return`<div class="st${st==="no"?" no":""}${x.id===actSt?" act":""}" tabindex="0
 ${by.length?`<div class="by">추천: ${esc(by.join(", "))}</div>`:""}${x.m?`<p>${esc(x.m)}</p>`:""}
 <div class="grid">${ps.map(p=>`<span class="ph" data-pid="${esc(String(p.id))}"><img src="${p.u}" alt="${esc(x.n)} 샘플" data-p="${esc(String(p.id))}"${p.loc?' class="loc" title="이 기기에만 있는 사진 (다른 기기에는 아직 안 보여요)"':''}><button type="button" class="pdel" aria-label="이 사진 지우기">✕</button><button type="button" class="pheart${isH(p)?' on':''}" aria-label="좋아요">${isH(p)?'♥':'♡'}</button></span>`).join("")||'<div class="empty" style="grid-column:1/-1">아직 사진이 없어요. 이 칸을 누르고 Ctrl+V 하거나 사진 추가를 눌러 넣으세요.</div>'}</div>
 <div class="row"><label class="btn fill">사진 추가<input type="file" accept="image/*" multiple hidden data-up="${esc(x.id)}"></label><button type="button" class="btn" data-selmode>골라서 지우기</button><a class="btn" href="https://search.naver.com/search.naver?where=image&query=${q}" target="_blank" rel="noopener">네이버 사진</a><a class="btn" href="https://search.naver.com/search.naver?query=${q}+후기" target="_blank" rel="noopener">후기 검색</a><a class="btn" href="https://www.instagram.com/explore/tags/${tag}/" target="_blank" rel="noopener">인스타 검색</a>${x.c?`<button class="btn" type="button" data-rm="${esc(x.id)}">업체 지우기</button>`:""}</div>
-<textarea data-sm="${esc(x.id)}" placeholder="메모 (가격, 느낌, 상담 내용)">${esc(sm[x.id]||"")}</textarea></div>`}).join("")||`<div class="empty">이 분류에 보여줄 업체가 없어요.</div>`;
+<textarea data-sm="${esc(x.id)}" placeholder="메모 (가격, 느낌, 상담 내용)">${esc(sm[x.id]||"")}</textarea><div class="totop-row"><button type="button" class="btn totop" data-totop>▲ 맨 위로</button></div></div>`}).join("")||`<div class="empty">이 분류에 보여줄 업체가 없어요.</div>`;
 $("stk").innerHTML=KC.map(([k,n])=>`<option value="${k}"${k===skat?" selected":""}>${n}</option>`).join("")};
 const shrink=f=>createImageBitmap(f).then(bm=>{const k=Math.min(1,1200/Math.max(bm.width,bm.height));const c=document.createElement("canvas");c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext("2d").drawImage(bm,0,0,c.width,c.height);return new Promise(r=>c.toBlob(b=>r(b||f),"image/jpeg",.8))}).catch(()=>f);
 $("stlist").addEventListener("change",async e=>{const id=e.target.dataset.up;if(!id)return;for(const f of e.target.files){const b=await shrink(f);await addP(id,b)}e.target.value="";loadP()});
@@ -703,6 +707,17 @@ let cur=-1;cards.forEach((c,i)=>{if(c.getBoundingClientRect().top<=top+40)cur=i}
 const c=cards[nx];window.scrollTo({top:c.getBoundingClientRect().top+window.scrollY-navH()-6,behavior:"smooth"});const h3=c.querySelector("h3");const nm=h3&&h3.firstChild?h3.firstChild.textContent.trim():"";msg((dir>0?"다음 업체: ":"이전 업체: ")+nm);return}
 if($("consult").classList.contains("on")){const L=PL.list;if(!L.length)return;const i=L.findIndex(x=>x.id===psel);const nx=i+dir;if(nx<0||nx>=L.length){msg(dir>0?"마지막 플래너예요":"첫 플래너예요");return}
 const b=document.querySelector('#plchips [data-pl="'+CSS.escape(L[nx].id)+'"]');if(b)b.click();const sec=$("consult");window.scrollTo({top:sec.getBoundingClientRect().top+window.scrollY-navH()-6,behavior:"smooth"});msg((dir>0?"다음 플래너: ":"이전 플래너: ")+(L[nx].n||"이름 없음"))}},{passive:true});
+})();
+
+/* ===== 맨 위로: 업체 카드마다 단추 + 오른쪽 아래 떠 있는 ▲ (업체 후보·상담 내용 탭) ===== */
+(()=>{const navH=()=>{const n=document.querySelector("nav");return n?n.getBoundingClientRect().height:0};
+const curSec=()=>$("studio").classList.contains("on")?$("studio"):$("consult").classList.contains("on")?$("consult"):null;
+const goTop=()=>{const sec=curSec();const y=sec?sec.getBoundingClientRect().top+window.scrollY-navH()-4:0;window.scrollTo({top:Math.max(0,y),behavior:"smooth"})};
+const fab=document.createElement("button");fab.type="button";fab.id="fabtop";fab.setAttribute("aria-label","맨 위로");fab.textContent="▲";document.body.appendChild(fab);
+fab.addEventListener("click",goTop);
+const upd=()=>{const sec=curSec();let on=false;if(sec){const top=sec.getBoundingClientRect().top+window.scrollY;on=window.scrollY>top+400}fab.classList.toggle("on",on)};
+window.addEventListener("scroll",upd,{passive:true});document.addEventListener("click",()=>setTimeout(upd,50));
+document.addEventListener("click",e=>{if(e.target.closest("[data-totop]")){e.preventDefault();goTop()}});
 })();
 /* ===== 사진 지우기 잠금: 지울 때마다 달력 로그인 암호를 넣어야 지울 수 있음 ===== */
 let delUnlocked=false;
