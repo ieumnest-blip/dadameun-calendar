@@ -218,6 +218,9 @@ textarea{width:100%;min-height:160px;font:16px/1.6 "Poor Story";padding:12px;bor
 .btn.fill{background:var(--rose);color:#fff}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .grid img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px;cursor:pointer;display:block}
+.grid img.loc{outline:3px dashed #e8590c;outline-offset:-3px}
+#pwarn{position:fixed;left:10px;right:10px;bottom:10px;z-index:60;background:#fff4e6;color:#a33b00;border:1.5px solid #ffa94d;border-radius:12px;padding:9px 12px;font-size:14px;line-height:1.45;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+#pwarn button{float:right;margin-left:8px;border:0;background:none;font-size:16px;color:#a33b00;cursor:pointer}
 .empty{font-size:14px;color:var(--sub);background:var(--soft);border-radius:10px;padding:12px}
 .st textarea{min-height:70px;margin-top:8px}
 #addst{display:grid;gap:8px;background:var(--soft);border-radius:16px;padding:14px 16px}
@@ -491,13 +494,21 @@ const tx=(m,f)=>DB.then(d=>new Promise((res,rej)=>{const t=d.transaction("p",m);
 let photos=[],urls=[],cloudOK=true,onPhotos=[];
 const pref=()=>{try{const d=parent.wedCloudDoc&&parent.wedCloudDoc();return d?d.collection("wedPhotos"):null}catch(e){return null}};
 const pnote=m=>{const n=$("pnote");if(n){n.textContent=m;n.hidden=!m}};
-const loadP=async()=>{const out=[];const r=pref();
+const loadP=async(skipMig)=>{const out=[];const r=pref();
 if(r){try{const q=await r.get();q.forEach(d=>{const x=d.data();out.push({id:"c_"+d.id,fid:d.id,s:x.s,u:x.d,t:x.t||0})});cloudOK=true}catch(e){cloudOK=false}}else cloudOK=false;
 try{const a=await tx("readonly",o=>o.getAll());urls.forEach(u=>URL.revokeObjectURL(u));urls=[];(a||[]).forEach(p=>{const u=URL.createObjectURL(p.b);urls.push(u);out.push({id:p.id,s:p.s,u,t:p.t||0,loc:1})})}catch(e){}
 photos=out.sort((a,b)=>a.t-b.t);onPhotos.forEach(f=>{try{f()}catch(e){}});
-pnote(cloudOK?"":"사진이 이 기기에만 저장되고 있어요. 다른 기기에서도 보려면 달력 저장소 설정이 필요해요.");drawS()};
+pnote(cloudOK?"":"사진이 이 기기에만 저장되고 있어요. 다른 기기에서도 보려면 달력 저장소 설정이 필요해요.");drawS();if(!skipMig&&out.some(p=>p.loc))migrateP()};
 const toURL=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.onerror=()=>r(null);f.readAsDataURL(b)});
-const addP=async(id,b)=>{const r=pref();if(r&&cloudOK){try{const d=await toURL(b);if(d&&d.length<900000){await r.add({s:id,d,t:Date.now()});return}}catch(e){cloudOK=false}}await tx("readwrite",o=>o.add({s:id,b,t:Date.now()})).catch(()=>{})};
+/* 사진 저장: 공용 칸(모든 기기에서 보임)에 먼저 넣고, 안 되면 이 기기에만 넣고 이유를 화면에 알림 */
+let cloudErr="";
+const errTxt=e=>{const c=(e&&(e.code||e.name))||"";return /permission/i.test(c)?"저장 권한이 막혀 있어요 (Firebase 보안 규칙)":/unavailable|network/i.test(c)?"인터넷 연결이 불안정해요":/too.?large|exceed|size/i.test(String(e&&e.message)+c)?"사진이 너무 커요":c?("오류: "+c):"알 수 없는 오류"};
+const warnP=t=>{let w=document.getElementById("pwarn");if(!t){if(w)w.remove();return}if(!w){w=document.createElement("div");w.id="pwarn";document.body.appendChild(w)}w.innerHTML='<button type="button" aria-label="닫기">✕</button>';w.appendChild(document.createTextNode(t));w.querySelector("button").onclick=()=>w.remove()};
+const cloudAdd=async(id,b,t)=>{const r=pref();if(!r){cloudErr="달력에 로그인된 상태가 아니에요";return false}try{const d=await toURL(b);if(!d)throw{code:"read-fail"};if(d.length>=900000)throw{code:"too-large"};await r.add({s:id,d,t:t||Date.now()});cloudErr="";return true}catch(e){cloudErr=errTxt(e);return false}};
+const addP=async(id,b)=>{if(await cloudAdd(id,b))return;await tx("readwrite",o=>o.add({s:id,b,t:Date.now()})).catch(()=>{});warnP("이 사진은 이 기기에만 저장됐어요. 다른 기기에서는 안 보여요. 이유: "+cloudErr)};
+/* 이 기기에만 있는 사진은 노트를 열 때마다 공용 칸으로 다시 올려 봄 (올라가면 이 기기 복사본만 정리) */
+let migrating=false;
+const migrateP=async()=>{if(migrating||!pref())return;migrating=true;let moved=0,left=0;try{const a=await tx("readonly",o=>o.getAll());for(const p of (a||[])){if(await cloudAdd(p.s,p.b,p.t)){await tx("readwrite",o=>o.delete(p.id)).catch(()=>{});moved++}else left++}}catch(e){}migrating=false;if(left)warnP("이 기기에만 있는 사진 "+left+"장을 다른 기기로 못 옮겼어요. 이유: "+cloudErr);else warnP("");if(moved)loadP(true)};
 const delP=p=>p.fid?pref().doc(p.fid).delete():tx("readwrite",o=>o.delete(p.id));
 const all=()=>SD.concat(cs);
 const KC=[["studio","스튜디오","스튜디오"],["shop","웨딩샵","웨딩드레스"],["snap","본식 스냅","본식스냅"],["film","본식 영상","본식영상"],["ring","예물","예물"],["suit","예복","예복"],["honey","허니문","허니문"],["hanbok","한복","한복"],["etc","기타",""]];
@@ -521,7 +532,7 @@ $("stlist").innerHTML=list.map(x=>{const ps=bfor(x.id).concat(photos.filter(p=>p
 return`<div class="st${st==="no"?" no":""}${x.id===actSt?" act":""}" tabindex="0" data-s="${esc(x.id)}"><h3>${esc(x.n)}<small>${esc([x.t,pr,me.region].filter(Boolean).join(" · "))}</small></h3>
 <div class="sbt">${[["like","♥ 관심"],["hold","보류"],["no","✕ 제외"]].map(([v,n])=>`<button type="button" data-st2="${v}" class="${st===v?"on":""}">${n}</button>`).join("")}</div>
 ${by.length?`<div class="by">추천: ${esc(by.join(", "))}</div>`:""}${x.m?`<p>${esc(x.m)}</p>`:""}
-<div class="grid">${ps.map(p=>`<img src="${p.u}" alt="${esc(x.n)} 샘플" data-p="${esc(String(p.id))}">`).join("")||'<div class="empty" style="grid-column:1/-1">아직 사진이 없어요. 이 칸을 누르고 Ctrl+V 하거나 사진 추가를 눌러 넣으세요.</div>'}</div>
+<div class="grid">${ps.map(p=>`<img src="${p.u}" alt="${esc(x.n)} 샘플" data-p="${esc(String(p.id))}"${p.loc?' class="loc" title="이 기기에만 있는 사진 (다른 기기에는 아직 안 보여요)"':''}>`).join("")||'<div class="empty" style="grid-column:1/-1">아직 사진이 없어요. 이 칸을 누르고 Ctrl+V 하거나 사진 추가를 눌러 넣으세요.</div>'}</div>
 <div class="row"><label class="btn fill">사진 추가<input type="file" accept="image/*" multiple hidden data-up="${esc(x.id)}"></label><a class="btn" href="https://search.naver.com/search.naver?where=image&query=${q}" target="_blank" rel="noopener">네이버 사진</a><a class="btn" href="https://search.naver.com/search.naver?query=${q}+후기" target="_blank" rel="noopener">후기 검색</a><a class="btn" href="https://www.instagram.com/explore/tags/${tag}/" target="_blank" rel="noopener">인스타 검색</a>${x.c?`<button class="btn" type="button" data-rm="${esc(x.id)}">업체 지우기</button>`:""}</div>
 <textarea data-sm="${esc(x.id)}" placeholder="메모 (가격, 느낌, 상담 내용)">${esc(sm[x.id]||"")}</textarea></div>`}).join("")||`<div class="empty">이 분류에 보여줄 업체가 없어요.</div>`;
 $("stk").innerHTML=KC.map(([k,n])=>`<option value="${k}"${k===skat?" selected":""}>${n}</option>`).join("")};
@@ -580,7 +591,7 @@ const catSum=(p,c)=>{const a=(p.items&&p.items[c])||[];const pk=a.filter(x=>x.pi
 const pTotal=p=>PC.reduce((t,[c])=>t+catSum(p,c),0);
 try{drawPR();syncHalls()}catch(e){console.error(e)}
 const msg=t=>{const m=$("pmsg");m.textContent=t;m.style.display="block";clearTimeout(msg.t);msg.t=setTimeout(()=>m.style.display="none",2200)};
-const gridH=k=>{const ps=photos.filter(p=>p.s===k);return ps.map(p=>`<img src="${p.u}" alt="상담 사진" data-p="${esc(String(p.id))}" data-ps="${esc(k)}">`).join("")};
+const gridH=k=>{const ps=photos.filter(p=>p.s===k);return ps.map(p=>`<img src="${p.u}" alt="상담 사진" data-p="${esc(String(p.id))}" data-ps="${esc(k)}"${p.loc?' class="loc" title="이 기기에만 있는 사진 (다른 기기에는 아직 안 보여요)"':''}>`).join("")};
 const photoBlock=k=>`<div class="ph2"><div class="grid" data-g="${esc(k)}">${gridH(k)}</div></div><div class="acts"><label class="btn">사진 추가<input type="file" accept="image/*" multiple hidden data-pup="${esc(k)}"></label>`;
 const drawChips=()=>{$("plchips").innerHTML=PL.list.map(p=>`<button data-pl="${esc(p.id)}" aria-selected="${p.id===psel}">${esc(p.n||"이름 없음")}</button>`).join("")+`<button data-pl="+">+ 플래너 추가</button>`+(PL.list.length?`<button data-pl="cmp" aria-selected="${psel==="cmp"}">플래너 비교표</button>`:"")};
 const entryCard=(p,c,x)=>{const k="pl:"+p.id+":"+x.id;return`<div class="pc" tabindex="0" data-pk="${esc(k)}" data-e="${esc(x.id)}">
