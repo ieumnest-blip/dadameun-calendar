@@ -2442,9 +2442,9 @@
   .site-status .ss-bill-edit { display: flex; gap: 2px; align-items: center; }
   .site-status .ss-bill-edit .ss-pay-input { flex: 1 1 auto; min-width: 0; }
   .site-status .ss-bill-ck { flex: none; width: 20px; height: 20px; padding: 0; border: 1.5px solid #2f9e44; border-radius: 5px; background: #ebfbee; color: #2f9e44; font-weight: 900; font-size: 13px; line-height: 1; cursor: pointer; }
-  .site-status .ss-num { display: inline-block; min-width: 1.1em; margin-right: 3px; padding: 0 1px; border: none; border-bottom: 1.5px dashed #b6c6d2; background: none; font-family: 'Poor Story', 'Malgun Gothic', sans-serif; font-size: 17px; font-weight: 900; line-height: 1.05; color: #9fb3c2; cursor: pointer; vertical-align: -1px; -webkit-text-stroke: 0.4px currentColor; }
-  .site-status .ss-num.fixed { border-bottom: 1.5px solid currentColor; }
-  .site-status .ss-num-input { width: 2.2em; margin-right: 3px; padding: 0 2px; border: 1.5px solid #3d8fc0; border-radius: 4px; font-size: 13px; font-weight: 700; text-align: center; }
+  .site-status .ss-name-txt { cursor: pointer; }
+  .site-status .ss-name-txt:hover { text-decoration: underline; text-underline-offset: 2px; }
+  .site-status .ss-num { display: inline-block; min-width: 1.1em; margin-right: 3px; padding: 0 1px; border: none; background: none; font-family: 'Poor Story', 'Malgun Gothic', sans-serif; font-size: 17px; font-weight: 900; line-height: 1.05; color: #9fb3c2; vertical-align: -1px; -webkit-text-stroke: 0.4px currentColor; }
   .site-status td.ss-name small { display: block; white-space: nowrap; line-height: 1.4; padding-bottom: 1px; font-weight: 400; font-size: 11.5px; color: #8aa0b0; }
   .site-status tr.ss-done td { opacity: .42; }
   .site-status .ss-chk { width: 18px; height: 18px; border-radius: 4px; border: 1.5px solid #9fb3c2; background: #fff; font-size: 12px; line-height: 15px; padding: 0; cursor: pointer; color: #fff; vertical-align: middle; }
@@ -4315,6 +4315,15 @@ function renderSiteStatus() {
     [1, 2, 3, 4].forEach((n) => { vals['bill' + n] = valOf(x.name, 'bill' + n); });
     return { ...x, a, b, ae, be, vals, done: (ae.on || ae.na) && (be.on || be.na), hidden: isHidden(x) };
   }).sort((SORTS[sortBy] || SORTS.start)[1]);
+  // 현장 번호: 뺀(✕) 현장을 빼고 지금 목록 순서대로 1, 2, 3… → 달력 기간 막대 앞 번호도 이 번호
+  list.filter((x) => !x.hidden).forEach((x, i) => { x.num = i + 1; });
+  const numSig = list.filter((x) => x.num).map((x) => x.num + ':' + x.name).join('|');
+  if (numSig !== SITE_NUM_SIG) {
+    SITE_NUM_SIG = numSig;
+    SITE_NUM_LIST = list.filter((x) => x.num).map((x) => ({ name: x.name, num: x.num }));
+    clearTimeout(renderSiteStatus._calT);
+    renderSiteStatus._calT = setTimeout(() => { if (typeof renderCalendar === 'function') renderCalendar(); }, 0);
+  }
   const hiddenCount = sites.filter(isHidden).length;
   box.innerHTML = '';
   // 정렬 고르기: 제목 줄 오른쪽 (⠿ 위치 옮기기 손잡이 왼쪽)
@@ -4502,41 +4511,25 @@ function renderSiteStatus() {
       if (x.done) tr.className = 'ss-done';
       if (x.hidden) tr.classList.add('ss-hidden');
       const nm = document.createElement('td'); nm.className = 'ss-name';
-      // 현장 번호 (달력 기간 막대 앞 번호와 같음): 누르면 숫자로 고치기 → 그 현장은 그 번호로 고정, 지우고 엔터 → 다시 자동
-      const fixedNum = st[x.name] && st[x.name].num;
-      const nmMonth = (() => { const tk = todayK.slice(0, 7); if (x.first.slice(0, 7) <= tk && x.last.slice(0, 7) >= tk) return tk; return x.first.slice(0, 7) > tk ? x.first.slice(0, 7) : x.last.slice(0, 7); })();
-      const rn = rangeNumbers(Number(nmMonth.slice(0, 4)), Number(nmMonth.slice(5, 7)) - 1);
-      const hit = (rn.sites || []).find((a) => a.name === x.name || siteCoreSame(a.name, x.name));
-      const shownNum = fixedNum || (hit && hit.num) || '';
-      const nb = document.createElement('button');
-      nb.type = 'button'; nb.className = 'ss-num' + (fixedNum ? ' fixed' : '');
-      nb.textContent = shownNum ? String(shownNum) : '#';
-      if (shownNum) nb.style.color = rangeNumColor(shownNum);
-      nb.title = (fixedNum ? '현장 번호 ' + fixedNum + ' (직접 정함)' : shownNum ? '현장 번호 ' + shownNum + ' (' + Number(nmMonth.slice(5, 7)) + '월 달력 자동 번호)' : '현장 번호') + '\n누르면 번호를 숫자로 고치기 (지우고 엔터 → 다시 자동)';
-      nb.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const inp = document.createElement('input');
-        inp.type = 'text'; inp.inputMode = 'numeric'; inp.maxLength = 2;
-        inp.className = 'ss-num-input'; inp.value = fixedNum ? String(fixedNum) : '';
-        inp.placeholder = shownNum ? String(shownNum) : '1';
-        nb.replaceWith(inp); inp.focus(); inp.select();
-        let done = false;
-        const finish = (ok) => {
-          if (done) return; done = true;
-          if (!ok) { renderSiteStatus(); return; }
-          const raw = inp.value.replace(/\D/g, '');
-          const s2 = loadSiteStatus(); s2[x.name] = s2[x.name] || {};
-          if (raw && Number(raw) > 0) s2[x.name].num = Number(raw); else delete s2[x.name].num;
-          saveSiteStatus(s2);
-          renderSiteStatus();
-          if (typeof renderCalendar === 'function') renderCalendar();
-        };
-        inp.addEventListener('keydown', (ev) => { ev.stopPropagation(); if (ev.key === 'Enter' && !ev.isComposing) { ev.preventDefault(); finish(true); } else if (ev.key === 'Escape') finish(false); });
-        inp.addEventListener('blur', () => finish(true));
-        ['click', 'pointerdown', 'mousedown', 'touchstart'].forEach((ev) => inp.addEventListener(ev, (e2) => e2.stopPropagation(), { passive: true }));
-      });
+      // 현장 번호 = 현장 현황 목록 순서 (달력 기간 막대 앞 번호와 같음)
+      const nb = document.createElement('span');
+      nb.className = 'ss-num';
+      nb.textContent = x.num ? String(x.num) : '';
+      if (x.num) { nb.style.color = rangeNumColor(x.num); nb.title = '현장 번호 ' + x.num + ' (현장 현황 목록 순서, 달력 막대 앞 번호와 같음)'; }
       nm.appendChild(nb);
-      nm.appendChild(document.createTextNode(x.name));
+      // 현장 이름을 누르면 🔍 검색 창에 그 이름을 넣고 바로 찾기
+      const nmTxt = document.createElement('span'); nmTxt.className = 'ss-name-txt'; nmTxt.textContent = x.name;
+      nmTxt.title = '누르면 "' + x.name + '" 검색';
+      nmTxt.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const btn = document.getElementById('searchBtn');
+        if (btn) btn.click();
+        const si = document.getElementById('searchInput');
+        si.value = x.name;
+        renderSearchResults(x.name);
+        si.focus(); si.select();
+      });
+      nm.appendChild(nmTxt);
       const sm = document.createElement('small'); sm.textContent = md(x.first) + ' ~ ' + md(x.last);
       nm.appendChild(sm);
       nm.title = x.titles.join('\n');
@@ -5841,42 +5834,20 @@ function makeFollowFromEl(it) {
 }
 /* 이 달에 보이는 기간 일정 중, 하루·이틀짜리 짧은 기간 일정이 같은 현장의 긴 기간 일정과
    (긴 일정 기간 안이거나 2주 안쪽으로 가까우면) 짝을 지음 → 짧은 일정은 긴 일정과 같은 줄에 작은 상자로 올림 */
-/* 졸린곰 기간 일정 번호: 한 달 기준. 그 달에 보이는 막대를 먼저 나온 순서대로 1, 2, 3… (그 달 안에서는 번호를 다시 쓰지 않음)
-   같은 현장 일정은 같은 번호 */
+/* 졸린곰 기간 일정 번호: 현장 현황 목록 순서대로 붙은 번호를 같은 현장 막대 앞에 */
+var SITE_NUM_LIST = [], SITE_NUM_SIG = null;
 function rangeNumbers(year, month) {
-  const p2 = (n) => String(n).padStart(2, '0');
-  const ms = year + '-' + p2(month + 1) + '-01';
-  const me = year + '-' + p2(month + 1) + '-' + p2(new Date(year, month + 1, 0).getDate());
-  // 현장 현황에서 직접 정한 번호 (그 현장은 어느 달이든 이 번호)
-  let st = {};
-  try { st = loadSiteStatus() || {}; } catch (e) { st = {}; }
-  const fixedOf = (name) => {
-    if (!name) return 0;
-    for (const key of Object.keys(st)) {
-      const v = st[key] && st[key].num;
-      if (v && (key === name || siteCoreSame(key, name))) return v;
-    }
-    return 0;
-  };
-  const groups = new Map();
+  const out = new Map();
+  if (!SITE_NUM_LIST.length) return out;
+  const cache = new Map();
   Object.keys(memos).forEach((k) => (memos[k] || []).forEach((it) => {
-    if (it && it.groupId && it.start && it.end && it.start <= me && it.end >= ms && !groups.has(it.groupId)) groups.set(it.groupId, it);
+    if (!it || !it.groupId || !it.start || !it.end || out.has(it.groupId) || cache.has(it.groupId)) return;
+    cache.set(it.groupId, true);
+    const name = siteShortName(it.title || firstLine(it.text));
+    if (!name) return;
+    const hit = SITE_NUM_LIST.find((a) => a.name === name) || SITE_NUM_LIST.find((a) => siteCoreSame(a.name, name));
+    if (hit) out.set(it.groupId, hit.num);
   }));
-  const st0 = (it) => it.start < ms ? ms : it.start;
-  const list = [...groups.values()].sort((a, b) => st0(a) < st0(b) ? -1 : st0(a) > st0(b) ? 1 : (a.end > b.end ? -1 : a.end < b.end ? 1 : 0));
-  const info = list.map((it) => { const t = it.title || firstLine(it.text); const name = siteShortName(t); return { it, core: siteCore(t), name, fixed: fixedOf(name) }; });
-  const used = new Set(info.filter((x) => x.fixed).map((x) => x.fixed));
-  const seen = [], out = new Map();
-  let next = 1;
-  info.forEach((x) => {
-    const same = seen.find((a) => (x.core && siteCoreSame(a.core, x.core)) || (x.name && a.name && (a.name === x.name || siteCoreSame(a.name, x.name))));
-    if (same && (!x.fixed || x.fixed === same.num)) { out.set(x.it.groupId, same.num); return; }
-    let n = x.fixed;
-    if (!n) { while (used.has(next)) next++; n = next; used.add(n); }
-    seen.push({ num: n, core: x.core, name: x.name, fixed: !!x.fixed });
-    out.set(x.it.groupId, n);
-  });
-  out.sites = seen;
   return out;
 }
 function rangeNumColor(n) { const C = ['#e8590c', '#2b8a3e', '#1971c2', '#9c36b5', '#c2255c', '#0c8599', '#5f3dc4', '#d9480f', '#364fc7', '#5c940d']; return C[(n - 1) % C.length]; }
