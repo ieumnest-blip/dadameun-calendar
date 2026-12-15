@@ -4153,6 +4153,22 @@ function siteShortName(title) {
   x = x.replace(/[^\p{L}\p{N}]/gu, '');
   return x.length >= 2 && /\p{L}/u.test(x) ? x : ''; // 숫자만 있는 이름(예: 11)은 현장으로 안 봄
 }
+/* 현장 현황 이름 검색어: "한길주·한실리텍"처럼 붙은 이름은 나눠서 ["한길주", "한실리텍"] */
+function siteSearchTerms(x) {
+  const terms = [];
+  (x.titles || []).forEach((title) => {
+    const t = String(title || '').replace(/[0-9#*]\uFE0F?\u20E3/gu, ' ').replace(/^[^\p{L}\p{N}]+/u, '').replace(/\(주\)|㈜|주식회사|유한회사|\(유\)/g, ' ').trim();
+    const first = t.split(/[\s,_/]+/).filter(Boolean)[0] || '';
+    first.split(/[^\p{L}\p{N}]+/u).forEach((p) => {
+      let y = p;
+      SITE_COMMON.forEach((w) => { if (y !== w) y = y.split(w).join(''); });
+      if (y.length >= 2 && /\p{L}/u.test(y) && !terms.includes(y)) terms.push(y);
+    });
+  });
+  // 나눈 조각이 하나뿐이거나 원래 이름이 조각에 안 들어 있으면 원래 이름으로
+  if (terms.length < 2) return [x.name];
+  return terms;
+}
 function siteStageOf(title) {
   const t = String(title || '');
   if (/입고|업체연락|연락|미팅|실측|청구|입금|검사/.test(t)) return null;
@@ -4525,8 +4541,9 @@ function renderSiteStatus() {
         const btn = document.getElementById('searchBtn');
         if (btn) btn.click();
         const si = document.getElementById('searchInput');
-        si.value = x.name;
-        renderSearchResults(x.name);
+        const q = siteSearchTerms(x).join(', ');
+        si.value = q;
+        renderSearchResults(q);
         si.focus(); si.select();
       });
       nm.appendChild(nmTxt);
@@ -6178,7 +6195,7 @@ function buildMonthBlock(year, month) {
               const txt = document.createElement('span');
               txt.textContent = (it.alarmTime ? '⏰ ' : '') + (it.isDday && it.ddayTarget ? '[' + computeDdayLabel(it.ddayTarget) + '] ' : '') + calendarLabel(it);
               if (calendarLabel(it) !== previewLabel(it)) prow.title = previewLabel(it); // 줄여 보인 일정은 마우스 올리면 전체 이름
-              if (!it.isTodo && ((currentAccount === '1' && /^🧾/.test(previewLabel(it))) || /^💵/.test(previewLabel(it)))) {
+              if (!it.isTodo && ((currentAccount === '1' && /^🧾/.test(previewLabel(it))) || /^💵/.test(previewLabel(it))) && !/\s/.test(calendarLabel(it).replace(/^[^\p{L}]*/u, '').trim())) { // 그림 + 현장 이름만 남을 때만 한 줄 (다른 내용이 있으면 예전처럼 다 보이게 줄바꿈)
                 // 청구: 스티커(🧾+번호)는 왼쪽, 현장 이름은 그 오른쪽 칸에 (길면 오른쪽 칸 안에서 줄바꿈)
                 prow.classList.add('bill-short');
                 const full0 = prow.textContent;
@@ -6220,7 +6237,7 @@ function buildMonthBlock(year, month) {
               if (it.bgColor) prow.style.backgroundColor = it.bgColor;
               prow.textContent = (it.alarmTime ? '⏰ ' : '') + (it.isDday && it.ddayTarget ? '[' + computeDdayLabel(it.ddayTarget) + '] ' : '') + calendarLabel(it);
               if (calendarLabel(it) !== previewLabel(it)) prow.title = previewLabel(it); // 줄여 보인 일정은 마우스 올리면 전체 이름
-              if (!it.isTodo && ((currentAccount === '1' && /^🧾/.test(previewLabel(it))) || /^💵/.test(previewLabel(it)))) {
+              if (!it.isTodo && ((currentAccount === '1' && /^🧾/.test(previewLabel(it))) || /^💵/.test(previewLabel(it))) && !/\s/.test(calendarLabel(it).replace(/^[^\p{L}]*/u, '').trim())) { // 그림 + 현장 이름만 남을 때만 한 줄 (다른 내용이 있으면 예전처럼 다 보이게 줄바꿈)
                 // 청구: 스티커(🧾+번호)는 왼쪽, 현장 이름은 그 오른쪽 칸에 (길면 오른쪽 칸 안에서 줄바꿈)
                 prow.classList.add('bill-short');
                 const full0 = prow.textContent;
@@ -9161,11 +9178,14 @@ function renderSearchResults(query) {
     results.innerHTML = '<div class="empty-memo">찾을 내용을 입력해보세요.</div>';
     return;
   }
+  const qs = q.split(/\s*,\s*/).filter(Boolean);
   const hits = [];
   Object.keys(memos).sort().forEach((k) => {
     memos[k].forEach((it) => {
-      const matchesText = it.text && it.text.toLowerCase().includes(q);
-      const matchesTitle = it.title && it.title.toLowerCase().includes(q);
+      // 쉼표로 나눠 쓰면 그중 하나라도 들어 있으면 찾음 (예: "한길주, 한실리텍")
+      const has = (str) => !!str && (qs.length > 1 ? qs.some((w) => str.toLowerCase().includes(w)) : str.toLowerCase().includes(q));
+      const matchesText = has(it.text);
+      const matchesTitle = has(it.title);
       if (matchesText || matchesTitle) {
         hits.push({ dateKey: k, item: it });
       }
