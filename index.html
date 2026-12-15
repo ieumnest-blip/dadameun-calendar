@@ -1053,9 +1053,10 @@
   /* 졸린곰 청구 일정: 스티커와 현장 이름을 한 줄로 (넘치면 … , 마우스 올리면 전체 이름) */
   .memo-preview.bill-short, .memo-preview.bill-short > .mp-txt { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: 3px; }
   .memo-preview.bill-short > .mp-txt { flex: 1 1 auto; min-width: 0; }
+  .memo-preview.bill-short { padding-left: 2px; padding-right: 2px; }
   .memo-preview.bill-short .bill-ico { flex: none; white-space: nowrap; }
-  /* 칸이 넓으면(PC) 스티커 오른쪽, 좁으면(휴대폰) 이름이 스티커 아래 줄로 */
-  .memo-preview.bill-short .bill-name { flex: 1 1 3.4em; min-width: 3.4em; word-break: keep-all; overflow-wrap: anywhere; }
+  /* 이름이 스티커 옆에 들어가면 한 줄로, 이름이 길어 안 들어갈 때만 스티커 아래 줄로 */
+  .memo-preview.bill-short .bill-name { flex: 0 1 auto; min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
   .cat-big { display: inline-block; height: 1em; line-height: 1em; vertical-align: -0.12em; transform-origin: 100% 100%; transform: scale(1.9); margin-right: .12em; position: relative; z-index: 1; }
   .mod-ico.cat-big { transform-origin: 100% 100%; transform: scale(1.9); }
   .cat-big .mod-ico { transform: none !important; }
@@ -2437,11 +2438,13 @@
   .site-status .ss-bill { display: flex; flex-direction: column; align-items: stretch; gap: 2px; }
   .site-status .ss-bill button { font-family: inherit; cursor: pointer; padding: 0 2px; white-space: nowrap; }
   .site-status .ss-bill-date { min-height: 20px; border: 1.5px solid #9fb3c2; border-radius: 5px; background: #fff; font-size: 11.5px; letter-spacing: -0.3px; font-weight: 700; color: #33546b; }
-  .site-status .ss-bill.on .ss-bill-date { background: #2f9e44; border-color: #2f9e44; color: #fff; }
-  .site-status .ss-bill.on.auto .ss-bill-date { background: #69c47a; border-color: #69c47a; }
+  .site-status .ss-bill.on .ss-bill-date { background: none; border-color: transparent; color: #c2410c; }
+  .site-status .ss-bill.on.auto .ss-bill-date { color: #e8590c; }
   .site-status .ss-bill.na .ss-bill-date { background: #eceff1; border: 1.5px dashed #c3ccd3; color: #8a99a6; }
-  .site-status .ss-pay-date { border: none; background: none; font-size: 10.5px; letter-spacing: -0.3px; color: #b0bec5; line-height: 1.3; }
-  .site-status .ss-pay-date.has { color: #2b8a3e; font-weight: 700; }
+  .site-status .ss-pay-date { min-height: 18px; border: 1.5px solid #9fb3c2; border-radius: 5px; background: #fff; font-size: 10.5px; letter-spacing: -0.3px; color: #2b8a3e; line-height: 1.3; }
+  .site-status .ss-pay-input { width: 100%; box-sizing: border-box; min-height: 18px; border: 1.5px solid #3d8fc0; border-radius: 5px; font-family: inherit; font-size: 11px; padding: 0 2px; text-align: center; }
+  .site-status .ss-pay-input.bad { border-color: #e03131; background: #fff5f5; }
+  .site-status .ss-pay-date.has { border-color: transparent; background: none; font-weight: 700; }
   .site-status .ss-pay-date:hover { color: #1c7ed6; }
   .site-status .ss-chk.na { background: #eceff1; border-color: #c3ccd3; border-style: dashed; color: #8a99a6; font-weight: 700; }
   .site-status th.ss-col-done { opacity: .55; }
@@ -4494,7 +4497,7 @@ function renderSiteStatus() {
           cell.className = 'ss-bill' + (v.na ? ' na' : '') + (v.on ? ' on' : '') + (v.auto ? ' auto' : '');
           const top = document.createElement('button');
           top.type = 'button'; top.className = 'ss-bill-date';
-          top.textContent = v.na ? '–' : v.date ? md2(v.date) : v.on ? '✓' : '';
+          top.textContent = v.na ? '–' : v.date ? '🧾' + md2(v.date) : v.on ? '🧾✓' : ''; // 청구했으면 입금처럼 그림 + 날짜
           top.title = label + (v.na ? ' (이 현장은 필요 없음)' : v.date ? ' 보낸 날 ' + v.date + (v.auto ? ' (달력 청구 일정)' : '') : '') + '\n누르면 보낸 날짜 넣기·고치기 (날짜 지우면 빈칸)\n오른쪽 클릭(휴대폰은 꾹) = 필요 없음';
           top.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -4503,11 +4506,44 @@ function renderSiteStatus() {
           });
           const bot = document.createElement('button');
           bot.type = 'button'; bot.className = 'ss-pay-date' + (v.pay ? ' has' : '');
-          bot.textContent = v.pay ? '💵' + md2(v.pay) : '💵';
-          bot.title = (v.pay ? '입금 ' + v.pay + (v.payManual ? '' : ' (달력 입금 일정)') : '입금 날짜 없음') + '\n누르면 입금 날짜 넣기·고치기 (날짜 지우면 빈칸)';
+          bot.textContent = v.pay ? '💵' + md2(v.pay) : ''; // 입금 전에는 청구 안 했을 때처럼 빈 칸
+          bot.title = (v.pay ? '입금 ' + v.pay + (v.payManual ? '' : ' (달력 입금 일정)') : '입금 날짜 없음') + '\n누르면 입금 날짜를 숫자로 쓰기 (예: 260512 → 26년 5월 12일, 지우고 엔터 → 빈칸)';
+          // 입금 날짜는 숫자로 직접 쓰기: 260512 → 2026-05-12, 0512 → 올해 5/12, 지우고 엔터 → 빈 칸
           bot.addEventListener('click', (e) => {
             e.stopPropagation();
-            pick(v.pay, (d) => save((o) => { if (d) o['pay' + n + 'Date'] = d; else delete o['pay' + n + 'Date']; }));
+            const inp = document.createElement('input');
+            inp.type = 'text';
+            inp.inputMode = 'numeric';
+            inp.className = 'ss-pay-input';
+            inp.placeholder = '260512';
+            inp.maxLength = 8;
+            inp.value = v.payManual && v.pay ? v.pay.slice(2).replace(/-/g, '') : '';
+            bot.replaceWith(inp);
+            inp.focus();
+            let done = false;
+            const parse = (t) => {
+              const d = String(t).replace(/\D/g, '');
+              let y, m, dd;
+              if (d.length === 6) { y = 2000 + Number(d.slice(0, 2)); m = Number(d.slice(2, 4)); dd = Number(d.slice(4, 6)); }
+              else if (d.length === 8) { y = Number(d.slice(0, 4)); m = Number(d.slice(4, 6)); dd = Number(d.slice(6, 8)); }
+              else if (d.length === 4) { y = new Date().getFullYear(); m = Number(d.slice(0, 2)); dd = Number(d.slice(2, 4)); }
+              else return null;
+              const dt = new Date(y, m - 1, dd);
+              if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== dd) return null;
+              return keyOf(y, m - 1, dd);
+            };
+            const finish = (ok) => {
+              if (done) return; done = true;
+              if (!ok) { renderSiteStatus(); return; }
+              const t = inp.value.trim();
+              if (!t) { save((o) => { delete o['pay' + n + 'Date']; }); return; }
+              const k2 = parse(t);
+              if (!k2) { done = false; inp.classList.add('bad'); inp.title = '예: 260512 (26년 5월 12일)'; inp.select(); return; }
+              save((o) => { o['pay' + n + 'Date'] = k2; });
+            };
+            inp.addEventListener('keydown', (ev) => { ev.stopPropagation(); if (ev.key === 'Enter') { ev.preventDefault(); finish(true); } else if (ev.key === 'Escape') finish(false); });
+            inp.addEventListener('click', (ev) => ev.stopPropagation());
+            inp.addEventListener('blur', () => setTimeout(() => finish(true), 0));
           });
           if (v.na) bot.style.visibility = 'hidden';
           cell.append(top, bot);
@@ -6050,6 +6086,7 @@ function buildMonthBlock(year, month) {
                   const a0 = document.createElement('span'); a0.className = 'bill-ico'; a0.textContent = head0.trim();
                   const b0 = document.createElement('span'); b0.className = 'bill-name'; b0.textContent = full0.slice(head0.length).trim();
                   prow.append(a0, b0);
+                  watchBillFit(prow);
                 }
               }
               if (todoTextClass(it)) txt.classList.add(todoTextClass(it));
@@ -6078,6 +6115,7 @@ function buildMonthBlock(year, month) {
                   const a0 = document.createElement('span'); a0.className = 'bill-ico'; a0.textContent = head0.trim();
                   const b0 = document.createElement('span'); b0.className = 'bill-name'; b0.textContent = full0.slice(head0.length).trim();
                   prow.append(a0, b0);
+                  watchBillFit(prow);
                 }
               }
               if (it.color) prow.style.color = it.color;
@@ -10357,6 +10395,32 @@ function markOneLineExpandable() {
 /* 소분류가 없는 종류(🤝 한전 미팅, ⚡ 사용전 검사, 📐 현장 실측, 🏗️ 양중, 🪜 사다리 설치)의 일정은
    제목 앞 그림을 그 자리에서 왼쪽 빈 공간 쪽으로 크게 (글자 자리는 그대로) - 두 탭 */
 /* 사용전 검사 그림(⚡ → 번개 든 검사 그림)을 직접 만듦: ⚡만 따로 떼어 내면 그림 바꾸는 쪽이 "사용전" 글자를 못 봐서 그냥 ⚡로 남기 때문 */
+// 청구 일정: 현장 이름이 스티커 옆에 안 들어가면 글자를 조금씩 줄여서 한 줄로 (그래도 안 되면 아래 줄로)
+var billFitLast = new WeakMap();
+var billFitRO = (typeof ResizeObserver !== 'undefined') ? new ResizeObserver(ents => {
+  for (const e of ents) { const row = e.target.closest ? e.target.closest('.bill-short') : null; if (row) fitBillName(row); }
+}) : null;
+function fitBillName(row) {
+  if (!billFitLast) billFitLast = new WeakMap();
+  const ico = row.querySelector('.bill-ico'), nm = row.querySelector('.bill-name');
+  if (!ico || !nm || !row.isConnected) return;
+  const key = row.clientWidth + ':' + ico.offsetWidth;
+  if (billFitLast.get(row) === key) return;
+  billFitLast.set(row, key);
+  const same = () => nm.offsetTop <= ico.offsetTop + 3;
+  nm.style.fontSize = ''; nm.style.letterSpacing = '';
+  if (same() || nm.textContent.replace(/\s/g, '').length > 5) return; // 긴 이름은 예전처럼 아래 줄로
+  for (const f of [0.9, 0.82, 0.75, 0.68]) {
+    nm.style.fontSize = f + 'em'; nm.style.letterSpacing = '-0.04em';
+    if (same()) return;
+  }
+  nm.style.fontSize = ''; nm.style.letterSpacing = '';
+}
+function watchBillFit(row) {
+  if (billFitLast === undefined) { requestAnimationFrame(() => watchBillFit(row)); return; }
+  if (billFitRO) { billFitRO.observe(row); const ico = row.querySelector('.bill-ico'); if (ico) billFitRO.observe(ico); }
+  else requestAnimationFrame(() => fitBillName(row));
+}
 function makeInspIco(extraClass) {
   const ico = document.createElement('span');
   ico.className = 'mod-ico insp-ico' + (extraClass ? ' ' + extraClass : '');
