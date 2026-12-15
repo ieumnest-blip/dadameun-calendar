@@ -1051,12 +1051,22 @@
   /* 소분류 없는 종류 그림: 글자 자리는 그대로 두고 왼쪽으로만 크게 */
   /* 줄 높이는 그대로, 그림만 커짐: 기간 막대는 그림 아래끝이 상자 안(아래 테두리 위)에 있고, 위로는 막대 위 선까지 걸쳐도 됨 */
   /* 졸린곰 청구 일정: 스티커와 현장 이름을 한 줄로 (넘치면 … , 마우스 올리면 전체 이름) */
-  .memo-preview.bill-short, .memo-preview.bill-short > .mp-txt { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: 3px; }
-  .memo-preview.bill-short > .mp-txt { flex: 1 1 auto; min-width: 0; }
-  .memo-preview.bill-short { padding-left: 2px; padding-right: 2px; }
+  /* 졸린곰 청구 일정: 스티커 + 현장 이름을 한 줄로 (자간 좁게, 칸이 좁으면 글자를 줄여서 맞춤, 마우스 올리면 전체 이름) */
+  .memo-preview.bill-short, .memo-preview.bill-short > .mp-txt { display: flex; flex-wrap: nowrap; align-items: center; column-gap: 2px; min-width: 0; }
+  .memo-preview.bill-short > .mp-txt { flex: 1 1 auto; }
   .memo-preview.bill-short .bill-ico { flex: none; white-space: nowrap; }
-  /* 이름이 스티커 옆에 들어가면 한 줄로, 이름이 길어 안 들어갈 때만 스티커 아래 줄로 */
-  .memo-preview.bill-short .bill-name { flex: 0 1 auto; min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+  .memo-preview.bill-short .bill-name { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: clip; word-break: keep-all; letter-spacing: -0.06em; }
+  .memo-preview.bill-short { padding-left: 2px; padding-right: 2px; }
+  /* 졸린곰 기간 일정 번호: 막대 상자 왼쪽 테두리 위에 겹쳐서 */
+  .range-line .range-num { position: absolute; left: 5px; top: 21px; transform: translate(-50%, -50%); z-index: 4; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 900; line-height: 1; pointer-events: none; filter: drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff); }
+  .range-line .range-num .num-ico { margin: 0; font-size: 1em; }
+  .range-line-label.has-num { padding-left: 15px; }
+  .range-line.range-rider.range-on-host.rider-at-start.host-num .range-line-label { margin-left: 17px; }
+  /* 졸린곰 확인일: 2줄 (현장 이름 한 줄 + 체크·어디서 온 확인) */
+  .memo-preview.todo-preview.follow-short { padding-left: 2px; padding-right: 2px; row-gap: 0; }
+  .memo-preview.todo-preview.follow-short > span.fs-name { flex: 1 1 100%; white-space: nowrap; overflow: hidden; text-overflow: clip; word-break: keep-all; letter-spacing: -0.06em; }
+  .memo-preview.follow-short .fs-line2 { flex: 1 1 100%; display: flex; align-items: center; gap: 2px; min-width: 0; }
+  .memo-preview.follow-short .fs-line2 .follow-from { margin-top: 0; white-space: nowrap; overflow: hidden; letter-spacing: -0.04em; flex: 1 1 auto; min-width: 0; }
   .cat-big { display: inline-block; height: 1em; line-height: 1em; vertical-align: -0.12em; transform-origin: 100% 100%; transform: scale(1.9); margin-right: .12em; position: relative; z-index: 1; }
   .mod-ico.cat-big { transform-origin: 100% 100%; transform: scale(1.9); }
   .cat-big .mod-ico { transform: none !important; }
@@ -2948,7 +2958,7 @@
       <button id="nextMonth">›</button>
     </div>
     <div class="right-group">
-      <button class="lock-btn" id="searchBtn" title="검색">🔍</button>
+      <button class="lock-btn" id="searchBtn" title="검색 (Ctrl+F)">🔍</button>
       <button class="lock-btn" id="manageBtn" title="등록된 내용 한눈에 보기 · 일괄 삭제">📋</button>
       <button class="lock-btn" id="markStyleBtn" title="일정 있는 날짜 표시 방법 고르기">⭕</button>
       <button class="lock-btn" id="excelImportBtn" title="입고일정 붙여넣기 / 엑셀로 일정 넣기">📥</button>
@@ -5646,7 +5656,7 @@ function calendarLabel(item) {
     const fm = s.match(/^🔔\s*확인\s*·\s*(.*)$/u);
     if (fm) {
       const inner = calendarLabel({ title: fm[1], text: '' });
-      return ('🔔 ' + inner + ' 확인').replace(/\s{2,}/g, ' ');
+      return ('🔔' + inner).replace(/\s{2,}/g, ' ');
     }
   }
   // 졸린곰 청구: 달력에는 스티커 + 현장 이름만 (예: 🧾2️⃣ 승림), 전체 이름은 마우스 올리면
@@ -5751,6 +5761,27 @@ function makeFollowFromEl(it) {
 }
 /* 이 달에 보이는 기간 일정 중, 하루·이틀짜리 짧은 기간 일정이 같은 현장의 긴 기간 일정과
    (긴 일정 기간 안이거나 2주 안쪽으로 가까우면) 짝을 지음 → 짧은 일정은 긴 일정과 같은 줄에 작은 상자로 올림 */
+/* 졸린곰 기간 일정 번호: 시작한 순서대로 비어 있는 가장 작은 번호를 주고, 끝날 때까지 그대로.
+   기간이 겹치는 같은 현장 일정은 같은 번호 */
+function rangeNumbers() {
+  const groups = new Map();
+  Object.keys(memos).forEach((k) => (memos[k] || []).forEach((it) => {
+    if (it && it.groupId && it.start && it.end && !groups.has(it.groupId)) groups.set(it.groupId, it);
+  }));
+  const list = [...groups.values()].sort((a, b) => a.start < b.start ? -1 : a.start > b.start ? 1 : (a.end > b.end ? -1 : a.end < b.end ? 1 : 0));
+  const active = [], out = new Map();
+  list.forEach((it) => {
+    for (let i = active.length - 1; i >= 0; i--) if (active[i].end < it.start) active.splice(i, 1);
+    const core = siteCore(it.title || firstLine(it.text));
+    const same = core && active.find((a) => siteCoreSame(a.core, core));
+    if (same) { out.set(it.groupId, same.num); if (it.end > same.end) same.end = it.end; return; }
+    let n = 1;
+    while (active.some((a) => a.num === n)) n++;
+    active.push({ num: n, end: it.end, core });
+    out.set(it.groupId, n);
+  });
+  return out;
+}
 function siteCoreSame(a, b) {
   if (!a || !b || a[0] !== b[0]) return false;
   const da = a.match(/\d+/g), db = b.match(/\d+/g);
@@ -5835,6 +5866,7 @@ function buildMonthBlock(year, month) {
   const laneOf = new Map();
   // 같은 현장 짧은 기간 일정(하루·이틀, 예: 자재 입고)은 같은 현장 긴 기간 일정(예: 착공)과 같은 줄에 올림 → RIDER_OF: 짧은 일정 groupId → 긴 일정 groupId
   const riderOf = findSiteRiders(year, month, daysInMonth);
+  const rangeNum = currentAccount === '1' ? rangeNumbers() : null;
   {
     const laneEndDay = []; // lane 번호 -> 그 lane을 마지막으로 점유하는 날짜(일)
     const laneSpans = []; // lane 번호 -> [[시작일, 끝일, groupId], ...] (같은 줄 올리기 확인용)
@@ -6086,16 +6118,29 @@ function buildMonthBlock(year, month) {
                   const a0 = document.createElement('span'); a0.className = 'bill-ico'; a0.textContent = head0.trim();
                   const b0 = document.createElement('span'); b0.className = 'bill-name'; b0.textContent = full0.slice(head0.length).trim();
                   prow.append(a0, b0);
-                  watchBillFit(prow);
+                  watchOneLineFit(prow, b0);
                 }
               }
               if (todoTextClass(it)) txt.classList.add(todoTextClass(it));
               if (it.color) txt.style.color = it.color;
+              const followShort = currentAccount === '1' && it.followOf && !it.contactOf;
+              if (followShort) {
+                // 졸린곰 확인일: 1줄째 = 🔔+현장 이름(한 줄, 자간 좁게), 2줄째 = 체크 + 어디서 온 확인인지
+                prow.classList.add('follow-short');
+                txt.classList.add('fs-name');
+                const l2 = document.createElement('div'); l2.className = 'fs-line2';
+                const from2 = makeFollowFromEl(it); from2.textContent = from2.textContent.replace(/\s*일정$/, '');
+                l2.append(cb, from2);
+                prow.append(txt, l2);
+                list.appendChild(prow);
+                watchOneLineFit(prow, txt, from2);
+              } else {
               if (it.followOf) txt.appendChild(makeFollowFromEl(it));
               if (it.contactOf) txt.appendChild(makeContactChips(k, itemIdx, it, false));
               prow.appendChild(cb);
               prow.appendChild(txt);
               list.appendChild(prow);
+              }
               attachLongPressMove(prow, () => ({ type: 'normal', key: k, idx: itemIdx, text: it.text }));
             } else {
               const prow = document.createElement('div');
@@ -6115,7 +6160,7 @@ function buildMonthBlock(year, month) {
                   const a0 = document.createElement('span'); a0.className = 'bill-ico'; a0.textContent = head0.trim();
                   const b0 = document.createElement('span'); b0.className = 'bill-name'; b0.textContent = full0.slice(head0.length).trim();
                   prow.append(a0, b0);
-                  watchBillFit(prow);
+                  watchOneLineFit(prow, b0);
                 }
               }
               if (it.color) prow.style.color = it.color;
@@ -6222,7 +6267,7 @@ function buildMonthBlock(year, month) {
                 wrap.classList.add('range-on-host');
                 // 긴 막대의 첫 칸·끝 칸이면 막대 테두리 안쪽으로 더 들여서 상자가 테두리 밖으로 안 나가게
                 const hostAt = (ci) => ci >= 0 && ci <= 6 && rowCells[ci] && rowCells[ci].rangeItems.some((x) => x.groupId === host);
-                if (!hostAt(seg.startCol - 1)) wrap.classList.add('rider-at-start');
+                if (!hostAt(seg.startCol - 1)) { wrap.classList.add('rider-at-start'); if (rangeNum && rangeNum.has(host) && !riderOf.has(host)) wrap.classList.add('host-num'); }
                 if (!hostAt(seg.endCol + 1)) wrap.classList.add('rider-at-end');
               }
             } else if (!isMainRangeSeg(seg.item, seg.startK)) {
@@ -6248,6 +6293,16 @@ function buildMonthBlock(year, month) {
             label.textContent = seg.item.isTodo ? todoPrefix + (seg.item.title || firstLine(seg.item.text)) : (seg.item.title || firstLine(seg.item.text));
             if (todoTextClass(seg.item)) label.classList.add(todoTextClass(seg.item));
             label.title = label.textContent;
+            if (rangeNum && !riderOf.has(seg.item.groupId) && rangeNum.has(seg.item.groupId)) {
+              // 졸린곰: 기간 일정 맨 앞에 현장 번호 (같은 현장은 같은 번호, 끝날 때까지 그대로)
+              // 번호는 막대 상자 왼쪽 테두리 위에 겹쳐서 크게 (상자 위로 살짝 넘쳐도 됨)
+              const n0 = rangeNum.get(seg.item.groupId);
+              const nb = document.createElement('span'); nb.className = 'range-num';
+              nb.textContent = n0 <= 20 ? String.fromCharCode(0x245F + n0) : String(n0);
+                            nb.title = '현장 번호 ' + n0;
+              wrap.appendChild(nb);
+              label.classList.add('has-num');
+            }
             if (riderOf.has(seg.item.groupId)) {
               // 앞 그림(예: 🚚 + 자재 그림)은 줄이지 않고 다 보이게, 뒤 글자만 … 로 줄임
               const full = label.textContent;
@@ -6315,7 +6370,7 @@ function buildMonthBlock(year, month) {
         const hostAtCol = (ci) => ci >= 0 && ci <= 6 && rowCells[ci] && rowCells[ci].rangeItems.some((x) => x.groupId === host);
         if (hostAtCol(c)) {
           wrap.className = 'range-line range-rider range-short range-on-host day-rider';
-          if (!hostAtCol(c - 1)) wrap.classList.add('rider-at-start');
+          if (!hostAtCol(c - 1)) { wrap.classList.add('rider-at-start'); if (rangeNum && rangeNum.has(host) && !riderOf.has(host)) wrap.classList.add('host-num'); }
           if (!hostAtCol(c + 1)) wrap.classList.add('rider-at-end');
         } else {
           // 기간 밖(같은 주 앞뒤 날): 막대와 같은 줄에 따로 작은 상자로
@@ -9209,6 +9264,17 @@ document.getElementById('searchBtn').addEventListener('click', () => {
   renderSearchResults('');
   document.getElementById('searchInput').focus();
 });
+// Ctrl+F(맥은 ⌘+F): 브라우저 찾기 대신 달력 검색 창 열기 (한글 자판이어도 됨)
+document.addEventListener('keydown', (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+  if (e.code !== 'KeyF' && (e.key || '').toLowerCase() !== 'f') return;
+  const btn = document.getElementById('searchBtn');
+  if (!btn || btn.offsetParent === null) return; // 잠금 화면 등 검색 단추가 안 보일 땐 원래대로
+  e.preventDefault();
+  const bg = document.getElementById('searchBg'), inp = document.getElementById('searchInput');
+  if (bg.classList.contains('show')) { inp.focus(); inp.select(); return; }
+  btn.click();
+});
 document.getElementById('searchInput').addEventListener('input', (e) => {
   renderSearchResults(e.target.value);
 });
@@ -10415,6 +10481,27 @@ function fitBillName(row) {
     if (same()) return;
   }
   nm.style.fontSize = ''; nm.style.letterSpacing = '';
+}
+// 한 줄 글자가 칸보다 길면 글자를 조금씩 줄여서 맞춤 (가장 작게 해도 넘치면 잘림, 마우스 올리면 전체 이름)
+var oneLineRO = (typeof ResizeObserver !== 'undefined') ? new ResizeObserver(ents => {
+  for (const e of ents) { (e.target._fitTxt || []).forEach((t) => fitOneLine(t, e.target)); }
+}) : null;
+function fitOneLine(t, row) {
+  if (!t.isConnected) return;
+  const key = row.clientWidth;
+  if (t._fitKey === key) return;
+  t._fitKey = key;
+  t.style.fontSize = '';
+  if (t.scrollWidth <= t.clientWidth + 1) return;
+  const base = parseFloat(getComputedStyle(t).fontSize) || 12;
+  for (const f of [0.9, 0.82, 0.75, 0.68]) {
+    t.style.fontSize = (base * f).toFixed(1) + 'px';
+    if (t.scrollWidth <= t.clientWidth + 1) return;
+  }
+}
+function watchOneLineFit(row, ...ts) {
+  row._fitTxt = ts;
+  if (oneLineRO) oneLineRO.observe(row); else requestAnimationFrame(() => ts.forEach((t) => fitOneLine(t, row)));
 }
 function watchBillFit(row) {
   if (billFitLast === undefined) { requestAnimationFrame(() => watchBillFit(row)); return; }
