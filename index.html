@@ -1426,7 +1426,7 @@
   .cat-btn[data-cat="확인"] { background: #fff; color: #c92a2a; border: 2px dashed #e03131; }
   .cat-btn[data-cat="진단"] { background: #ddd6fb; color: #3b2b6b; border-color: #ddd6fb; }
   .cat-btn[data-cat="입금"] { background: #eadcc6; color: #5b3d1c; border-color: #eadcc6; }
-  .cat-btn[data-cat="미납"] { background: #e03131; color: #ffffff; border-color: #e03131; }
+  .cat-btn[data-cat="미납"] { background: #ffe3e3; color: #c92a2a; border-color: #ffa8a8; }
   .cat-btn.other-acc { display: none; }
   /* 모듈 아이콘: 글자로는 🟦 로 저장되고, 화면에서만 작은 태양광 모듈 그림으로 보여줌
      (알림·휴대폰 위젯처럼 그림을 못 넣는 곳에서는 🟦 로 보임) */
@@ -3869,6 +3869,8 @@ function tidyContactTodosOnLoad() {
       Object.keys(obj).forEach((k) => (obj[k] || []).forEach((it) => {
         if (it && typeof it.title === 'string' && /^🔌/.test(it.title) && /한전 설치/.test(it.title)) it.title = it.title.replace(/한전 설치/, '한전');
         if (it && typeof it.title === 'string' && /^🤝/.test(it.title) && /한전 미팅/.test(it.title)) it.title = it.title.replace(/한전 미팅/, '한전');
+        // 미납금 색을 연한 빨강으로 바꿈 (예전 새빨간 색으로 저장된 미납금 일정도 같이)
+        if (it && typeof it.title === 'string' && /^⚠️/.test(it.title) && it.color === '#ffffff' && it.bgColor === '#e03131') { it.color = '#c92a2a'; it.bgColor = '#ffe3e3'; }
         // 잠깐 있던 '🦆 확인' 종류 일정은 기본 일정으로 (🦆·끝의 '확인' 글자·종류 색만 뺌)
         if (it && typeof it.title === 'string' && /^🦆/.test(it.title)) {
           it.title = it.title.replace(/^🦆\s*/, '').replace(/ 확인(?=( (오전|오후) \d{1,2}시( \d{1,2}분)?| \d{1,2}:\d{2}| 시간 협의중)?\s*$)/, '');
@@ -9456,7 +9458,7 @@ const EVENT_CATS = {
   '사다리': ['🪜', '사다리 설치', '#3f5200', '#e4f2a6', true, '12'],
   '청구': ['🧾', '청구', '#8c2412', '#ffcfc7', false, '12'],
   '입금': ['💵', '입금', '#5b3d1c', '#eadcc6', false, '12'],
-  '미납': ['⚠️', '미납금', '#ffffff', '#e03131', false, '12'],
+  '미납': ['⚠️', '미납금', '#c92a2a', '#ffe3e3', false, '12'],
   '모듈': ['🟦', '모듈 입고', '#7a3300', '#ffc98a', true, '1'],
   '인버터': ['📟', '인버터 입고', '#0b4f48', '#a8ece4', true, '1'],
   '구조물': ['🔩', '구조물 입고', '#45208f', '#dccbff', true, '1']
