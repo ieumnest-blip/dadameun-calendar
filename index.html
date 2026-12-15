@@ -2444,6 +2444,10 @@
   .site-status .ss-bill-ck { flex: none; width: 20px; height: 20px; padding: 0; border: 1.5px solid #2f9e44; border-radius: 5px; background: #ebfbee; color: #2f9e44; font-weight: 900; font-size: 13px; line-height: 1; cursor: pointer; }
   .site-status .ss-name-txt { cursor: pointer; }
   .site-status .ss-name-txt:hover { text-decoration: underline; text-underline-offset: 2px; }
+  .site-status .ss-pay-date.part { color: #e8590c; }
+  .site-status .ss-bill-edit:has(.ss-part-ck) { flex-wrap: wrap; justify-content: flex-end; row-gap: 2px; }
+  .site-status .ss-bill-edit:has(.ss-part-ck) .ss-pay-input { flex: 1 1 100%; }
+  .site-status .ss-part-ck { width: auto; padding: 0 3px; border-color: #e8590c; background: #fff4e6; color: #e8590c; font-size: 10.5px; letter-spacing: -0.5px; }
   .site-status .ss-num { display: inline-block; min-width: 1.1em; margin-right: 3px; padding: 0 1px; border: none; background: none; font-family: 'Poor Story', 'Malgun Gothic', sans-serif; font-size: 17px; font-weight: 900; line-height: 1.05; color: #9fb3c2; vertical-align: -1px; -webkit-text-stroke: 0.4px currentColor; }
   .site-status td.ss-name small { display: block; white-space: nowrap; line-height: 1.4; padding-bottom: 1px; font-weight: 400; font-size: 11.5px; color: #8aa0b0; }
   .site-status tr.ss-done td { opacity: .42; }
@@ -4272,7 +4276,8 @@ function renderSiteStatus() {
     const payM = !stage && /입금/.test(title) && !it.followOf && String(title).match(/([1-4])\uFE0F?\u20E3/);
     if (payM) {
       const pn = siteShortName(title), px = pn && findSite(pn);
-      if (px) { const a1 = (auto[px.name] = auto[px.name] || {}); const kk = 'pay' + payM[1] + 'Date'; if (!a1[kk] || k < a1[kk]) a1[kk] = k; }
+      // 입금 일정이 여러 개면 가장 늦은 날짜로, 그 일정에 '나머지·일부·잔액·부분·미입금'이 있으면 일부 입금
+      if (px) { const a1 = (auto[px.name] = auto[px.name] || {}); const kk = 'pay' + payM[1] + 'Date'; if (!a1[kk] || k >= a1[kk]) { a1[kk] = k; a1['pay' + payM[1] + 'Part'] = /나머지|일부|잔액|부분|미입금/.test(title + ' ' + (it.text || '')); } }
       return;
     }
     if (!stage) return;
@@ -4293,7 +4298,8 @@ function renderSiteStatus() {
     const m = st[name] && st[name][stage];
     const A = auto[name] || {}, S = st[name] || {};
     // 청구: 보낸 날짜(직접 넣은 날짜 > 달력 청구 일정 날짜), 입금: 입금 날짜(직접 > 달력 입금 일정)
-    const extra = /^bill/.test(stage) ? { date: S[stage + 'Date'] || (m !== false ? A[stage + 'Date'] : '') || '', pay: S['pay' + stage.slice(4) + 'Date'] || A['pay' + stage.slice(4) + 'Date'] || '', payManual: !!S['pay' + stage.slice(4) + 'Date'], payOk: !!S['pay' + stage.slice(4) + 'Ok'] } : {};
+    const extra = /^bill/.test(stage) ? { date: S[stage + 'Date'] || (m !== false ? A[stage + 'Date'] : '') || '', pay: S['pay' + stage.slice(4) + 'Date'] || A['pay' + stage.slice(4) + 'Date'] || '', payManual: !!S['pay' + stage.slice(4) + 'Date'], payOk: !!S['pay' + stage.slice(4) + 'Ok'],
+      part: ('pay' + stage.slice(4) + 'Part') in S ? !!S['pay' + stage.slice(4) + 'Part'] : (!S['pay' + stage.slice(4) + 'Date'] && !S['pay' + stage.slice(4) + 'Ok'] && !!A['pay' + stage.slice(4) + 'Part']) } : {};
     if (m === 'na') return { on: false, na: true, auto: false, ...extra }; // 이 현장은 이 단계가 필요 없음 (예: 청구 4번 없음)
     if (/^bill/.test(stage)) {
       // 청구: 예전에 눌러서 남은 '체크 해제'는 무시하고, 달력에 청구 일정이 있으면 보낸 날짜로, 입금이 있으면 청구도 한 걸로
@@ -4608,9 +4614,10 @@ function renderSiteStatus() {
             inp.addEventListener('blur', () => setTimeout(() => finish('ok'), 0));
           });
           const bot = document.createElement('button');
-          bot.type = 'button'; bot.className = 'ss-pay-date' + (v.pay || v.payOk ? ' has' : '');
-          bot.textContent = v.pay ? '💵' + md2(v.pay) : v.payOk ? '💵✓' : ''; // 입금 전에는 청구 안 했을 때처럼 빈 칸
-          bot.title = (v.pay ? '입금 ' + v.pay + (v.payManual ? '' : ' (달력 입금 일정)') : v.payOk ? '입금 확인 (날짜 없음)' : '입금 날짜 없음') + '\n누르면 입금 날짜를 숫자로 쓰기 (예: 260512 → 26년 5월 12일) · ✓ = 날짜 없이 입금 확인 · 지우고 엔터 → 빈칸';
+          bot.type = 'button'; bot.className = 'ss-pay-date' + (v.pay || v.payOk || v.part ? ' has' : '') + (v.part ? ' part' : '');
+          // 일부만 들어온 입금은 주황 "💵일부 12/15"
+          bot.textContent = v.part ? '💵일부' + (v.pay ? ' ' + md2(v.pay) : '') : v.pay ? '💵' + md2(v.pay) : v.payOk ? '💵✓' : ''; // 입금 전에는 청구 안 했을 때처럼 빈 칸
+          bot.title = (v.part ? '일부 입금' + (v.pay ? ' (마지막 ' + v.pay + ')' : '') : v.pay ? '입금 ' + v.pay + (v.payManual ? '' : ' (달력 입금 일정)') : v.payOk ? '입금 확인 (날짜 없음)' : '입금 날짜 없음') + '\n누르면 입금 날짜를 숫자로 쓰기 (예: 260512 → 26년 5월 12일) · ✓ = 다 들어옴 · 일부 = 일부만 들어옴 · 지우고 엔터 → 빈칸';
           // 입금 날짜는 숫자로 직접 쓰기: 260512 → 2026-05-12, 0512 → 올해 5/12, 지우고 엔터 → 빈 칸
           bot.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -4623,20 +4630,22 @@ function renderSiteStatus() {
             inp.value = v.payManual && v.pay ? v.pay.slice(2).replace(/-/g, '') : '';
             // 지난 일이라 날짜를 몰라도 되는 입금: ✓ 단추 = 날짜 없이 입금 확인만
             const box3 = document.createElement('div'); box3.className = 'ss-bill-edit';
-            const ck3 = document.createElement('button'); ck3.type = 'button'; ck3.className = 'ss-bill-ck'; ck3.textContent = '✓'; ck3.title = '날짜 없이 입금 확인만';
-            box3.append(inp, ck3);
+            const ck3 = document.createElement('button'); ck3.type = 'button'; ck3.className = 'ss-bill-ck'; ck3.textContent = '✓'; ck3.title = '다 들어옴 (날짜를 써 두었으면 그 날짜로, 안 썼으면 날짜 없이)';
+            const pt3 = document.createElement('button'); pt3.type = 'button'; pt3.className = 'ss-bill-ck ss-part-ck'; pt3.textContent = '일부'; pt3.title = '일부만 들어옴 (날짜를 써 두었으면 그 날짜로)';
+            box3.append(inp, ck3, pt3);
             bot.replaceWith(box3);
-            ck3.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); });
-            ck3.addEventListener('mousedown', (ev) => ev.preventDefault());
-            ck3.addEventListener('click', (ev) => { ev.stopPropagation(); if (done) return; done = true; save((o) => { o['pay' + n + 'Ok'] = true; delete o['pay' + n + 'Date']; }); });
-            inp.focus();
+            [ck3, pt3].forEach((bb) => { bb.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); }); bb.addEventListener('mousedown', (ev) => ev.preventDefault()); });
+            const typed = () => { const t3 = inp.value.trim(); return t3 ? parseYmdNum(t3) : ''; };
+            ck3.addEventListener('click', (ev) => { ev.stopPropagation(); if (done) return; const k3 = typed(); if (k3 === null) { inp.classList.add('bad'); return; } done = true; save((o) => { o['pay' + n + 'Part'] = false; if (k3) { o['pay' + n + 'Date'] = k3; delete o['pay' + n + 'Ok']; } else if (!v.pay) o['pay' + n + 'Ok'] = true; }); });
+            pt3.addEventListener('click', (ev) => { ev.stopPropagation(); if (done) return; const k3 = typed(); if (k3 === null) { inp.classList.add('bad'); return; } done = true; save((o) => { o['pay' + n + 'Part'] = true; delete o['pay' + n + 'Ok']; if (k3) o['pay' + n + 'Date'] = k3; }); });
+            inp.focus(); inp.select();
             let done = false;
             const parse = parseYmdNum;
             const finish = (ok) => {
               if (done) return; done = true;
               if (!ok) { renderSiteStatus(); return; }
               const t = inp.value.trim();
-              if (!t) { save((o) => { delete o['pay' + n + 'Date']; delete o['pay' + n + 'Ok']; }); return; }
+              if (!t) { save((o) => { delete o['pay' + n + 'Date']; delete o['pay' + n + 'Ok']; delete o['pay' + n + 'Part']; }); return; }
               const k2 = parse(t);
               if (!k2) { done = false; inp.classList.add('bad'); inp.title = '예: 260512 (26년 5월 12일)'; inp.select(); return; }
               save((o) => { o['pay' + n + 'Date'] = k2; delete o['pay' + n + 'Ok']; });
