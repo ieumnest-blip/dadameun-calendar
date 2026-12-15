@@ -3320,9 +3320,9 @@
     </div>
     <div class="alarm-edit" id="alarmEdit">
       <div class="alarm-edit-quick">
+        <button type="button" data-add="5">+5분</button>
         <button type="button" data-add="10">+10분</button>
-        <button type="button" data-add="30">+30분</button>
-        <button type="button" data-add="60">+1시간</button>
+        <button type="button" data-add="20">+20분</button>
       </div>
       <input type="time" id="alarmEditTime">
       <button type="button" class="alarm-save-btn" id="alarmEditSave">이 시간으로 다시 알림</button>
@@ -11238,7 +11238,7 @@ document.getElementById('alarmEditBtn').addEventListener('click', () => {
   const edit = document.getElementById('alarmEdit');
   edit.classList.toggle('show');
   const now = new Date();
-  const later = new Date(now.getTime() + 10 * 60000);
+  const later = new Date(now.getTime() + 5 * 60000); // 시간 수정 처음 값: 5분 뒤
   document.getElementById('alarmEditTime').value = pad(later.getHours()) + ':' + pad(later.getMinutes());
 });
 document.querySelectorAll('.alarm-edit-quick button').forEach((btn) => {
