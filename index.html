@@ -5733,6 +5733,8 @@ function calendarLabel(item) {
     }
   }
   // 졸린곰 청구: 달력에는 스티커 + 현장 이름만 (예: 🧾2️⃣ 승림), 전체 이름은 마우스 올리면
+  // 졸린곰 입금: 청구처럼 스티커 + 현장 이름만 (뒤에 "중도금 입금" 말고 다른 내용이 있으면 그대로)
+  if (currentAccount === '1' && !item.isTodo && /^💵/.test(s)) return s.replace(/\s*(계약금|중도금|잔금|한전 불입금|미납금)?\s*입금\s*$/, '').replace(/\s{2,}/g, ' ').trim();
   if (currentAccount === '1' && !item.isTodo && /^🧾/.test(s)) return s.replace(/\s*(계약금|중도금|잔금|한전 불입금)?\s*청구\s*$/, '').replace(/\s{2,}/g, ' ').trim();
   return s;
 }
@@ -6176,7 +6178,7 @@ function buildMonthBlock(year, month) {
               const txt = document.createElement('span');
               txt.textContent = (it.alarmTime ? '⏰ ' : '') + (it.isDday && it.ddayTarget ? '[' + computeDdayLabel(it.ddayTarget) + '] ' : '') + calendarLabel(it);
               if (calendarLabel(it) !== previewLabel(it)) prow.title = previewLabel(it); // 줄여 보인 일정은 마우스 올리면 전체 이름
-              if (currentAccount === '1' && !it.isTodo && /^🧾/.test(previewLabel(it))) {
+              if (currentAccount === '1' && !it.isTodo && /^(🧾|💵)/u.test(previewLabel(it))) {
                 // 청구: 스티커(🧾+번호)는 왼쪽, 현장 이름은 그 오른쪽 칸에 (길면 오른쪽 칸 안에서 줄바꿈)
                 prow.classList.add('bill-short');
                 const full0 = prow.textContent;
@@ -6218,7 +6220,7 @@ function buildMonthBlock(year, month) {
               if (it.bgColor) prow.style.backgroundColor = it.bgColor;
               prow.textContent = (it.alarmTime ? '⏰ ' : '') + (it.isDday && it.ddayTarget ? '[' + computeDdayLabel(it.ddayTarget) + '] ' : '') + calendarLabel(it);
               if (calendarLabel(it) !== previewLabel(it)) prow.title = previewLabel(it); // 줄여 보인 일정은 마우스 올리면 전체 이름
-              if (currentAccount === '1' && !it.isTodo && /^🧾/.test(previewLabel(it))) {
+              if (currentAccount === '1' && !it.isTodo && /^(🧾|💵)/u.test(previewLabel(it))) {
                 // 청구: 스티커(🧾+번호)는 왼쪽, 현장 이름은 그 오른쪽 칸에 (길면 오른쪽 칸 안에서 줄바꿈)
                 prow.classList.add('bill-short');
                 const full0 = prow.textContent;
