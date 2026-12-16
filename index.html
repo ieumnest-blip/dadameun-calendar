@@ -2489,6 +2489,7 @@
   .ss-board td.ss-board-name:hover { text-decoration: underline; text-underline-offset: 2px; }
   .ss-board td.work, .ss-board td.money { min-width: 112px; }
   .ss-board td.work .ss-money-seg, .ss-board td.money .ss-money-seg { display: flex; width: 100%; margin: 1px 0; justify-content: flex-start; }
+  .ss-board .ss-money-seg.now { outline: 2px dashed #e03131; outline-offset: 1px; font-weight: 700; }
   .ss-board .last { border-right: 3px double #9fb3c2; }
   .ss-board tbody tr:hover td { background: #f8fbfd; }
   .ss-board tbody tr:hover td.name { background: #f8fbfd; }
@@ -4242,7 +4243,15 @@ function siteSearchTerms(x) {
 function siteStageOf(title) {
   const t = String(title || '');
   if (/입고|업체연락|연락|미팅|실측|청구|입금|검사/.test(t)) return null;
-  if (/전기/.test(t) && /(착공|공사|시공)/.test(t)) return 'elec';
+  const work = /(착공|공사|시공)/.test(t);
+  // 제목에 구조물·전기가 둘 다 있으면 앞에 나온 쪽 (예: "승림 구조물공사1126~1203 전기공사12/16~" → 구조물)
+  const iS = t.search(/구조물/), iE = t.search(/전기/);
+  if (work && iS >= 0 && iE >= 0) return iS < iE ? 'str' : 'elec';
+  if (/전기/.test(t) && work) return 'elec';
+  // 앞 그림으로 구분: 💡·🎛️ 는 전기, 🔩·🏗️ 는 구조물 (예: "👷💡 승림 착공" → 전기 착공)
+  const head = (t.match(/^[^\p{L}\p{N}]*/u) || [''])[0];
+  if (work && /💡|🎛/u.test(head) && !/🔩|🏗/u.test(head)) return 'elec';
+  if (work && /🔩|🏗/u.test(head)) return 'str';
   if (/(구조물\s*(착공|설치|공사|시공)|^[^\p{L}\p{N}]*[\p{L}\p{N}]+\s*착공)/u.test(t) || (/구조물/.test(t) && /착공/.test(t))) return 'str';
   return null;
 }
@@ -4546,13 +4555,13 @@ function showSiteBoard() {
         const td = document.createElement('td'); td.className = 'work';
         const ws = (M.workLog || []).filter((w) => w.site === x.name && w.stage === stg).sort((a, b) => (a.start < b.start ? -1 : 1));
         if (!ws.length) td.appendChild(chip('–', 'na', null));
-        ws.forEach((w) => { const t = state(w.start, w.end); td.appendChild(chip((w.start === w.end ? md(w.start) : md(w.start) + '~' + md(w.end)) + ' ' + t, t === '끝' ? 'done' : t === '예정' ? 'billed' : 'part', w.start, w.title)); });
+        ws.forEach((w) => { const t = state(w.start, w.end); td.appendChild(chip((w.start === w.end ? md(w.start) : md(w.start) + '~' + md(w.end)) + ' ' + t, (t === '끝' ? 'done' : t === '예정' ? 'billed' : 'part') + (w.start <= tk && w.end >= tk ? ' now' : ''), w.start, w.title)); }); // now: 오늘이 들어 있는 일정 (빨간 점선)
         tr.appendChild(td);
       });
       const ti = document.createElement('td'); ti.className = 'work last';
       const ins = (M.inspLog || []).filter((p) => p.site === x.name).sort((a, b) => (a.k < b.k ? -1 : 1));
       if (!ins.length) ti.appendChild(chip('–', 'na', null));
-      ins.forEach((p) => ti.appendChild(chip(md(p.k) + (p.k < tk ? ' 끝' : p.k === tk ? ' 오늘' : ''), p.k < tk ? 'done' : 'insp', p.k, p.it.title)));
+      ins.forEach((p) => ti.appendChild(chip(md(p.k) + (p.k < tk ? ' 끝' : p.k === tk ? ' 오늘' : ''), (p.k < tk ? 'done' : 'insp') + (p.k === tk ? ' now' : ''), p.k, p.it.title)));
       tr.appendChild(ti);
       stages.forEach((n) => {
         const td = document.createElement('td'); td.className = 'money';
