@@ -533,7 +533,10 @@ const HALLS=[["수성구","아틀리에 르블루",10],["수성구","뉴욕뉴�
 ["달서구","아틀리에 수목원 더원웨딩",150],["달서구","AW호텔",150],["달서구","웨딩비엔나",150],["달서구","라테라스",200,"야외홀"],["달서구","파라다이스 컨벤션",220],
 ["중구","반월정",50],["경산","더아트리움",200],["경산","로터스101",200],
 ["경북","안동 두리원웨딩",100],["경북","J컨벤션웨딩",150],["경북","구미 금오산호텔",150],["경북","토미스웨어가든",150],["경북","구미 BW웨딩",200],["경북","라뷔컨벤션웨딩",200],["경북","아르떼 웨딩",200]];
-const HL_AREAS=["전체","수성구","동구","북구","달서구","중구","경산","경북","직접 추가"];
+const HL_AREA_ALL=["수성구","동구","북구","달서구","중구","서구","남구","달성군","경산","경북","직접 추가"];
+let HL_AREAS=["전체",...HL_AREA_ALL];
+/* 직접 추가한 홀: 위치 칸에 구·군 이름이 있으면 그 지역으로 (예: "대구 수성구 범어동" → 수성구) */
+const hlAreaOf=loc=>{const t=String(loc||"");if(!t)return"";if(/달서구/.test(t))return"달서구";if(/달성군/.test(t))return"달성군";if(/수성구/.test(t))return"수성구";if(/동구/.test(t))return"동구";if(/북구/.test(t))return"북구";if(/중구/.test(t))return"중구";if(/(^|[^달])서구/.test(t))return"서구";if(/남구/.test(t))return"남구";if(/경산/.test(t))return"경산";if(/구미|안동|경북|경상북도|칠곡|영천|김천|포항|경주/.test(t))return"경북";return""};
 const HL_NS=[["전체",()=>true],["100명 미만",n=>n<100],["100~150명",n=>n>=100&&n<=150],["200명 이상",n=>n>150]];
 const HL_ETC=[["전체",()=>true],["야외 예식",h=>!!h[3]],["상세 적은 곳",h=>hlHasDetail(h[1])],["메모 있는 곳",(h,m)=>!!(m&&m.t)],["확인한 곳",(h,m)=>!!(m&&m.ok)],["아직 안 본 곳",(h,m)=>!(m&&m.ok)]];
 let hlA="전체",hlN="전체",hlE="전체",hlM={};try{hlM=JSON.parse(LSg("wd-hallchk")||"{}")||{}}catch(e){hlM={}}
@@ -545,9 +548,9 @@ const hlKey=h=>hlLink(h)||h.n;
 const hlEntries=name=>{try{return halls.filter(h=>hlKey(h)===name)}catch(e){return[]}};
 const hlMain=name=>hlEntries(name).find(h=>!h.src)||null;
 const hlHasDetail=name=>{const m=hlMain(name);return!!(m&&HF.some(f=>f[0]!=="n"&&String(m[f[0]]||"").trim()))};
-const hlList=()=>{const out=HALLS.slice();try{halls.forEach(h=>{if(hlLink(h))return;if(!out.some(x=>x[1]===h.n))out.push(["직접 추가",h.n,num(h.min)||0])})}catch(e){}return out};
+const hlList=()=>{const out=HALLS.slice();try{halls.forEach(h=>{if(hlLink(h))return;if(!out.some(x=>x[1]===h.n))out.push([hlAreaOf(h.loc)||"직접 추가",h.n,num(h.min)||0,"",1])})}catch(e){}return out};
 const hlChips=(id,arr,cur,key)=>{$(id).innerHTML=`<b>${key}</b>`+arr.map(a=>{const v=Array.isArray(a)?a[0]:a;return`<button type="button" data-v="${esc(v)}" aria-selected="${v===cur}">${esc(v)}</button>`}).join("")};
-const hlCard=h=>{const m=hlM[h[1]]||{};const d=hlMain(h[1])||{};const cqs=hlEntries(h[1]).filter(x=>x.cq).map(x=>x.cq);const custom=h[0]==="직접 추가";
+const hlCard=h=>{const m=hlM[h[1]]||{};const d=hlMain(h[1])||{};const cqs=hlEntries(h[1]).filter(x=>x.cq).map(x=>x.cq);const custom=h[4]===1;
 const fld=([k,l,t,w])=>`<label${w?' class="w"':""}>${l}<input data-k="${k}" ${t==="n"?'inputmode="decimal"':""} value="${esc(d[k]||"")}"></label>`;
 const nPh=(()=>{try{return photos.filter(p=>p.s==="hall:"+h[1]).length}catch(e){return 0}})();
 return`<details class="hl${m.ok?" done":""}" data-h="${esc(h[1])}"><summary><span class="nm">${esc(h[1])}</span>${(()=>{const mn=num(d.min);return isNaN(mn)?`<span class="tg" title="노션 표: 최소 ${h[2]||"?"}명">보증인원 미확인</span>`:`<span class="tg n">보증 ${mn}명</span>`})()}${h[3]?`<span class="tg">🌿 ${esc(h[3])}</span>`:""}${hlHasDetail(h[1])?'<span class="tg">📋 상세</span>':""}<span class="mk">${m.t?"📝 메모":""}${nPh?" 📷 "+nPh:""}</span></summary><div class="bd">
@@ -559,11 +562,11 @@ ${cqs.length?`<div class="empty" style="margin-bottom:8px">💬 상담 견적: $
 <label style="display:block;font-size:13px;color:var(--sub);margin-top:6px">확인 메모</label><textarea data-memo placeholder="확인한 뒤 메모 (분위기, 좋았던 점·아쉬운 점)">${esc(m.t||"")}</textarea>
 <div class="rw"><button type="button" class="btn fill" data-save>저장</button><span class="sv">${m.at?"저장함 · "+esc(m.at):"아직 저장 안 함"}</span><a class="btn" href="https://search.naver.com/search.naver?query=${encodeURIComponent("대구 "+h[1].replace(/\s*\(.*\)/,"")+" 웨딩홀")}" target="_blank" rel="noopener">검색</a>${custom?`<button type="button" class="btn" data-hldel>이 홀 지우기</button>`:hlHasDetail(h[1])?`<button type="button" class="btn" data-hldel>상세 지우기</button>`:""}</div>
 <div class="hlph">${typeof photoBlock==="function"?photoBlock("hall:"+h[1]):""}</div></div></details>`};
-const drawHL=()=>{hlChips("hlA",HL_AREAS,hlA,"지역");hlChips("hlN",HL_NS,hlN,"보증인원");hlChips("hlE",HL_ETC,hlE,"보기");
+const drawHL=()=>{const L0=hlList();HL_AREAS=["전체",...HL_AREA_ALL.filter(a=>L0.some(h=>h[0]===a))];if(!HL_AREAS.includes(hlA))hlA="전체";hlChips("hlA",HL_AREAS,hlA,"지역");hlChips("hlN",HL_NS,hlN,"보증인원");hlChips("hlE",HL_ETC,hlE,"보기");
 const open=[...document.querySelectorAll("#hllist .hl[open]")].map(d=>d.dataset.h);
 const nf=(HL_NS.find(x=>x[0]===hlN)||HL_NS[0])[1],ef=(HL_ETC.find(x=>x[0]===hlE)||HL_ETC[0])[1];
 const minOf=h=>{const m=hlMain(h[1]);const v=m?num(m.min):NaN;return isNaN(v)?h[2]:v}; // 카드에 적은 보증인원이 있으면 그걸로 고르고 정렬
-const all=hlList();const L=all.filter(h=>(hlA==="전체"||h[0]===hlA)&&(h[0]==="직접 추가"&&isNaN(num((hlMain(h[1])||{}).min))||nf(minOf(h)))&&ef(h,hlM[h[1]]));
+const all=hlList();const L=all.filter(h=>(hlA==="전체"||h[0]===hlA)&&(h[4]===1&&isNaN(num((hlMain(h[1])||{}).min))||nf(minOf(h)))&&ef(h,hlM[h[1]]));
 const areas=HL_AREAS.slice(1).filter(a=>L.some(h=>h[0]===a));
 $("hllist").innerHTML=(L.length?areas.map(a=>`<h3 class="hl-g">${esc(a)} <span class="note" style="font-size:13px">${L.filter(h=>h[0]===a).length}곳</span></h3>`+L.filter(h=>h[0]===a).sort((x,y)=>minOf(x)-minOf(y)).map(hlCard).join("")).join(""):`<div class="empty">조건에 맞는 홀이 없어요.</div>`)
 +`<form class="hladd" data-hladd><input placeholder="리스트에 없는 홀 이름" required><button class="btn fill" type="submit">+ 홀 추가</button></form>`;
