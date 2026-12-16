@@ -2432,6 +2432,8 @@
   .site-status .ss-col-grip { position: absolute; top: 0; right: -3px; width: 8px; height: 100%; cursor: col-resize; touch-action: none; z-index: 2; }
   .site-status .ss-col-grip::after { content: ''; position: absolute; top: 20%; bottom: 20%; left: 3px; width: 2px; border-radius: 1px; background: transparent; } /* 평소엔 안 보이고, 마우스 올릴 때만 */
   .site-status .ss-col-grip:hover::after, .site-status .ss-col-grip.dragging::after { background: #3d8fc0; }
+  #siteStatusWrap .ss-title-txt { cursor: pointer; }
+  #siteStatusWrap .ss-title-txt:hover { text-decoration: underline; text-underline-offset: 3px; }
   #siteStatusWrap .memo-freebox-title { display: flex; align-items: center; gap: 6px; padding-right: 26px; font-size: 16px; white-space: nowrap; }
   #siteStatusWrap .ss-sort { margin-left: auto; font-family: inherit; font-size: 12px; font-weight: 400; color: #33546b; border: 1px solid #c7d6de; border-radius: 6px; padding: 2px 4px; height: auto; min-height: 24px; line-height: 1.4; box-sizing: border-box; background: #fff; max-width: 60%; min-width: 0; }
   .site-status .ss-table th { white-space: nowrap; text-overflow: ellipsis; }
@@ -2483,6 +2485,8 @@
   .ss-board td { padding: 5px 6px; border-bottom: 1px solid #edf2f6; vertical-align: top; }
   .ss-board td.name, .ss-board th.name { position: sticky; left: 0; z-index: 1; background: #fff; font-weight: 800; white-space: nowrap; min-width: 92px; }
   .ss-board th.name { z-index: 3; background: #f1f7fc; }
+  .ss-board td.ss-board-name { cursor: pointer; }
+  .ss-board td.ss-board-name:hover { text-decoration: underline; text-underline-offset: 2px; }
   .ss-board td.work, .ss-board td.money { min-width: 112px; }
   .ss-board td.work .ss-money-seg, .ss-board td.money .ss-money-seg { display: flex; width: 100%; margin: 1px 0; justify-content: flex-start; }
   .ss-board .last { border-right: 3px double #9fb3c2; }
@@ -3052,7 +3056,7 @@
   </div>
   <div class="memo-freebox-wrap movable-block" id="siteStatusWrap" style="display:none;">
     <button type="button" class="block-move-handle" title="끌어서 위치 옮기기 (두 번 누르면 원래 자리로)">⠿</button>
-    <div class="memo-freebox-title">🏗️ 현장 현황</div>
+    <div class="memo-freebox-title"><span class="ss-title-txt memo-title-text" title="누르면 현장별 공사·청구 한 표">🏗️ 현장 현황</span></div>
     <div class="memo-box site-status" id="siteStatusBox"></div>
   </div>
 </div>
@@ -4526,6 +4530,17 @@ function showSiteBoard() {
       const tn = document.createElement('td'); tn.className = 'name';
       tn.textContent = (x.num ? x.num + ' ' : '') + x.name;
       if (x.num) tn.style.color = rangeNumColor(x.num);
+      // 현장 이름을 누르면 표를 닫고 달력에 그 현장 일정만 표시
+      tn.classList.add('ss-board-name');
+      tn.title = '누르면 달력에서 "' + x.name + '" 일정만 표시';
+      tn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closeSsPop();
+        const q = siteSearchTerms(x).join(', ');
+        const si = document.getElementById('searchInput');
+        if (si) si.value = q;
+        startSearchMarks(q);
+      });
       tr.appendChild(tn);
       ['str', 'elec'].forEach((stg) => {
         const td = document.createElement('td'); td.className = 'work';
@@ -4727,6 +4742,9 @@ function renderSiteStatus() {
   box.innerHTML = '';
   // 정렬 고르기: 제목 줄 오른쪽 (⠿ 위치 옮기기 손잡이 왼쪽)
   const titleEl = document.querySelector('#siteStatusWrap .memo-freebox-title');
+  // 제목 글자를 눌러도 현장별 공사·청구 한 표
+  const ttx = titleEl && titleEl.querySelector('.ss-title-txt');
+  if (ttx && !ttx._bound) { ttx._bound = true; ttx.addEventListener('click', (e) => { e.stopPropagation(); showSiteBoard(); }); }
   let sel = titleEl && titleEl.querySelector('.ss-sort');
   if (titleEl && !sel) {
     sel = document.createElement('select');
