@@ -5683,6 +5683,42 @@ function reconcileContactTodos(obj, acc) {
   origins.forEach((os, id) => { if (!todos.has(id)) os.forEach((o) => delete o.it.contactId); });
   // 기간 입고일: 합쳐지거나 지워진 결과를 기간의 모든 날짜 칸 복사본에 똑같이 적어 둠
   subOs.forEach((o) => o.copies.forEach((s) => { if (o.it.contactId) s.cid = o.it.contactId; else delete s.cid; }));
+  if (acc === '1') reconcileBillMakeTodos(obj, rm);
+}
+/* 졸린곰: 업체연락 할일 평일 하루 전에 "✍️ 현장 청구서만들기" 할일을 자동으로 (오늘 이후 업체연락만)
+   업체연락이 옮겨지면 같이 옮기고, 업체연락이 없어지면 같이 지움 (이미 체크한 청구서만들기는 그대로).
+   청구서만들기만 손으로 지운 경우엔 다시 만들지 않음 */
+function reconcileBillMakeTodos(obj, rm) {
+  const now = new Date(), today = keyOf(now.getFullYear(), now.getMonth(), now.getDate());
+  const contacts = new Map(), bills = new Map();
+  Object.keys(obj).forEach((k) => (obj[k] || []).forEach((it) => {
+    if (!it) return;
+    if (it.contactOf && it.contactId) contacts.set(it.contactId, { k, it });
+    else if (it.billMkOf) { if (bills.has(it.billMkOf)) rm(k, it); else bills.set(it.billMkOf, { k, it }); }
+  }));
+  bills.forEach(({ k, it }, cid) => {
+    if (contacts.has(cid)) return;
+    if (it.done) delete it.billMkOf; else rm(k, it); // 업체연락이 없어짐 → 같이 지움 (완료한 건 남김)
+  });
+  contacts.forEach(({ k: ck, it: c }, cid) => {
+    const target = workdaysBefore(ck, 1);
+    const site = contactSiteName(c.title).replace(/[_\s,]+[^_\s,]{0,3}동([,\s&]*[^_\s,]{0,3}동)*$/, '');
+    const b = bills.get(cid);
+    if (b) {
+      if (!b.it.done && b.k !== target) { rm(b.k, b.it); (obj[target] = obj[target] || []).push(b.it); }
+      if (!b.it.done && /청구서만들기\s*$/.test(b.it.title || '') && site) b.it.title = '✍️ ' + site + ' 청구서만들기';
+      return;
+    }
+    if (c.billMkMade || ck < today) return; // 손으로 지웠거나 지난 업체연락이면 만들지 않음
+    const list = (obj[target] = obj[target] || []);
+    list.push({
+      text: '', title: '✍️ ' + (site ? site + ' ' : '') + '청구서만들기', groupId: null, start: null, end: null,
+      color: c.color || '#8c2412', bgColor: c.bgColor || '#ffcfc7',
+      isTodo: true, done: false, billMkOf: cid,
+      order: list.reduce((mx, x) => Math.max(mx, (x && x.order) || 0), 0) + 1, createdAt: Date.now()
+    });
+    c.billMkMade = true;
+  });
 }
 function toggleContactPart(key, idx, part) {
   const it = memos[key] && memos[key][idx];
