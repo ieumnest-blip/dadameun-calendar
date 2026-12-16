@@ -911,7 +911,7 @@
   .talk-out { width: 100%; box-sizing: border-box; margin-top: 8px; border: 1px solid #e3d6a3; border-radius: 8px; padding: 7px; font-size: 13px; font-family: inherit; line-height: 1.5; background: #fff; resize: vertical; }
   .talk-copied { font-size: 12px; color: #1d7a3a; font-weight: 800; margin-top: 4px; min-height: 16px; }
   .site-links { margin-top: 10px; padding: 10px; border-radius: 12px; background: #f6f4ff; border: 1.5px solid #d6cff5; }
-  .site-links-head { display: flex; align-items: center; gap: 8px; font-weight: 800; color: #3b2a8f; margin-bottom: 6px; font-size: 14px; }
+  .site-links-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 800; color: #3b2a8f; margin-bottom: 6px; font-size: 14px; }
   .site-links-head span { flex: 1; min-width: 0; }
   .site-links-flash { flex: 0 0 auto; border: 0; border-radius: 999px; padding: 4px 10px; background: #ffe7c7; color: #a34d00; font-weight: 800; font-size: 12.5px; cursor: pointer; font-family: inherit; }
   .site-links-row { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; margin: 4px 0; cursor: pointer; padding-top: 4px; }
@@ -2490,6 +2490,7 @@
   .ss-board td.ss-board-name:hover { text-decoration: underline; text-underline-offset: 2px; }
   .ss-board td.work, .ss-board td.money { min-width: 112px; }
   .ss-board td.work .ss-money-seg, .ss-board td.money .ss-money-seg { display: flex; width: 100%; margin: 1px 0; justify-content: flex-start; }
+  .site-links-allcolor { margin-left: auto; border: 1px solid rgba(0,0,0,.12); border-radius: 8px; padding: 2px 8px; font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer; background: #fff; }
   .ss-board .ss-money-seg.now { outline: 2px dashed #e03131; outline-offset: 1px; font-weight: 700; }
   .ss-board .last { border-right: 3px double #9fb3c2; }
   .ss-board tbody tr:hover td { background: #f8fbfd; }
@@ -2508,7 +2509,12 @@
   .ss-money-seg.done { background: #f1f3f5; color: #868e96; }
   .ss-money-seg.insp { background: #fff5f5; border-color: #ffa8a8; color: #c92a2a; font-weight: 700; }
   .ss-money-seg.part { background: #fff4e6; border-color: #ffc078; color: #d9480f; }
-  .ss-money-edit { display: inline-flex; gap: 2px; align-items: center; }
+  .ss-money-edit { display: inline-flex; flex-direction: column; gap: 2px; align-items: stretch; }
+  .ss-money-edit-line { display: flex; gap: 2px; align-items: center; }
+  .ss-plan-lb { font-size: 11px; color: #1f4e79; white-space: nowrap; }
+  .ss-board td.money .ss-money-seg.unpaid { background: #fff4e6; border-color: #ffc078; color: #d9480f; } /* 청구했는데 입금 전 */
+  .ss-board td.money .ss-money-seg.before { border: 1px solid #d5e1ea; background: #fff; color: #1f4e79; font-weight: 400; } /* 청구 전 */
+  .ss-board td.money .ss-money-seg.late, .ss-money-seg.late { border-color: #ff8787; background: #fff5f5; color: #c92a2a; font-weight: 700; }
   .ss-money-edit .ss-pay-input { width: 76px; min-height: 22px; border: 1.5px solid #3d8fc0; border-radius: 5px; font-family: inherit; font-size: 12.5px; padding: 0 3px; text-align: center; box-sizing: border-box; }
   .ss-money-edit .ss-pay-input.bad { border-color: #e03131; background: #fff5f5; }
   .ss-money-edit .ss-bill-ck { flex: none; width: 22px; height: 22px; padding: 0; border: 1.5px solid #2f9e44; border-radius: 5px; background: #ebfbee; color: #2f9e44; font-weight: 900; font-size: 13px; line-height: 1; cursor: pointer; }
@@ -4603,12 +4609,15 @@ function showSiteBoard() {
         else {
           const billTxt = v.date ? md(v.date) : '청구✓';
           const billOnly = !!((loadSiteStatus()[x.name] || {})['bill' + n + 'BillOnly']);
-          if (!v.date && !lastPay && !v.payOk && billOnly) { sg.textContent = '청구✓ → 입금 전'; sg.classList.add('billed'); }
+          const planTxt = v.plan ? md(v.plan) + ' 예정' + (v.plan < tk ? ' 지남' : '') : '입금 전';
+          if (v.plan && v.plan < tk) sg.classList.add('late');
+          if (!v.date && !lastPay && !v.payOk && billOnly) { sg.textContent = '청구✓ → ' + planTxt; sg.classList.add('unpaid'); }
           else if (!v.date && !lastPay) { sg.textContent = '입금✓ 날짜 모름'; sg.classList.add('paid'); }
           else if (lastPay || v.payOk) { sg.textContent = billTxt + ' → ' + (lastPay ? md(lastPay) : '입금✓') + (part ? ' 일부' : ''); sg.classList.add(part ? 'part' : 'paid'); }
-          else { sg.textContent = billTxt + ' → 입금 전'; sg.classList.add('billed'); }
+          else { sg.textContent = billTxt + ' → ' + planTxt; sg.classList.add('unpaid'); }
+          if (lastPay || v.payOk || !billOnly && !v.date) sg.classList.remove('late');
         }
-        sg.title = '🧾' + n + ' ' + NAMES[n] + (v.date ? ' · 청구 ' + v.date : '') + (lastPay ? ' · 입금 ' + lastPay + (ps.length > 1 ? ' (입금 ' + ps.length + '번)' : '') : '') + '\n누르면 청구 날짜를 숫자로 쓰기 (예: 261210) · 🧾✓ 청구만(날짜 모름) · 💵✓ 입금 끝(날짜 모름) · – 필요 없음 · 지우고 엔터 = 달력대로';
+        sg.title = '🧾' + n + ' ' + NAMES[n] + (v.date ? ' · 청구 ' + v.date : '') + (v.plan ? ' · 입금 예정 ' + v.plan : '') + (lastPay ? ' · 입금 ' + lastPay + (ps.length > 1 ? ' (입금 ' + ps.length + '번)' : '') : '') + '\n누르면 청구 날짜를 숫자로 쓰기 (예: 261210) · 🧾✓ 청구만(날짜 모름) · 💵✓ 입금 끝(날짜 모름) · – 필요 없음 · 지우고 엔터 = 달력대로';
         sg.addEventListener('click', (e) => { e.stopPropagation(); editMoneySeg(sg, x.name, n, v); });
         td.appendChild(sg);
         tr.appendChild(td);
@@ -4626,33 +4635,49 @@ function showSiteBoard() {
 function editMoneySeg(sg, name, n, v) {
   const stage = 'bill' + n;
   const box2 = document.createElement('span'); box2.className = 'ss-money-edit';
-  const inp = document.createElement('input');
-  inp.type = 'text'; inp.inputMode = 'numeric'; inp.className = 'ss-pay-input'; inp.placeholder = '261210'; inp.maxLength = 8;
-  inp.value = v.date ? v.date.slice(2).replace(/-/g, '') : '';
+  const l1 = document.createElement('span'); l1.className = 'ss-money-edit-line';
+  const l2 = document.createElement('span'); l2.className = 'ss-money-edit-line';
+  const mk = (val, ph) => { const x = document.createElement('input'); x.type = 'text'; x.inputMode = 'numeric'; x.className = 'ss-pay-input'; x.placeholder = ph; x.maxLength = 8; x.value = val ? val.slice(2).replace(/-/g, '') : ''; return x; };
+  const inp = mk(v.date, '청구일');
+  const plan = mk((loadSiteStatus()[name] || {})['pay' + n + 'Plan'] || v.plan, '입금 예정일');
+  inp.title = '청구서 보낸 날짜 (예: 261210)';
+  plan.title = '입금 예정일 (예: 261231) · 지우면 없음';
   const cb = document.createElement('button'); cb.type = 'button'; cb.className = 'ss-bill-ck ss-wide-ck ss-billonly-ck'; cb.textContent = '🧾✓'; cb.title = '청구했음 (날짜 모름, 아직 입금 전)';
   const ck = document.createElement('button'); ck.type = 'button'; ck.className = 'ss-bill-ck ss-wide-ck'; ck.textContent = '💵✓'; ck.title = '입금 끝 (날짜 모름)';
   const na = document.createElement('button'); na.type = 'button'; na.className = 'ss-bill-ck ss-na-ck'; na.textContent = '–'; na.title = v.na ? '다시 필요함으로' : '이 현장은 이 청구 필요 없음';
-  box2.append(inp, cb, ck, na);
+  const lb = document.createElement('small'); lb.className = 'ss-plan-lb'; lb.textContent = '입금 예정';
+  l1.append(inp, cb, ck, na);
+  l2.append(lb, plan);
+  box2.append(l1, l2);
   sg.replaceWith(box2);
   inp.focus(); inp.select();
   let done = false;
   const save = (fn) => { done = true; const s2 = loadSiteStatus(); s2[name] = s2[name] || {}; fn(s2[name]); saveSiteStatus(s2); renderSiteStatus(); showSiteBoard(); };
-  [cb, ck, na].forEach((bb) => { bb.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); }); bb.addEventListener('mousedown', (ev) => ev.preventDefault()); });
-  cb.addEventListener('click', (ev) => { ev.stopPropagation(); if (!done) save((o) => { o[stage] = true; o[stage + 'BillOnly'] = true; delete o['pay' + n + 'Ok']; }); });
+  [cb, ck, na].forEach((bb) => { bb.tabIndex = -1; bb.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); }); bb.addEventListener('mousedown', (ev) => ev.preventDefault()); }); // Tab 은 청구일 → 예정일로
+  // 예정일 칸 값도 같이 저장
+  const planVal = () => { const t = plan.value.trim(); if (!t) return ''; const k = parseYmdNum(t); return k || null; };
+  const withPlan = (o) => { const p = planVal(); if (p) o['pay' + n + 'Plan'] = p; else if (p === '') delete o['pay' + n + 'Plan']; };
+  cb.addEventListener('click', (ev) => { ev.stopPropagation(); if (done) return; if (planVal() === null) { plan.classList.add('bad'); return; } save((o) => { o[stage] = true; o[stage + 'BillOnly'] = true; delete o['pay' + n + 'Ok']; withPlan(o); }); });
   ck.addEventListener('click', (ev) => { ev.stopPropagation(); if (!done) save((o) => { o[stage] = true; o['pay' + n + 'Ok'] = true; delete o[stage + 'BillOnly']; }); });
   na.addEventListener('click', (ev) => { ev.stopPropagation(); if (!done) save((o) => { if (v.na) delete o[stage]; else { o[stage] = 'na'; delete o[stage + 'Date']; } }); });
   const finish = (mode) => {
     if (done) return;
     if (mode === 'cancel') { done = true; showSiteBoard(); return; }
     const t = inp.value.trim();
-    if (!t) { save((o) => { if (o[stage] !== 'na') delete o[stage]; delete o[stage + 'Date']; delete o[stage + 'BillOnly']; delete o['pay' + n + 'Ok']; }); return; }
+    const p = planVal();
+    if (p === null) { plan.classList.add('bad'); plan.select(); return; }
+    if (!t) { save((o) => { if (o[stage] !== 'na' && !(o[stage] === true && o[stage + 'BillOnly'])) delete o[stage]; delete o[stage + 'Date']; withPlan(o); if (!p && !o[stage]) { delete o[stage + 'BillOnly']; delete o['pay' + n + 'Ok']; } }); return; }
     const k2 = parseYmdNum(t);
     if (!k2) { inp.classList.add('bad'); inp.select(); return; }
-    save((o) => { o[stage] = true; o[stage + 'Date'] = k2; });
+    if (k2 === v.date && v.auto) { save((o) => withPlan(o)); return; } // 달력 청구 날짜 그대로면 예정일만 저장 (달력대로 계속 따라감)
+    save((o) => { o[stage] = true; o[stage + 'Date'] = k2; withPlan(o); });
   };
-  inp.addEventListener('keydown', (ev) => { ev.stopPropagation(); if (ev.key === 'Enter' && !ev.isComposing) { ev.preventDefault(); finish('ok'); } else if (ev.key === 'Escape') finish('cancel'); });
-  inp.addEventListener('click', (ev) => ev.stopPropagation());
-  inp.addEventListener('blur', () => setTimeout(() => finish('ok'), 0));
+  [inp, plan].forEach((x) => {
+    x.addEventListener('keydown', (ev) => { ev.stopPropagation(); if (ev.key === 'Enter' && !ev.isComposing) { ev.preventDefault(); finish('ok'); } else if (ev.key === 'Escape') finish('cancel'); });
+    x.addEventListener('click', (ev) => ev.stopPropagation());
+  });
+  // 두 칸 밖으로 나갈 때만 저장 (청구일 → 예정일로 옮겨 갈 때는 그대로)
+  box2.addEventListener('focusout', (ev) => { if (ev.relatedTarget && box2.contains(ev.relatedTarget)) return; setTimeout(() => { if (!box2.contains(document.activeElement)) finish('ok'); }, 0); });
 }
 function renderSiteStatus() {
   const box = document.getElementById('siteStatusBox');
@@ -4717,6 +4742,9 @@ function renderSiteStatus() {
     if (!x) return;
     const a0 = (auto[x.name] = auto[x.name] || {});
     if (/^bill/.test(stage) && !it.followOf && (!a0[stage + 'Date'] || day < a0[stage + 'Date'])) a0[stage + 'Date'] = day; // 청구서 보낸 날짜
+    // 청구 일정에 "12/15입금예정" 처럼 써 두면 입금 예정일로
+    const planM = /^bill/.test(stage) && String(title + ' ' + (it.text || '')).match(/(\d{1,2})\s*\/\s*(\d{1,2})\s*입금\s*예정/);
+    if (planM) { let py = Number(day.slice(0, 4)); if (Number(planM[1]) < Number(day.slice(5, 7))) py++; const pk = keyOf(py, Number(planM[1]) - 1, Number(planM[2])); if (/^\d{4}-\d{2}-\d{2}$/.test(pk)) a0['pay' + stage.slice(4) + 'Plan'] = pk; }
     a0[stage] = true; // 시작일이 오늘이거나 지났으면 착공 (청구는 그날이 오늘이거나 지났으면)
     if (!/^bill/.test(stage) && endDay < todayK) a0[stage + 'End'] = true; // 끝나는 날이 지났으면 완료
   }));
@@ -4725,7 +4753,7 @@ function renderSiteStatus() {
     const m = st[name] && st[name][stage];
     const A = auto[name] || {}, S = st[name] || {};
     // 청구: 보낸 날짜(직접 넣은 날짜 > 달력 청구 일정 날짜), 입금: 입금 날짜(직접 > 달력 입금 일정)
-    const extra = /^bill/.test(stage) ? { date: S[stage + 'Date'] || (m !== false ? A[stage + 'Date'] : '') || '', pay: S['pay' + stage.slice(4) + 'Date'] || A['pay' + stage.slice(4) + 'Date'] || '', payManual: !!S['pay' + stage.slice(4) + 'Date'], payOk: !!S['pay' + stage.slice(4) + 'Ok'],
+    const extra = /^bill/.test(stage) ? { date: S[stage + 'Date'] || (m !== false ? A[stage + 'Date'] : '') || '', pay: S['pay' + stage.slice(4) + 'Date'] || A['pay' + stage.slice(4) + 'Date'] || '', payManual: !!S['pay' + stage.slice(4) + 'Date'], payOk: !!S['pay' + stage.slice(4) + 'Ok'], plan: S['pay' + stage.slice(4) + 'Plan'] || A['pay' + stage.slice(4) + 'Plan'] || '',
       part: ('pay' + stage.slice(4) + 'Part') in S ? !!S['pay' + stage.slice(4) + 'Part'] : (!S['pay' + stage.slice(4) + 'Date'] && !S['pay' + stage.slice(4) + 'Ok'] && !!A['pay' + stage.slice(4) + 'Part']) } : {};
     if (m === 'na') return { on: false, na: true, auto: false, ...extra }; // 이 현장은 이 단계가 필요 없음 (예: 청구 4번 없음)
     if (/^bill/.test(stage)) {
@@ -9202,6 +9230,30 @@ function buildMemoItemCard(key, idx, refreshFn) {
       const ht = document.createElement('span');
       ht.textContent = '🔗 같은 현장 일정 (' + siteName + ')';
       head.append(ht);
+      // 🎨 같은 현장 일정 색을 이 기간 일정 색으로 한 번에 (손으로 바꿔 둔 것도 다시 맞춤)
+      const allColor = document.createElement('button');
+      allColor.type = 'button';
+      allColor.className = 'site-links-allcolor';
+      allColor.textContent = '🎨 모두 이 색으로';
+      allColor.title = '아래 같은 현장 일정의 글자색·배경색을 이 일정 색으로 한 번에 바꾸기';
+      if (item.bgColor) allColor.style.background = item.bgColor;
+      if (item.color) allColor.style.color = item.color;
+      allColor.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const c = item.color || null, b = item.bgColor || null;
+        const setC = (it) => { if (c) it.color = c; else delete it.color; if (b) it.bgColor = b; else delete it.bgColor; };
+        const gids = new Set();
+        links.forEach((o) => {
+          const it = o.it;
+          if (it.groupId) { gids.add(it.groupId); return; }
+          setC(it);
+          delete it.siteKeep; delete it.siteOrig; delete it.siteAuto; // 앞으로도 기간 일정 색을 따라감
+          if (it.contactOf) it.contactAutoBg = b || it.contactAutoBg;
+        });
+        if (gids.size) Object.keys(memos).forEach((k) => (memos[k] || []).forEach((it) => { if (it && gids.has(it.groupId)) setC(it); }));
+        saveMemos(); renderCalendar(); refreshMemoPopup(key, idx);
+      });
+      head.append(allColor);
       // 일정을 누르면 창을 닫고 달력에서 그 일정부터 같은 현장 일정들을 반짝
       const flashFrom = (it) => {
         document.getElementById('itemBg').classList.remove('show');
