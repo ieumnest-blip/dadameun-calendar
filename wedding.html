@@ -149,7 +149,7 @@ section h2{font-size:26px;margin:8px 0 6px}
 .cr.cs.none .bx b{color:var(--sub);font-weight:400}
 </style>
 <h2>업체 비교</h2>
-<div id="csub" class="chips"><button data-c="cmpP" aria-selected="true">금액 비교표</button><button data-c="cmpH" aria-selected="false">웨딩홀 상세</button><button data-c="cmpC" aria-selected="false">계약 사례</button><button data-c="cmpK" aria-selected="false">OK웨딩 가격표</button></div>
+<div id="csub" class="chips"><button data-c="cmpP" aria-selected="true">금액 비교표</button><button data-c="cmpH" aria-selected="false">웨딩홀 상세</button><button data-c="cmpC" aria-selected="false">계약 사례</button><button data-c="cmpK" aria-selected="false">OK웨딩 가격표</button><button data-c="cmpL" aria-selected="false">홀 확인 리스트</button></div>
 <div id="cmpP"><p class="note">카페 계약서·후기에 나온 업체별 금액이에요. 회색 줄은 평균 같은 참고값이에요.</p><div id="cmpgrid"></div></div>
 <div id="cmpH" hidden>
 <style>
@@ -177,6 +177,33 @@ section h2{font-size:26px;margin:8px 0 6px}
 
 <p class="note">카페에 올라온 계약서 사례예요. 손글씨라 일부 금액은 확인이 필요해요.</p>
 <table class="stack"><thead><tr><th>업체</th><th>구성</th><th>총액</th><th>별도·주의</th></tr></thead><tbody id="cmprows"></tbody></table>
+</div>
+<div id="cmpL" hidden>
+<style>
+.hl-f{display:flex;gap:6px;overflow-x:auto;margin:6px -16px;padding:2px 16px;scrollbar-width:none}
+.hl-f button{flex:none}
+.hl-f b{flex:none;font-size:13px;color:var(--sub);align-self:center;min-width:4.2em}
+.hl-f button{font:14px "Poor Story";border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:6px 11px;border-radius:16px;min-height:36px;cursor:pointer}
+.hl-f button[aria-selected=true]{background:var(--soft);border-color:var(--rose);color:var(--rose);font-weight:700}
+.hl-g{margin:16px 0 4px;font-size:16px;color:var(--rose)}
+.hl{border:1px solid var(--line);border-radius:14px;margin:8px 0;overflow:hidden}
+.hl summary{list-style:none;cursor:pointer;padding:11px 14px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.hl summary::-webkit-details-marker{display:none}
+.hl summary .nm{font-weight:700;font-size:16px}
+.hl summary .tg{font-size:12.5px;color:var(--sub);border:1px solid var(--line);border-radius:10px;padding:1px 7px}
+.hl summary .tg.n{color:var(--rose);border-color:var(--rose)}
+.hl summary .mk{margin-left:auto;font-size:13px;color:var(--ok)}
+.hl .bd{padding:0 14px 12px}
+.hl textarea{min-height:90px}
+.hl .rw{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.hl .rw .sv{font-size:12.5px;color:var(--sub)}
+.hl.done summary .nm::after{content:" ✓";color:var(--ok)}
+</style>
+<p class="note">노션 '웨딩홀 안내'에 정리된 대구·경북 웨딩홀이에요. 지역과 최소 보증인원으로 골라 보고, 홀을 확인한 뒤 메모를 적고 저장하세요. 이름·인원은 사진에서 옮겨 적은 거라 확인이 필요할 수 있어요.</p>
+<div class="hl-f" id="hlA"></div>
+<div class="hl-f" id="hlN"></div>
+<div class="hl-f" id="hlE"></div>
+<div id="hllist"></div>
 </div>
 <div id="cmpK" hidden>
 <p class="note">상담 자료 사진이라 일부 이름·금액은 확인이 필요해요 (부가세 포함)</p>
@@ -482,7 +509,29 @@ const row={n:`💬 ${esc(x.v||"이름 없음")}<em>${esc(pn)} 플래너 상담${
 if(etc.r.length)G.push(etc);
 $("cmpgrid").innerHTML=G.map(g=>{const rs=g.r.slice().sort((x,y)=>(x.a||1e9)-(y.a||1e9));const mx=Math.max(1,...rs.map(r=>r.a||0));return`<div class="cg"><h3>${g.h}</h3>${rs.map(r=>`<div class="cr${r.ref?" ref":""}${r.cs?" cs":""}${r.cs&&!r.a?" none":""}"><div class="nm">${r.n}</div><div class="bx"><i style="width:${r.a?Math.max(4,r.a/mx*50):0}%"></i><b>${r.lab||(r.a?r.a.toLocaleString()+"만":"견적 전")}</b></div>${r.note?`<small>${r.note}</small>`:""}</div>`).join("")}</div>`}).join("");
 }
-$("csub").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;document.querySelectorAll("#csub button").forEach(x=>x.setAttribute("aria-selected",x===b));["cmpP","cmpH","cmpC","cmpK"].forEach(id=>$(id).hidden=id!==b.dataset.c)});
+$("csub").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;document.querySelectorAll("#csub button").forEach(x=>x.setAttribute("aria-selected",x===b));["cmpP","cmpH","cmpC","cmpK","cmpL"].forEach(id=>$(id).hidden=id!==b.dataset.c)});
+
+/* ===== 홀 확인 리스트: 지역·최소 보증인원으로 골라 보기 + 홀마다 메모 (저장 단추) ===== */
+const HALLS=[["수성구","아틀리에 르블루",10],["수성구","뉴욕뉴욕웨딩",100],["수성구","이현정 한옥웨딩",100],["수성구","엔하우스",100],["수성구","수성호텔",120,"야외홀"],["수성구","라온제나호텔",150],["수성구","보스코",150],["수성구","스티디움 컨벤션웨딩",150],["수성구","그랜드호텔",200],["수성구","퓨웨딩홀",200],["수성구","마리드메이 (구 오월의신부)",200],["수성구","아리아나호텔",200],["수성구","만촌인터불고호텔",220],
+["동구","스카이나인스",50],["동구","아델라",50],["동구","메리어트호텔",80],["동구","디아벨리",100,"야외 단독"],["동구","수수밀스",100,"야외 단독"],["동구","꽃을마음",100,"야외 단독"],["동구","MH컨벤션",150],["동구","칼라디움",150],["동구","M스타하우스",180],["동구","퀸벨호텔",200],["동구","노비아갈라 동촌점",220],
+["북구","라온웨딩 (구 강북컨벤션)",150],["북구","메르디앙",150],["북구","중앙컨벤션",150],["북구","노비아갈라 전자관점",200],["북구","엑스코M컨벤션",200],["북구","엘리스 웨딩홀",200],["북구","어반룸 (트레마리스)",230],["북구","인터불고 엑스코호텔",250],
+["달서구","아틀리에 수목원 더원웨딩",150],["달서구","AW호텔",150],["달서구","웨딩비엔나",150],["달서구","라테라스",200,"야외홀"],["달서구","파라다이스 컨벤션",220],
+["중구","반월정",50],["경산","더아트리움",200],["경산","로터스101",200],
+["경북","안동 두리원웨딩",100],["경북","J컨벤션웨딩",150],["경북","구미 금오산호텔",150],["경북","토미스웨어가든",150],["경북","구미 BW웨딩",200],["경북","라뷔컨벤션웨딩",200],["경북","아르떼 웨딩",200]];
+const HL_AREAS=["전체","수성구","동구","북구","달서구","중구","경산","경북"];
+const HL_NS=[["전체",()=>true],["100명 미만",n=>n<100],["100~150명",n=>n>=100&&n<=150],["200명 이상",n=>n>150]];
+const HL_ETC=[["전체",()=>true],["야외 예식",h=>!!h[3]],["메모 있는 곳",(h,m)=>!!(m&&m.t)],["확인한 곳",(h,m)=>!!(m&&m.ok)],["아직 안 본 곳",(h,m)=>!(m&&m.ok)]];
+let hlA="전체",hlN="전체",hlE="전체",hlM={};try{hlM=JSON.parse(LSg("wd-hallchk")||"{}")||{}}catch(e){hlM={}}
+const hlChips=(id,arr,cur,key)=>{$(id).innerHTML=`<b>${key}</b>`+arr.map(a=>{const v=Array.isArray(a)?a[0]:a;return`<button type="button" data-v="${esc(v)}" aria-selected="${v===cur}">${esc(v)}</button>`}).join("")};
+const drawHL=()=>{hlChips("hlA",HL_AREAS,hlA,"지역");hlChips("hlN",HL_NS,hlN,"보증인원");hlChips("hlE",HL_ETC,hlE,"보기");
+const nf=(HL_NS.find(x=>x[0]===hlN)||HL_NS[0])[1],ef=(HL_ETC.find(x=>x[0]===hlE)||HL_ETC[0])[1];
+const L=HALLS.filter(h=>(hlA==="전체"||h[0]===hlA)&&nf(h[2])&&ef(h,hlM[h[1]]));
+const areas=HL_AREAS.slice(1).filter(a=>L.some(h=>h[0]===a));
+$("hllist").innerHTML=L.length?areas.map(a=>`<h3 class="hl-g">${esc(a)} <span class="note" style="font-size:13px">${L.filter(h=>h[0]===a).length}곳</span></h3>`+L.filter(h=>h[0]===a).sort((x,y)=>x[2]-y[2]).map(h=>{const m=hlM[h[1]]||{};return`<details class="hl${m.ok?" done":""}" data-h="${esc(h[1])}"><summary><span class="nm">${esc(h[1])}</span><span class="tg n">최소 ${h[2]}명</span>${h[3]?`<span class="tg">🌿 ${esc(h[3])}</span>`:""}<span class="mk">${m.t?"📝 메모":""}</span></summary><div class="bd"><label style="display:flex;gap:6px;align-items:center;font-size:14px;margin:4px 0 8px"><input type="checkbox" data-ok ${m.ok?"checked":""} style="width:20px;height:20px"> 홀 확인함 (투어·상담 다녀옴)</label><textarea data-memo placeholder="확인한 뒤 메모 (식대, 대관료, 분위기, 주차, 좋았던 점·아쉬운 점)">${esc(m.t||"")}</textarea><div class="rw"><button type="button" class="btn fill" data-save>저장</button><span class="sv">${m.at?"저장함 · "+esc(m.at):"아직 저장 안 함"}</span><a class="btn" href="https://search.naver.com/search.naver?query=${encodeURIComponent("대구 "+h[1].replace(/\s*\(.*\)/,"")+" 웨딩홀")}" target="_blank" rel="noopener">검색</a></div></div></details>`}).join("")).join(""):`<div class="empty">조건에 맞는 홀이 없어요.</div>`};
+["hlA","hlN","hlE"].forEach(id=>$(id).addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(id==="hlA")hlA=b.dataset.v;else if(id==="hlN")hlN=b.dataset.v;else hlE=b.dataset.v;drawHL()}));
+$("hllist").addEventListener("click",e=>{const b=e.target.closest("[data-save]");if(!b)return;const d=b.closest(".hl");const n=d.dataset.h;const t=d.querySelector("[data-memo]").value.trim();const ok=d.querySelector("[data-ok]").checked;const now=new Date();const at=(now.getMonth()+1)+"/"+now.getDate()+" "+String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0");
+if(!t&&!ok)delete hlM[n];else hlM[n]={t,ok,at};try{LSs("wd-hallchk",JSON.stringify(hlM))}catch(x){}d.querySelector(".sv").textContent=hlM[n]?"저장함 · "+at:"지웠어요";d.classList.toggle("done",!!ok);d.querySelector(".mk").textContent=t?"📝 메모":"";msg("저장했어요")});
+try{drawHL()}catch(e){console.error(e)}
 
 const HF=[["n","홀 이름","t",1],["hall","홀·층","t"],["time","예식 시간","t"],["rent","대관료 (만 원)","n"],["meal","식대 대인 (원)","n"],["kid","식대 소인 (원)","n"],["min","보증 인원 (명)","n"],["drink","음료·주류","t"],["helper","예식 도우미 (만 원)","n"],["flower","꽃장식 (만 원)","n"],["etc","기타 추가금 (만 원)","n"],["etcn","기타 추가금 내용","t",1],["incl","포함·서비스","t",1],["dep","계약금 (만 원)","n"],["cancel","취소·위약 규정","t",1],["park","주차","t"],["memo","메모","t",1]];
 const HDEF=[{n:"AW호텔 앨리스홀",hall:"8층",time:"토 12시",rent:"100",meal:"49000",kid:"30000",min:"200",drink:"포함",helper:"40",flower:"0",etc:"",etcn:"",incl:"플라워샤워 무료, 꽃 포함",dep:"30",cancel:"계약 후 2주 안에 취소하면 계약금 전액 환불",park:"",memo:"카페 계약서·후기 (2026년)"},{n:"인터불고 만촌",hall:"",time:"",rent:"",meal:"",kid:"",min:"",drink:"",helper:"",flower:"",etc:"",etcn:"",incl:"",dep:"",cancel:"",park:"넓음 (호텔 주차장 같이 사용)",memo:"대구 인기 호텔 예식. 호텔이라 대관료가 다른 곳의 두 배 정도라는 블로그 후기. 투어 후 금액 입력"},{n:"수성호텔",hall:"피오니홀",time:"",rent:"",meal:"",kid:"",min:"",drink:"",helper:"",flower:"",etc:"",etcn:"",incl:"",dep:"",cancel:"",park:"",memo:"피오니홀은 밝고 화사해 인기, 상담 잡는 데 한 달 대기. 블레스홀은 어둡고 층고가 낮다는 후기. 투어 후 금액 입력"}];
