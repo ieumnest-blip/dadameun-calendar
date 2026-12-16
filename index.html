@@ -2465,6 +2465,7 @@
   .ss-pop-bg.show { display: flex; }
   .ss-pop { width: min(420px, 92vw); max-height: 78vh; display: flex; flex-direction: column; background: #fff; border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.25); overflow: hidden; }
   .ss-pop-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px 8px; font-weight: 700; font-size: 16px; color: #1f4e79; border-bottom: 1px solid #e3edf5; }
+  .ss-pop-drag { cursor: move; user-select: none; touch-action: none; }
   .ss-pop-x { border: none; background: none; font-size: 16px; color: #888; cursor: pointer; }
   .ss-pop-body { overflow-y: auto; padding: 8px 12px 14px; }
   .ss-pop-site { margin-top: 8px; }
@@ -4275,12 +4276,15 @@ function siteStageOf(title) {
     w.style.top = r.top + 'px';
     w.style.minWidth = r.width + 'px';
     w.style.height = r.height + 'px';
+    // 표(✕ 열)까지만 딱 맞게 넓힘 (제목 줄 정렬 상자 때문에 더 넓어지지 않게)
+    w.style.setProperty('width', Math.ceil(r.width + (box.scrollWidth - box.clientWidth) + 2) + 'px', 'important');
     w.classList.add('ss-wide');
   };
   const close = () => {
     if (!w.classList.contains('ss-wide')) return;
     w.classList.remove('ss-wide');
     ['left', 'top', 'minWidth', 'height'].forEach((k) => { w.style[k] = ''; });
+    w.style.removeProperty('width');
     if (ph) { ph.remove(); ph = null; }
   };
   w.addEventListener('mouseenter', open);
@@ -4319,7 +4323,7 @@ function showSiteListPop(title, entries, billKey, siteList) {
   let bg = document.getElementById('ssPopBg');
   if (!bg) {
     bg = document.createElement('div'); bg.id = 'ssPopBg'; bg.className = 'ss-pop-bg';
-    bg.addEventListener('click', (e) => { if (e.target === bg) bg.classList.remove('show'); });
+    bg.addEventListener('click', (e) => { if (e.target === bg && !openSsPop._dragJust) closeSsPop(); });
     document.body.appendChild(bg);
   }
   bg.innerHTML = '';
@@ -4476,12 +4480,12 @@ function ssPopRow(x) {
   r.appendChild(gn);
   return r;
 }
-function closeSsPop() { const bg = document.getElementById('ssPopBg'); if (bg) bg.classList.remove('show'); renderSiteStatus._moneyOpen = false; }
+function closeSsPop() { const bg = document.getElementById('ssPopBg'); if (bg) bg.classList.remove('show'); renderSiteStatus._moneyOpen = false; openSsPop._off = null; }
 function openSsPop(title, fill, wide) {
   let bg = document.getElementById('ssPopBg');
   if (!bg) {
     bg = document.createElement('div'); bg.id = 'ssPopBg'; bg.className = 'ss-pop-bg';
-    bg.addEventListener('click', (e) => { if (e.target === bg) closeSsPop(); });
+    bg.addEventListener('click', (e) => { if (e.target === bg && !openSsPop._dragJust) closeSsPop(); });
     document.body.appendChild(bg);
   }
   const keepScroll = bg.classList.contains('show') && bg.querySelector('.ss-pop-body') ? bg.querySelector('.ss-pop-body').scrollTop : 0;
@@ -4492,6 +4496,30 @@ function openSsPop(title, fill, wide) {
   const xb = document.createElement('button'); xb.type = 'button'; xb.className = 'ss-pop-x'; xb.textContent = '✕';
   xb.addEventListener('click', closeSsPop);
   h.append(ht, xb); box.appendChild(h);
+  // 제목 줄을 끌어서 창 옮기기 (닫을 때까지 그 자리 기억, 두 번 누르면 가운데로)
+  const off = openSsPop._off || (openSsPop._off = { x: 0, y: 0 });
+  const place = () => { box.style.transform = 'translate(' + off.x + 'px,' + off.y + 'px)'; };
+  place();
+  h.classList.add('ss-pop-drag');
+  h.title = '끌어서 창 옮기기 (두 번 누르면 가운데로)';
+  let dr = null;
+  h.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('.ss-pop-x') || e.button > 0) return;
+    dr = { sx: e.clientX, sy: e.clientY, ox: off.x, oy: off.y };
+    try { h.setPointerCapture(e.pointerId); } catch (er) { /* 무시 */ }
+    e.preventDefault();
+  });
+  h.addEventListener('pointermove', (e) => {
+    if (!dr) return;
+    off.x = dr.ox + e.clientX - dr.sx;
+    off.y = dr.oy + e.clientY - dr.sy;
+    place();
+    if (Math.abs(e.clientX - dr.sx) + Math.abs(e.clientY - dr.sy) > 3) dr.moved = true;
+  });
+  const endDr = () => { if (dr && dr.moved) { openSsPop._dragJust = true; setTimeout(() => { openSsPop._dragJust = false; }, 50); } dr = null; };
+  h.addEventListener('pointerup', endDr);
+  h.addEventListener('pointercancel', endDr);
+  h.addEventListener('dblclick', (e) => { if (e.target.closest('.ss-pop-x')) return; off.x = 0; off.y = 0; place(); });
   const body = document.createElement('div'); body.className = 'ss-pop-body';
   fill(body);
   box.appendChild(body);
