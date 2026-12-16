@@ -2474,6 +2474,20 @@
   .ss-pop-row.today { border-color: #4dabf7; background: #e7f5ff; }
   .ss-pop-row.empty { cursor: default; color: #999; border-style: dashed; }
   .ss-pop.wide { width: min(640px, 94vw); }
+  .ss-pop.board { width: min(1180px, 97vw); max-height: 86vh; }
+  .ss-board-wrap { overflow-x: auto; }
+  .ss-board { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; table-layout: auto; font-size: 12.5px; user-select: text; }
+  .ss-board td, .ss-board th { height: auto !important; font-size: 12.5px !important; border-radius: 0; cursor: default; text-align: left; }
+  .ss-board .ss-money-seg { font-size: 12px; }
+  .ss-board th { position: sticky; top: 0; z-index: 2; background: #f1f7fc; color: #33546b; font-weight: 700; padding: 6px 6px; text-align: left; white-space: nowrap; border-bottom: 1.5px solid #c7d6de; }
+  .ss-board td { padding: 5px 6px; border-bottom: 1px solid #edf2f6; vertical-align: top; }
+  .ss-board td.name, .ss-board th.name { position: sticky; left: 0; z-index: 1; background: #fff; font-weight: 800; white-space: nowrap; min-width: 92px; }
+  .ss-board th.name { z-index: 3; background: #f1f7fc; }
+  .ss-board td.work, .ss-board td.money { min-width: 112px; }
+  .ss-board td.work .ss-money-seg, .ss-board td.money .ss-money-seg { display: flex; width: 100%; margin: 1px 0; justify-content: flex-start; }
+  .ss-board .last { border-right: 3px double #9fb3c2; }
+  .ss-board tbody tr:hover td { background: #f8fbfd; }
+  .ss-board tbody tr:hover td.name { background: #f8fbfd; }
   #siteStatusWrap .ss-money-btn { flex: none; margin-left: 6px; border: 1px solid #c7d6de; border-radius: 6px; background: #fff; font-size: 15px; line-height: 1; padding: 2px 5px; cursor: pointer; }
   #siteStatusWrap .ss-money-btn:hover { background: #fff9db; }
   .ss-money-legend { font-size: 11.5px; color: #789; margin: 2px 2px 6px; }
@@ -2492,6 +2506,8 @@
   .ss-money-edit .ss-pay-input { width: 76px; min-height: 22px; border: 1.5px solid #3d8fc0; border-radius: 5px; font-family: inherit; font-size: 12.5px; padding: 0 3px; text-align: center; box-sizing: border-box; }
   .ss-money-edit .ss-pay-input.bad { border-color: #e03131; background: #fff5f5; }
   .ss-money-edit .ss-bill-ck { flex: none; width: 22px; height: 22px; padding: 0; border: 1.5px solid #2f9e44; border-radius: 5px; background: #ebfbee; color: #2f9e44; font-weight: 900; font-size: 13px; line-height: 1; cursor: pointer; }
+  .ss-money-edit .ss-bill-ck.ss-wide-ck { width: auto; padding: 0 3px; font-size: 12px; }
+  .ss-money-edit .ss-bill-ck.ss-billonly-ck { border-color: #3d8fc0; background: #e7f5ff; color: #1f4e79; }
   .ss-money-edit .ss-bill-ck.ss-na-ck { border-color: #adb5bd; background: #f1f3f5; color: #868e96; }
   .ss-pop-site-name { flex: none; min-width: 74px; font-weight: 800; color: #33546b; }
   .ss-pop-row.empty .ss-pop-site-name { opacity: .8; }
@@ -4457,7 +4473,7 @@ function openSsPop(title, fill, wide) {
   }
   const keepScroll = bg.classList.contains('show') && bg.querySelector('.ss-pop-body') ? bg.querySelector('.ss-pop-body').scrollTop : 0;
   bg.innerHTML = '';
-  const box = document.createElement('div'); box.className = 'ss-pop' + (wide ? ' wide' : '');
+  const box = document.createElement('div'); box.className = 'ss-pop' + (wide === 'board' ? ' board' : wide ? ' wide' : '');
   const h = document.createElement('div'); h.className = 'ss-pop-head';
   const ht = document.createElement('span'); ht.textContent = title;
   const xb = document.createElement('button'); xb.type = 'button'; xb.className = 'ss-pop-x'; xb.textContent = '✕';
@@ -4472,46 +4488,88 @@ function openSsPop(title, fill, wide) {
 }
 /* 💰 청구·입금 현황: 현장마다 한 줄, 🧾1~4 각각 "청구일 → 입금일"
    칸을 누르면 청구 날짜를 숫자로 쓰기 / ✓ 날짜 없이 청구 / – 이 현장은 이 청구 없음 */
-function showMoneyPop() {
+/* 현장별 공사·청구 한 표: 현장 | 🔩 구조물 | 🎛️ 전기 | ⚡ 사용전 검사 ‖ 1 계약금 | 2 중도금 | 3 중도금 | 4 잔금
+   공사 칸을 누르면 그 날짜로, 돈 칸을 누르면 청구 날짜 쓰기 · 🧾✓ · 💵✓ · – */
+function showMoneyPop() { showSiteBoard(); }
+function showSiteBoard() {
   const M = renderSiteStatus._money;
   if (!M) return;
   renderSiteStatus._moneyOpen = true;
+  const now = new Date(), tk = keyOf(now.getFullYear(), now.getMonth(), now.getDate());
   const md = (k) => Number(k.slice(5, 7)) + '/' + Number(k.slice(8, 10));
   const NAMES = { 1: '계약금', 2: '중도금', 3: '중도금', 4: '잔금' };
   let hid = [];
   try { hid = JSON.parse(localStorage.getItem('yearlyCalendarSiteColHidden_acc1') || '[]') || []; } catch (e) { hid = []; }
   const stages = [1, 2, 3, 4].filter((n) => !hid.includes('bill' + n));
-  openSsPop('💰 청구·입금 현황', (body) => {
-    const legend = document.createElement('div'); legend.className = 'ss-money-legend';
-    legend.textContent = stages.map((n) => n + ' ' + NAMES[n]).join(' · ') + '  ·  칸을 누르면 청구 날짜 쓰기';
-    body.appendChild(legend);
+  const state = (a, b) => (b < tk ? '끝' : a > tk ? '예정' : '진행 중');
+  const chip = (label, cls, go, title) => {
+    const c = document.createElement('button'); c.type = 'button'; c.className = 'ss-money-seg ' + cls; c.textContent = label;
+    if (go) { c.title = (title ? title + '\n' : '') + '누르면 ' + go + ' 로 이동'; c.addEventListener('click', (e) => { e.stopPropagation(); closeSsPop(); selectDate(go); }); }
+    else c.style.cursor = 'default';
+    return c;
+  };
+  openSsPop('🏗️ 현장별 공사 · 💰 청구·입금', (body) => {
+    const wrap = document.createElement('div'); wrap.className = 'ss-board-wrap';
+    const tb = document.createElement('table'); tb.className = 'ss-board';
+    const hr = document.createElement('tr');
+    const heads = [['현장', 'name'], ['🔩 구조물', 'work'], ['🎛️ 전기', 'work'], ['⚡ 사용전 검사', 'work last'], ...stages.map((n) => [n + ' ' + NAMES[n], 'money b' + n])];
+    heads.forEach(([t, cls], hi) => {
+      const th = document.createElement('th'); th.className = cls;
+      if (hi > 3) { const b = document.createElement('b'); b.textContent = t.split(' ')[0]; b.style.color = rangeNumColor(Number(t[0])); th.append(b, ' ' + t.split(' ')[1]); }
+      else th.textContent = t;
+      hr.appendChild(th);
+    });
+    const thead = document.createElement('thead'); thead.appendChild(hr); tb.appendChild(thead);
+    const tbody = document.createElement('tbody');
     M.list.filter((x) => !x.hidden).forEach((x) => {
-      const r = ssPopRow(x); r.classList.add('ss-money-row');
-      const segs = document.createElement('span'); segs.className = 'ss-money-segs';
+      const tr = document.createElement('tr');
+      const tn = document.createElement('td'); tn.className = 'name';
+      tn.textContent = (x.num ? x.num + ' ' : '') + x.name;
+      if (x.num) tn.style.color = rangeNumColor(x.num);
+      tr.appendChild(tn);
+      ['str', 'elec'].forEach((stg) => {
+        const td = document.createElement('td'); td.className = 'work';
+        const ws = (M.workLog || []).filter((w) => w.site === x.name && w.stage === stg).sort((a, b) => (a.start < b.start ? -1 : 1));
+        if (!ws.length) td.appendChild(chip('–', 'na', null));
+        ws.forEach((w) => { const t = state(w.start, w.end); td.appendChild(chip((w.start === w.end ? md(w.start) : md(w.start) + '~' + md(w.end)) + ' ' + t, t === '끝' ? 'done' : t === '예정' ? 'billed' : 'part', w.start, w.title)); });
+        tr.appendChild(td);
+      });
+      const ti = document.createElement('td'); ti.className = 'work last';
+      const ins = (M.inspLog || []).filter((p) => p.site === x.name).sort((a, b) => (a.k < b.k ? -1 : 1));
+      if (!ins.length) ti.appendChild(chip('–', 'na', null));
+      ins.forEach((p) => ti.appendChild(chip(md(p.k) + (p.k < tk ? ' 끝' : p.k === tk ? ' 오늘' : ''), p.k < tk ? 'done' : 'insp', p.k, p.it.title)));
+      tr.appendChild(ti);
       stages.forEach((n) => {
+        const td = document.createElement('td'); td.className = 'money';
         const v = M.valOf(x.name, 'bill' + n);
         const ps = M.payLog.filter((p) => p.site === x.name && p.n === String(n)).sort((a, b) => (a.k < b.k ? -1 : 1));
         const lastPay = ps.length ? ps[ps.length - 1].k : v.pay;
         const part = ps.length ? /나머지|일부|잔액|부분|미입금/.test((ps[ps.length - 1].it.title || '') + ' ' + (ps[ps.length - 1].it.text || '')) : v.part;
         const sg = document.createElement('button'); sg.type = 'button'; sg.className = 'ss-money-seg';
-        const num = document.createElement('b'); num.textContent = n; num.style.color = rangeNumColor(n);
-        const tx = document.createElement('span');
-        if (v.na) { sg.classList.add('na'); tx.textContent = '필요 없음'; }
-        else if (!v.on) { sg.classList.add('before'); tx.textContent = '청구 전'; }
+        if (v.na) { sg.classList.add('na'); sg.textContent = '필요 없음'; }
+        else if (!v.on) { sg.classList.add('before'); sg.textContent = '청구 전'; }
         else {
           const billTxt = v.date ? md(v.date) : '청구✓';
-          if (lastPay || v.payOk) { tx.textContent = billTxt + ' → ' + (lastPay ? md(lastPay) : '입금✓') + (part ? ' 일부' : ''); sg.classList.add(part ? 'part' : 'paid'); }
-          else { tx.textContent = billTxt + ' → 입금 전'; sg.classList.add('billed'); }
+          const billOnly = !!((loadSiteStatus()[x.name] || {})['bill' + n + 'BillOnly']);
+          if (!v.date && !lastPay && !v.payOk && billOnly) { sg.textContent = '청구✓ → 입금 전'; sg.classList.add('billed'); }
+          else if (!v.date && !lastPay) { sg.textContent = '입금✓ 날짜 모름'; sg.classList.add('paid'); }
+          else if (lastPay || v.payOk) { sg.textContent = billTxt + ' → ' + (lastPay ? md(lastPay) : '입금✓') + (part ? ' 일부' : ''); sg.classList.add(part ? 'part' : 'paid'); }
+          else { sg.textContent = billTxt + ' → 입금 전'; sg.classList.add('billed'); }
         }
-        sg.append(num, tx);
-        sg.title = '🧾' + n + ' ' + NAMES[n] + (v.date ? ' · 청구 ' + v.date : '') + (lastPay ? ' · 입금 ' + lastPay + (ps.length > 1 ? ' (입금 ' + ps.length + '번)' : '') : '') + '\n누르면 청구 날짜를 숫자로 쓰기 (예: 261210) · ✓ 날짜 없이 청구 · – 필요 없음 · 지우고 엔터 = 달력대로';
+        sg.title = '🧾' + n + ' ' + NAMES[n] + (v.date ? ' · 청구 ' + v.date : '') + (lastPay ? ' · 입금 ' + lastPay + (ps.length > 1 ? ' (입금 ' + ps.length + '번)' : '') : '') + '\n누르면 청구 날짜를 숫자로 쓰기 (예: 261210) · 🧾✓ 청구만(날짜 모름) · 💵✓ 입금 끝(날짜 모름) · – 필요 없음 · 지우고 엔터 = 달력대로';
         sg.addEventListener('click', (e) => { e.stopPropagation(); editMoneySeg(sg, x.name, n, v); });
-        segs.appendChild(sg);
+        td.appendChild(sg);
+        tr.appendChild(td);
       });
-      r.appendChild(segs);
-      body.appendChild(r);
+      tbody.appendChild(tr);
     });
-  }, true);
+    tb.appendChild(tbody);
+    wrap.appendChild(tb);
+    body.appendChild(wrap);
+    const legend = document.createElement('div'); legend.className = 'ss-money-legend';
+    legend.textContent = '공사 칸: 누르면 그 날짜로 · 청구 칸: 누르면 청구 날짜 쓰기 (🧾✓ 청구만 · 💵✓ 입금 끝 · – 필요 없음)';
+    body.appendChild(legend);
+  }, 'board');
 }
 function editMoneySeg(sg, name, n, v) {
   const stage = 'bill' + n;
@@ -4519,21 +4577,23 @@ function editMoneySeg(sg, name, n, v) {
   const inp = document.createElement('input');
   inp.type = 'text'; inp.inputMode = 'numeric'; inp.className = 'ss-pay-input'; inp.placeholder = '261210'; inp.maxLength = 8;
   inp.value = v.date ? v.date.slice(2).replace(/-/g, '') : '';
-  const ck = document.createElement('button'); ck.type = 'button'; ck.className = 'ss-bill-ck'; ck.textContent = '✓'; ck.title = '날짜 없이 청구했다고 체크';
+  const cb = document.createElement('button'); cb.type = 'button'; cb.className = 'ss-bill-ck ss-wide-ck ss-billonly-ck'; cb.textContent = '🧾✓'; cb.title = '청구했음 (날짜 모름, 아직 입금 전)';
+  const ck = document.createElement('button'); ck.type = 'button'; ck.className = 'ss-bill-ck ss-wide-ck'; ck.textContent = '💵✓'; ck.title = '입금 끝 (날짜 모름)';
   const na = document.createElement('button'); na.type = 'button'; na.className = 'ss-bill-ck ss-na-ck'; na.textContent = '–'; na.title = v.na ? '다시 필요함으로' : '이 현장은 이 청구 필요 없음';
-  box2.append(inp, ck, na);
+  box2.append(inp, cb, ck, na);
   sg.replaceWith(box2);
   inp.focus(); inp.select();
   let done = false;
-  const save = (fn) => { done = true; const s2 = loadSiteStatus(); s2[name] = s2[name] || {}; fn(s2[name]); saveSiteStatus(s2); renderSiteStatus(); showMoneyPop(); };
-  [ck, na].forEach((bb) => { bb.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); }); bb.addEventListener('mousedown', (ev) => ev.preventDefault()); });
-  ck.addEventListener('click', (ev) => { ev.stopPropagation(); if (!done) save((o) => { o[stage] = true; delete o[stage + 'Date']; }); });
+  const save = (fn) => { done = true; const s2 = loadSiteStatus(); s2[name] = s2[name] || {}; fn(s2[name]); saveSiteStatus(s2); renderSiteStatus(); showSiteBoard(); };
+  [cb, ck, na].forEach((bb) => { bb.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); }); bb.addEventListener('mousedown', (ev) => ev.preventDefault()); });
+  cb.addEventListener('click', (ev) => { ev.stopPropagation(); if (!done) save((o) => { o[stage] = true; o[stage + 'BillOnly'] = true; delete o['pay' + n + 'Ok']; }); });
+  ck.addEventListener('click', (ev) => { ev.stopPropagation(); if (!done) save((o) => { o[stage] = true; o['pay' + n + 'Ok'] = true; delete o[stage + 'BillOnly']; }); });
   na.addEventListener('click', (ev) => { ev.stopPropagation(); if (!done) save((o) => { if (v.na) delete o[stage]; else { o[stage] = 'na'; delete o[stage + 'Date']; } }); });
   const finish = (mode) => {
     if (done) return;
-    if (mode === 'cancel') { done = true; showMoneyPop(); return; }
+    if (mode === 'cancel') { done = true; showSiteBoard(); return; }
     const t = inp.value.trim();
-    if (!t) { save((o) => { if (o[stage] !== 'na') delete o[stage]; delete o[stage + 'Date']; }); return; }
+    if (!t) { save((o) => { if (o[stage] !== 'na') delete o[stage]; delete o[stage + 'Date']; delete o[stage + 'BillOnly']; delete o['pay' + n + 'Ok']; }); return; }
     const k2 = parseYmdNum(t);
     if (!k2) { inp.classList.add('bad'); inp.select(); return; }
     save((o) => { o[stage] = true; o[stage + 'Date'] = k2; });
@@ -4662,7 +4722,7 @@ function renderSiteStatus() {
     renderSiteStatus._calT = setTimeout(() => { if (typeof renderCalendar === 'function') renderCalendar(); }, 0);
   }
   const hiddenCount = sites.filter(isHidden).length;
-  renderSiteStatus._money = { list, payLog, valOf };
+  renderSiteStatus._money = { list, payLog, valOf, workLog, inspLog };
   if (document.getElementById('ssPopBg') && document.getElementById('ssPopBg').classList.contains('show') && renderSiteStatus._moneyOpen) setTimeout(() => showMoneyPop(), 0);
   box.innerHTML = '';
   // 정렬 고르기: 제목 줄 오른쪽 (⠿ 위치 옮기기 손잡이 왼쪽)
@@ -4676,12 +4736,6 @@ function renderSiteStatus() {
     ['click', 'pointerdown', 'mousedown', 'touchstart'].forEach((ev) => sel.addEventListener(ev, (e) => e.stopPropagation(), { passive: true }));
     const cb = titleEl.querySelector('.memo-collapse-btn');
     titleEl.insertBefore(sel, cb || null);
-    // 💰 청구·입금 창 단추 (제목 옆)
-    const mb = document.createElement('button');
-    mb.type = 'button'; mb.className = 'ss-money-btn'; mb.textContent = '💰'; mb.title = '청구·입금 현황';
-    ['pointerdown', 'mousedown', 'touchstart'].forEach((ev) => mb.addEventListener(ev, (e) => e.stopPropagation(), { passive: true }));
-    mb.addEventListener('click', (e) => { e.stopPropagation(); showMoneyPop(); });
-    titleEl.insertBefore(mb, sel);
   }
   if (sel) {
     sel.innerHTML = '';
@@ -4827,12 +4881,12 @@ function renderSiteStatus() {
         th.dataset.col = key;
         if (def.svg) th.innerHTML = '<span class="ss-head-ico">' + def.svg + '</span>';
         else { const ic = document.createElement('span'); ic.className = 'ss-head-ico'; ic.textContent = def.ico; th.appendChild(ic); }
-        th.title = def.tip + (colDone(key) ? ' · 모든 현장 끝남' : '') + (/^bill/.test(key) ? ' · 누르면 현장별 입금 내역' : ' · 누르면 현장별 구조물·전기·사용전 검사 일정') + ' · 끌어서 열 순서 바꾸기';
+        th.title = def.tip + (colDone(key) ? ' · 모든 현장 끝남' : '') + (/^bill/.test(key) ? ' · 누르면 현장별 입금 내역' : ' · 누르면 현장별 공사·청구 한 표') + ' · 끌어서 열 순서 바꾸기';
         if (/^bill/.test(key) || key === 'elecEnd' || /^str/.test(key) || key === 'elec') {
           th.classList.add('ss-head-click');
           th.addEventListener('click', (e) => {
             if (e.target.closest('.ss-col-grip, .ss-col-hide') || th._dragged) { th._dragged = false; return; }
-            if (!/^bill/.test(key)) showWorkAllPop(workLog, inspLog, list); // 구조물·전기·사용전 검사를 한 번에
+            if (!/^bill/.test(key)) showSiteBoard(); // 구조물·전기·사용전 검사 + 청구·입금을 한 표로
             if (/^bill/.test(key)) { const n0 = key.slice(4); showSiteListPop('💵' + n0 + ' ' + (def.tip.match(/\((.+)\)/) || ['', ''])[1] + ' 입금 내역', payLog.filter((p) => p.n === n0), key, list); }
           });
         }
