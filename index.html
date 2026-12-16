@@ -2457,6 +2457,26 @@
   .site-status .ss-chk.on { background: #2f9e44; border-color: #2f9e44; }
   .site-status .ss-chk.auto.on { background: #69c47a; border-color: #69c47a; }
   /* 청구 칸: 위 보낸 날짜 / 아래 💵 입금 날짜 */
+  .site-status th.ss-head-click .ss-head-ico { cursor: pointer; }
+  .site-status th.ss-head-click:hover .ss-head-ico { filter: drop-shadow(0 0 3px #ffd43b); }
+  .ss-pop-bg { position: fixed; inset: 0; z-index: 4000; background: rgba(30,40,50,.28); display: none; align-items: center; justify-content: center; }
+  .ss-pop-bg.show { display: flex; }
+  .ss-pop { width: min(420px, 92vw); max-height: 78vh; display: flex; flex-direction: column; background: #fff; border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.25); overflow: hidden; }
+  .ss-pop-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px 8px; font-weight: 700; font-size: 16px; color: #1f4e79; border-bottom: 1px solid #e3edf5; }
+  .ss-pop-x { border: none; background: none; font-size: 16px; color: #888; cursor: pointer; }
+  .ss-pop-body { overflow-y: auto; padding: 8px 12px 14px; }
+  .ss-pop-site { margin-top: 8px; }
+  .ss-pop-name { font-weight: 800; font-size: 14px; color: #33546b; margin-bottom: 3px; }
+  .ss-pop-row { display: flex; gap: 8px; align-items: baseline; padding: 6px 8px; margin: 3px 0; border: 1px solid #e3edf5; border-radius: 8px; cursor: pointer; font-size: 13px; line-height: 1.35; }
+  .ss-pop-row:hover { background: #f1f7fc; }
+  .ss-pop-row.part { border-color: #ffc078; background: #fff4e6; }
+  .ss-pop-row.past { opacity: .55; }
+  .ss-pop-row.today { border-color: #4dabf7; background: #e7f5ff; }
+  .ss-pop-row.empty { cursor: default; color: #999; border-style: dashed; }
+  .ss-pop-site-name { flex: none; min-width: 74px; font-weight: 800; color: #33546b; }
+  .ss-pop-row.empty .ss-pop-site-name { opacity: .8; }
+  .ss-pop-date { flex: none; min-width: 40px; font-weight: 700; color: #2b8a3e; }
+  .ss-pop-txt { flex: 1 1 auto; word-break: keep-all; overflow-wrap: anywhere; }
   .site-status .ss-bill { display: flex; flex-direction: column; align-items: stretch; gap: 2px; }
   .site-status .ss-bill button { font-family: inherit; cursor: pointer; padding: 0 2px; white-space: nowrap; }
   .site-status .ss-bill-date { min-height: 20px; border: 1.5px solid #9fb3c2; border-radius: 5px; background: #fff; font-size: 11.5px; letter-spacing: -0.3px; font-weight: 700; color: #33546b; }
@@ -4240,6 +4260,86 @@ function parseYmdNum(t) {
   if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== dd) return null;
   return keyOf(y, m - 1, dd);
 }
+/* 현장 현황 머리 그림을 누르면 뜨는 목록 (청구 → 현장별 입금 내역 / 전기 완료 → 사용전 검사 일정)
+   줄을 누르면 그 날짜로 이동 */
+function showSiteListPop(title, entries, billKey, siteList) {
+  let bg = document.getElementById('ssPopBg');
+  if (!bg) {
+    bg = document.createElement('div'); bg.id = 'ssPopBg'; bg.className = 'ss-pop-bg';
+    bg.addEventListener('click', (e) => { if (e.target === bg) bg.classList.remove('show'); });
+    document.body.appendChild(bg);
+  }
+  bg.innerHTML = '';
+  const box = document.createElement('div'); box.className = 'ss-pop';
+  const h = document.createElement('div'); h.className = 'ss-pop-head';
+  const ht = document.createElement('span'); ht.textContent = title;
+  const xb = document.createElement('button'); xb.type = 'button'; xb.className = 'ss-pop-x'; xb.textContent = '✕';
+  xb.addEventListener('click', () => bg.classList.remove('show'));
+  h.append(ht, xb); box.appendChild(h);
+  const body = document.createElement('div'); body.className = 'ss-pop-body';
+  const md = (k) => Number(k.slice(5, 7)) + '/' + Number(k.slice(8, 10));
+  const rowOf = (p, withSite) => {
+    const r = document.createElement('div'); r.className = 'ss-pop-row';
+    const d = document.createElement('span'); d.className = 'ss-pop-date'; d.textContent = md(p.k) + (p.k.slice(0, 4) !== String(new Date().getFullYear()) ? ' (' + p.k.slice(2, 4) + ')' : '');
+    const t = document.createElement('span'); t.className = 'ss-pop-txt';
+    const tt = (p.it.title || firstLine(p.it.text) || '').trim();
+    const more = p.it.title && p.it.text && p.it.text.trim() && p.it.text.trim() !== tt ? ' · ' + p.it.text.trim().replace(/\s*\n\s*/g, ' ') : '';
+    t.textContent = tt + more;
+    if (/나머지|일부|잔액|부분|미입금/.test(tt + more)) r.classList.add('part');
+    if (p.it.done) r.classList.add('done');
+    r.append(d, t);
+    r.title = '누르면 ' + p.k + ' 로 이동';
+    r.addEventListener('click', () => { bg.classList.remove('show'); selectDate(p.k); });
+    return r;
+  };
+  if (billKey) {
+    // 현장 현황 순서대로, 현장마다 입금 내역 (입금이 없으면 청구 여부만)
+    const names = siteList.filter((x) => !x.hidden).map((x) => x.name);
+    entries.forEach((p) => { if (p.site && !names.includes(p.site)) names.push(p.site); });
+    let any = false;
+    names.forEach((nm) => {
+      const ps = entries.filter((p) => p.site === nm).sort((a, b) => (a.k < b.k ? -1 : 1));
+      const x = siteList.find((y) => y.name === nm);
+      const billed = x && x.vals && x.vals[billKey] && (x.vals[billKey].on || x.vals[billKey].date);
+      const na = x && x.vals && x.vals[billKey] && x.vals[billKey].na;
+      if (!ps.length && (!billed || na)) return; // 청구도 입금도 없는 현장은 빼기
+      any = true;
+      // 한 현장에 한 줄: 이름 + 입금 날짜들 (제목에서 그림·현장 이름·"중도금 입금" 뺀 나머지 내용도 짧게)
+      const r = document.createElement('div'); r.className = 'ss-pop-row';
+      const gn = document.createElement('span'); gn.className = 'ss-pop-site-name';
+      gn.textContent = (x && x.num ? x.num + ' ' : '') + nm;
+      if (x && x.num) gn.style.color = rangeNumColor(x.num);
+      const dt = document.createElement('span'); dt.className = 'ss-pop-txt';
+      if (ps.length) {
+        dt.textContent = ps.map((p) => {
+          const t0 = (p.it.title || firstLine(p.it.text) || '') + (p.it.title && p.it.text ? ' ' + p.it.text : '');
+          const extra = t0.replace(/^[^\p{L}\p{N}]*[1-4]\uFE0F?\u20E3\s*/u, '').replace(/^[^\p{L}\p{N}]+/u, '').split(/\s+/).filter((w) => !(w === nm || siteCoreSame(w, nm) || /^(계약금|중도금|잔금|한전|불입금|미납금|입금)$/.test(w))).join(' ').replace(/\s+/g, ' ').trim();
+          return md(p.k) + (extra ? ' ' + extra : '');
+        }).join('  ·  ');
+        const last = ps[ps.length - 1];
+        if (/나머지|일부|잔액|부분|미입금/.test((last.it.title || '') + ' ' + (last.it.text || ''))) r.classList.add('part');
+        r.title = '누르면 ' + last.k + ' (마지막 입금)로 이동';
+        r.addEventListener('click', () => { bg.classList.remove('show'); selectDate(last.k); });
+      } else {
+        r.classList.add('empty');
+        dt.textContent = '청구함' + (x.vals[billKey].date ? ' ' + md(x.vals[billKey].date) : '') + ' · 입금 전';
+        if (x.vals[billKey].date) { r.style.cursor = 'pointer'; r.addEventListener('click', () => { bg.classList.remove('show'); selectDate(x.vals[billKey].date); }); }
+      }
+      r.append(gn, dt);
+      body.appendChild(r);
+    });
+    if (!any) { const e1 = document.createElement('div'); e1.className = 'ss-pop-row empty'; e1.textContent = '이 청구의 입금 일정이 아직 없어요'; body.appendChild(e1); }
+  } else {
+    // 날짜순 목록 (지난 일정은 흐리게)
+    const now = new Date(), tk = keyOf(now.getFullYear(), now.getMonth(), now.getDate());
+    const sorted = entries.slice().sort((a, b) => (a.k < b.k ? -1 : 1));
+    if (!sorted.length) { const e1 = document.createElement('div'); e1.className = 'ss-pop-row empty'; e1.textContent = '사용전 검사 일정이 아직 없어요'; body.appendChild(e1); }
+    sorted.forEach((p) => { const r = rowOf(p, true); if (p.k < tk) r.classList.add('past'); if (p.k === tk) r.classList.add('today'); body.appendChild(r); });
+  }
+  box.appendChild(body);
+  bg.appendChild(box);
+  bg.classList.add('show');
+}
 function renderSiteStatus() {
   const box = document.getElementById('siteStatusBox');
   if (!box) return;
@@ -4268,9 +4368,12 @@ function renderSiteStatus() {
   }));
   // 2) 자동 체크: 같은 현장 일정 중 구조물 착공 / 전기 착공 일정이 오늘이거나 지났으면
   const auto = {};
+  const payLog = []; // 청구 머리 그림을 누르면 보이는 현장별 입금 내역
+  const inspLog = []; // 전기 완료 머리 그림을 누르면 보이는 사용전 검사 일정
   Object.keys(memos).forEach((k) => (memos[k] || []).forEach((it) => {
     if (!it) return;
     const title = it.title || firstLine(it.text);
+    if (/⚡/.test(title) && /사용전/.test(title) && !it.followOf) { const nm0 = siteShortName(title), x0 = nm0 && findSite(nm0); inspLog.push({ k, it, site: x0 ? x0.name : (nm0 || '') }); }
     let stage = siteStageOf(title);
     // 청구 1~4 (계약금·중도금·중도금·잔금): "🧾2️⃣ 미락 중도금 청구" 처럼 번호가 붙은 청구 일정
     const billM = /청구/.test(title) && String(title).match(/([1-4])\uFE0F?\u20E3/);
@@ -4279,6 +4382,7 @@ function renderSiteStatus() {
     const payM = !stage && /입금/.test(title) && !it.followOf && String(title).match(/([1-4])\uFE0F?\u20E3/);
     if (payM) {
       const pn = siteShortName(title), px = pn && findSite(pn);
+      payLog.push({ k, it, n: payM[1], site: px ? px.name : (pn || '') });
       // 입금 일정이 여러 개면 가장 늦은 날짜로, 그 일정에 '나머지·일부·잔액·부분·미입금'이 있으면 일부 입금
       if (px) { const a1 = (auto[px.name] = auto[px.name] || {}); const kk = 'pay' + payM[1] + 'Date'; if (!a1[kk] || k >= a1[kk]) { a1[kk] = k; a1['pay' + payM[1] + 'Part'] = /나머지|일부|잔액|부분|미입금/.test(title + ' ' + (it.text || '')); } }
       return;
@@ -4444,6 +4548,7 @@ function renderSiteStatus() {
         clearTimeout(st.timer);
         const was = st.started;
         th.classList.remove('ss-col-dragging');
+        if (was) th._dragged = true; // 끌기로 끝난 경우 누르기(목록 열기)로 보지 않음
         htr.querySelectorAll('.ss-drop-l, .ss-drop-r').forEach((x) => x.classList.remove('ss-drop-l', 'ss-drop-r'));
         if (was && e) {
           const over = document.elementFromPoint(e.clientX, e.clientY);
@@ -4506,7 +4611,15 @@ function renderSiteStatus() {
         th.dataset.col = key;
         if (def.svg) th.innerHTML = '<span class="ss-head-ico">' + def.svg + '</span>';
         else { const ic = document.createElement('span'); ic.className = 'ss-head-ico'; ic.textContent = def.ico; th.appendChild(ic); }
-        th.title = def.tip + (colDone(key) ? ' · 모든 현장 끝남' : '') + ' · 끌어서 열 순서 바꾸기';
+        th.title = def.tip + (colDone(key) ? ' · 모든 현장 끝남' : '') + (/^bill/.test(key) ? ' · 누르면 현장별 입금 내역' : key === 'elecEnd' ? ' · 누르면 사용전 검사 일정' : '') + ' · 끌어서 열 순서 바꾸기';
+        if (/^bill/.test(key) || key === 'elecEnd') {
+          th.classList.add('ss-head-click');
+          th.addEventListener('click', (e) => {
+            if (e.target.closest('.ss-col-grip, .ss-col-hide') || th._dragged) { th._dragged = false; return; }
+            if (key === 'elecEnd') showSiteListPop('⚡ 사용전 검사 일정', inspLog, null, list);
+            else { const n0 = key.slice(4); showSiteListPop('💵' + n0 + ' ' + (def.tip.match(/\((.+)\)/) || ['', ''])[1] + ' 입금 내역', payLog.filter((p) => p.n === n0), key, list); }
+          });
+        }
         if (colDone(key)) th.classList.add('ss-col-done');
         const hb2 = document.createElement('button');
         hb2.type = 'button';
@@ -4656,7 +4769,7 @@ function renderSiteStatus() {
             inp.addEventListener('blur', () => setTimeout(() => finish(true), 0));
           });
           if (v.na) bot.style.visibility = 'hidden';
-          cell.append(top, bot);
+          cell.append(top); // 입금 날짜 칸은 없앰 → 머리 그림(🧾)을 누르면 현장별 입금 내역
           const toggleNa = () => save((o) => { if (v.na) o[stage] = false; else o[stage] = 'na'; });
           cell.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); toggleNa(); });
           let lp = null;
@@ -5354,7 +5467,7 @@ function isMaterialDelivery(it, acc) {
 /* 현장 이름에서 동 구분(_가동, _B동, ,나동)·회사 형태·띄어쓰기를 뺀 "같은 현장" 비교용 이름
    예: "유한회사영가실업_다동" · "유한회사 영가실업_가동" → "영가실업" */
 function contactSiteName(title) {
-  return String(title || '').replace(/^(?:🚚|🟦|🔩|📟|📞|📦|🎛️?|🏗️?|\s)+/u, '').replace(/\s*(자재|모듈|구조물|인버터) 입고.*$/, '').replace(/\s*업체연락$/, '').trim();
+  return String(title || '').replace(/^(?:🚚|🟦|🔩|📟|📞|📦|🎛️?|🏗️?|\s)+/u, '').replace(/\s*(자재|모듈|구조물|인버터) 입고.*$/, '').replace(/\s*업체(?:연락|청구)$/, '').replace(/^[^\p{L}\p{N}(]+/u, '').replace(/\s*사용전\s*검사.*$/, '').trim();
 }
 function contactSiteBase(title) {
   return contactSiteName(title)
@@ -5362,13 +5475,15 @@ function contactSiteBase(title) {
     .replace(/\(주\)|㈜|주식회사|유한회사|\(유\)/g, '')
     .replace(/[\s_]/g, '');
 }
+/* 입고 전에 생기는 할일 이름: 졸린곰은 "업체청구", 고민곰은 "업체연락" */
+function contactWord(acc) { return (acc || currentAccount) === '1' ? '업체청구' : '업체연락'; }
 function makeContactTodo(deliveryKey, item, list) {
   const fid = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   item.contactId = fid;
   // 제목에서 🚚·그림·"○○ 입고 …시간" 을 빼고 현장 이름만 (같은 현장 여러 동이면 동 구분도 뺌)
   const site = contactSiteName(item.title).replace(/[_\s,]+[^_\s,]{0,3}동([,\s&]*[^_\s,]{0,3}동)*$/, '');
   return {
-    text: CONTACT_TEXT, title: '📞 ' + (site ? site + ' ' : '') + '업체연락', groupId: null, start: null, end: null,
+    text: CONTACT_TEXT, title: '📞 ' + (site ? site + ' ' : '') + contactWord(), groupId: null, start: null, end: null,
     // 색은 저장할 때 맞춰짐 (졸린곰: 입고 일정과 같은 색 / 고민곰: 연한 노랑)
     color: '#6b4e00', bgColor: '#fff3cd', contactAutoBg: '#fff3cd',
     isTodo: true, done: false,
@@ -5378,8 +5493,9 @@ function makeContactTodo(deliveryKey, item, list) {
 }
 /* 같은 날(평일 2일 전)에 같은 현장 업체연락 할일이 이미 있으면 새로 만들지 않고 그 할일에 묶음
    (예: 영가실업 가동·다동, 북강릉 모듈·구조물이 같은 날 들어오는 경우 → 할일 하나) */
-function linkOrCreateContact(obj, deliveryKey, item) {
-  const tk = workdaysBefore(deliveryKey, 2);
+function linkOrCreateContact(obj, deliveryKey, item, lag) {
+  lag = lag === undefined ? 2 : lag; // 입고: 평일 2일 전 / 사용전 검사: 당일(0)
+  const tk = workdaysBefore(deliveryKey, lag);
   const list = (obj[tk] = obj[tk] || []);
   const base = contactSiteBase(item.title);
   const same = base && list.find((t) => t && t.contactOf && (t.contactSite || contactSiteBase(t.title)) === base);
@@ -5388,7 +5504,9 @@ function linkOrCreateContact(obj, deliveryKey, item) {
     same.contactOfs = Array.from(new Set([...(same.contactOfs || [same.contactOf]), deliveryKey])).sort();
     return;
   }
-  list.push(makeContactTodo(deliveryKey, item, list));
+  const td = makeContactTodo(deliveryKey, item, list);
+  if (lag !== 2) td.contactLag = lag;
+  list.push(td);
 }
 /* 기간 일정의 입고일(📦 입고일) → 업체연락 할일과 이어 줄 "가상 입고 일정"
    제목은 🚚(자재 그림) 현장 자재 입고 모양으로 만들어서 보통 입고 일정과 똑같이 다룸 */
@@ -5427,7 +5545,7 @@ function subDeliveryOrigins(obj) {
    같은 현장 = 공사·입고·모듈 같은 흔한 말과 날짜 숫자를 뺀 현장 이름끼리 첫 글자가 같고,
    (기간 시작 2주 전 ~ 기간 끝 날짜에 있는 일정만) 순서대로 같은 글자가 2개 이상 (예: 한빛2 ↔ 한빛케이에스이_2공장, 승림 ↔ 승림전자). 번호가 둘 다 있는데 다르면 다른 현장
    원래 색은 siteOrig 에 남겨 두고, 기간이 없어지면 되돌림. 손으로 색을 바꾼 일정은 건드리지 않음. */
-const SITE_COMMON = ['기타자재', '자재', '입고', '구조물', '공사', '착공', '완료', '준공', '모듈', '인버터', '저압반', '양중', '한전', '미팅', '사용전', '검사', '설치', '정밀진단', '진단', '고압', '저압', '실측', '현장', '업체연락', '연락', '청구', '입금', '계약금', '중도금', '잔금', '불입금', '미납금', '사다리', '확인', '협의중', '오전', '오후'];
+const SITE_COMMON = ['기타자재', '자재', '입고', '구조물', '공사', '착공', '완료', '준공', '모듈', '인버터', '저압반', '양중', '한전', '미팅', '사용전', '검사', '설치', '정밀진단', '진단', '고압', '저압', '실측', '현장', '업체연락', '업체청구', '연락', '청구', '입금', '계약금', '중도금', '잔금', '불입금', '미납금', '사다리', '확인', '협의중', '오전', '오후'];
 function siteCore(s) {
   let x = String(s || '').replace(/\(주\)|㈜|주식회사|유한회사|\(유\)/g, ' ').replace(/^[^\p{L}\p{N}]+/u, '');
   x = x.split(/[\s,]+/).filter((w) => w && !/~/.test(w) && !/\d{3,}/.test(w) && !/^\d+시/.test(w)).join(' ');
@@ -5599,7 +5717,7 @@ function convertSubDeliveriesToEvents(obj) {
         Object.keys(obj).forEach((k) => (obj[k] || []).forEach((td) => {
           if (td && td.contactOf && td.contactId === s.cid) {
             const nm = contactSiteName(it.title).replace(/[_\s,]+[^_\s,]{0,3}동([,\s&]*[^_\s,]{0,3}동)*$/, '');
-            td.title = '📞 ' + nm + ' 업체연락';
+            td.title = '📞 ' + nm + ' ' + contactWord();
             td.contactSite = contactSiteBase(it.title);
           }
         }));
@@ -5621,6 +5739,17 @@ function reconcileContactTodos(obj, acc) {
   obj = obj || memos;
   acc = acc || currentAccount;
   const rm = (k, it) => { obj[k] = (obj[k] || []).filter((x) => x !== it); if (!obj[k].length) delete obj[k]; };
+  // 졸린곰: 사용전 검사(⚡ … 사용전) 일정을 넣으면 그날 업체청구 할일 (한 번 만든 뒤 할일만 지우면 다시 안 만듦, 오늘 이후만)
+  if (acc === '1') {
+    const now0 = new Date(), today0 = keyOf(now0.getFullYear(), now0.getMonth(), now0.getDate());
+    Object.keys(obj).filter((k) => k >= today0).forEach((k) => (obj[k] || []).slice().forEach((it) => {
+      if (!it || it.groupId || it.isTodo || it.followOf || it.contactOf || it.contactId || it.contactMade) return;
+      const t0 = it.title || firstLine(it.text);
+      if (!(/⚡/.test(t0) && /사용전/.test(t0))) return;
+      linkOrCreateContact(obj, k, it, 0);
+      it.contactMade = true;
+    }));
+  }
   const origins = new Map(), todos = new Map();
   const subOs = subDeliveryOrigins(obj);
   subOs.forEach((o) => {
@@ -5670,12 +5799,12 @@ function reconcileContactTodos(obj, acc) {
       else if (acc !== '1') { it.bgColor = '#fff3cd'; it.color = '#6b4e00'; it.contactAutoBg = '#fff3cd'; }
     }
     // 기간 입고일에서만 온 할일은 메모(현장명)를 고치면 할일 이름도 따라 바뀜
-    if (os.every((o) => o.it._sub)) { it.title = '📞 ' + contactSiteName(first.title) + ' 업체연락'; it.contactSite = contactSiteBase(first.title); }
+    if (os.every((o) => o.it._sub)) { it.title = '📞 ' + contactSiteName(first.title) + ' ' + contactWord(acc); it.contactSite = contactSiteBase(first.title); }
     // 할일 제목은 동 구분 없이 현장 이름만 (예: 📞 유한회사영가실업 업체연락)
     const nm = contactSiteName(it.title).replace(/[_\s,]+[^_\s,]{0,3}동([,\s&]*[^_\s,]{0,3}동)*$/, '');
-    if (nm) it.title = '📞 ' + nm + ' 업체연락';
+    if (nm) it.title = '📞 ' + nm + ' ' + contactWord(acc); // 졸린곰: "업체청구" (예전 "업체연락" 할일도 이름이 바뀜)
     if (it.contactOf !== dates[0]) {
-      const nk = workdaysBefore(dates[0], 2);
+      const nk = workdaysBefore(dates[0], it.contactLag === undefined ? 2 : it.contactLag);
       it.contactOf = dates[0];
       if (nk !== k) { rm(k, it); (obj[nk] = obj[nk] || []).push(it); }
     }
@@ -5685,7 +5814,7 @@ function reconcileContactTodos(obj, acc) {
   subOs.forEach((o) => o.copies.forEach((s) => { if (o.it.contactId) s.cid = o.it.contactId; else delete s.cid; }));
   if (acc === '1') reconcileBillMakeTodos(obj, rm);
 }
-/* 졸린곰: 업체연락 할일 평일 하루 전에 "✍️ 현장 청구서만들기" 할일을 자동으로 (오늘 이후 업체연락만)
+/* 졸린곰: 업체청구 할일 평일 2일 전에 "✍️ 현장 청구서만들기" 할일을 자동으로 (오늘 이후 업체연락만)
    업체연락이 옮겨지면 같이 옮기고, 업체연락이 없어지면 같이 지움 (이미 체크한 청구서만들기는 그대로).
    청구서만들기만 손으로 지운 경우엔 다시 만들지 않음 */
 function reconcileBillMakeTodos(obj, rm) {
@@ -5701,7 +5830,7 @@ function reconcileBillMakeTodos(obj, rm) {
     if (it.done) delete it.billMkOf; else rm(k, it); // 업체연락이 없어짐 → 같이 지움 (완료한 건 남김)
   });
   contacts.forEach(({ k: ck, it: c }, cid) => {
-    const target = workdaysBefore(ck, 1);
+    const target = workdaysBefore(ck, 2); // 업체청구 평일 2일 전
     const site = contactSiteName(c.title).replace(/[_\s,]+[^_\s,]{0,3}동([,\s&]*[^_\s,]{0,3}동)*$/, '');
     const b = bills.get(cid);
     if (b) {
@@ -5734,6 +5863,11 @@ function toggleContactPart(key, idx, part) {
 function makeContactChips(key, idx, it, withNames) {
   const box = document.createElement('div');
   box.className = 'contact-chips' + (withNames ? ' with-names' : '');
+  if (it.contactLag === 0) { // 사용전 검사로 생긴 업체청구: 자재 체크 없이 "⚡ 사용전 검사 날"만
+    const t0 = document.createElement('small'); t0.className = 'follow-from'; t0.textContent = '⚡ 사용전 검사 날';
+    box.appendChild(t0);
+    return box;
+  }
   contactPartsFor(it).forEach(([p, icon]) => {
     const c = document.createElement('button');
     c.type = 'button';
