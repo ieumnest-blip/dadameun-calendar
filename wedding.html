@@ -550,7 +550,7 @@ const hlChips=(id,arr,cur,key)=>{$(id).innerHTML=`<b>${key}</b>`+arr.map(a=>{con
 const hlCard=h=>{const m=hlM[h[1]]||{};const d=hlMain(h[1])||{};const cqs=hlEntries(h[1]).filter(x=>x.cq).map(x=>x.cq);const custom=h[0]==="직접 추가";
 const fld=([k,l,t,w])=>`<label${w?' class="w"':""}>${l}<input data-k="${k}" ${t==="n"?'inputmode="decimal"':""} value="${esc(d[k]||"")}"></label>`;
 const nPh=(()=>{try{return photos.filter(p=>p.s==="hall:"+h[1]).length}catch(e){return 0}})();
-return`<details class="hl${m.ok?" done":""}" data-h="${esc(h[1])}"><summary><span class="nm">${esc(h[1])}</span><span class="tg n">${h[2]?"최소 "+h[2]+"명":"인원 ?"}</span>${h[3]?`<span class="tg">🌿 ${esc(h[3])}</span>`:""}${hlHasDetail(h[1])?'<span class="tg">📋 상세</span>':""}<span class="mk">${m.t?"📝 메모":""}${nPh?" 📷 "+nPh:""}</span></summary><div class="bd">
+return`<details class="hl${m.ok?" done":""}" data-h="${esc(h[1])}"><summary><span class="nm">${esc(h[1])}</span>${(()=>{const mn=num(d.min);return isNaN(mn)?`<span class="tg" title="노션 표: 최소 ${h[2]||"?"}명">보증인원 미확인</span>`:`<span class="tg n">보증 ${mn}명</span>`})()}${h[3]?`<span class="tg">🌿 ${esc(h[3])}</span>`:""}${hlHasDetail(h[1])?'<span class="tg">📋 상세</span>':""}<span class="mk">${m.t?"📝 메모":""}${nPh?" 📷 "+nPh:""}</span></summary><div class="bd">
 <label style="display:flex;gap:6px;align-items:center;font-size:14px;margin:4px 0 8px"><input type="checkbox" data-ok ${m.ok?"checked":""} style="width:20px;height:20px"> 홀 확인함 (투어·상담 다녀옴)</label>
 ${cqs.length?`<div class="empty" style="margin-bottom:8px">💬 상담 견적: ${cqs.map(esc).join("<br>")}</div>`:""}
 <div class="hf hlf">${HF.filter(f=>f[4]==="m"&&f[0]!=="n").map(fld).join("")}
@@ -562,9 +562,10 @@ ${cqs.length?`<div class="empty" style="margin-bottom:8px">💬 상담 견적: $
 const drawHL=()=>{hlChips("hlA",HL_AREAS,hlA,"지역");hlChips("hlN",HL_NS,hlN,"보증인원");hlChips("hlE",HL_ETC,hlE,"보기");
 const open=[...document.querySelectorAll("#hllist .hl[open]")].map(d=>d.dataset.h);
 const nf=(HL_NS.find(x=>x[0]===hlN)||HL_NS[0])[1],ef=(HL_ETC.find(x=>x[0]===hlE)||HL_ETC[0])[1];
-const all=hlList();const L=all.filter(h=>(hlA==="전체"||h[0]===hlA)&&(h[0]==="직접 추가"||nf(h[2]))&&ef(h,hlM[h[1]]));
+const minOf=h=>{const m=hlMain(h[1]);const v=m?num(m.min):NaN;return isNaN(v)?h[2]:v}; // 카드에 적은 보증인원이 있으면 그걸로 고르고 정렬
+const all=hlList();const L=all.filter(h=>(hlA==="전체"||h[0]===hlA)&&(h[0]==="직접 추가"&&isNaN(num((hlMain(h[1])||{}).min))||nf(minOf(h)))&&ef(h,hlM[h[1]]));
 const areas=HL_AREAS.slice(1).filter(a=>L.some(h=>h[0]===a));
-$("hllist").innerHTML=(L.length?areas.map(a=>`<h3 class="hl-g">${esc(a)} <span class="note" style="font-size:13px">${L.filter(h=>h[0]===a).length}곳</span></h3>`+L.filter(h=>h[0]===a).sort((x,y)=>x[2]-y[2]).map(hlCard).join("")).join(""):`<div class="empty">조건에 맞는 홀이 없어요.</div>`)
+$("hllist").innerHTML=(L.length?areas.map(a=>`<h3 class="hl-g">${esc(a)} <span class="note" style="font-size:13px">${L.filter(h=>h[0]===a).length}곳</span></h3>`+L.filter(h=>h[0]===a).sort((x,y)=>minOf(x)-minOf(y)).map(hlCard).join("")).join(""):`<div class="empty">조건에 맞는 홀이 없어요.</div>`)
 +`<form class="hladd" data-hladd><input placeholder="리스트에 없는 홀 이름" required><button class="btn fill" type="submit">+ 홀 추가</button></form>`;
 open.forEach(n=>{const d=document.querySelector(`#hllist .hl[data-h="${CSS.escape(n)}"]`);if(d)d.open=true})};
 const hlView=v=>{document.querySelectorAll("#hlview button").forEach(x=>x.setAttribute("aria-selected",x.dataset.v===v));$("hltab").hidden=v!=="tab";$("hlcard").hidden=v==="tab";if(v==="tab")try{drawH()}catch(e){}};
