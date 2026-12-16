@@ -201,6 +201,13 @@ section h2{font-size:26px;margin:8px 0 6px}
 .hl .bd{padding:0 14px 12px}
 .hl textarea{min-height:90px}
 .hl .hlph{margin-top:10px}
+.hl summary .tg.tgu{color:var(--ok);border-color:var(--ok)}
+.hltags span{font-size:13px;color:var(--sub)}
+.hltags>div{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 8px;align-items:center}
+.hltag{font:14px "Poor Story";border:1px solid var(--line);background:var(--bg);color:var(--sub);padding:5px 10px;border-radius:14px;min-height:36px;cursor:pointer}
+.hltag.on{border-color:var(--ok);color:var(--ok);font-weight:700;background:light-dark(#e8f6ee,#163324)}
+.hltag-add{display:inline-flex;gap:4px;align-items:center}
+.hltag-add input{width:7em;font:14px "Poor Story";padding:5px 8px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:36px}
 .hl .hlf{padding:0;margin-top:4px}
 .hladd{display:flex;gap:8px;margin:16px 0 8px}
 .hladd input{flex:1;font:16px "Poor Story";padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px}
@@ -217,6 +224,7 @@ section h2{font-size:26px;margin:8px 0 6px}
 <div class="hl-f" id="hlA"></div>
 <div class="hl-f" id="hlN"></div>
 <div class="hl-f" id="hlE"></div>
+<div class="hl-f" id="hlT"></div>
 <div id="hllist"></div>
 </div>
 </div>
@@ -538,7 +546,14 @@ let HL_AREAS=["전체",...HL_AREA_ALL];
 /* 직접 추가한 홀: 위치 칸에 구·군 이름이 있으면 그 지역으로 (예: "대구 수성구 범어동" → 수성구) */
 const hlAreaOf=loc=>{const t=String(loc||"");if(!t)return"";if(/달서구/.test(t))return"달서구";if(/달성군/.test(t))return"달성군";if(/수성구/.test(t))return"수성구";if(/동구/.test(t))return"동구";if(/북구/.test(t))return"북구";if(/중구/.test(t))return"중구";if(/(^|[^달])서구/.test(t))return"서구";if(/남구/.test(t))return"남구";if(/경산/.test(t))return"경산";if(/구미|안동|경북|경상북도|칠곡|영천|김천|포항|경주/.test(t))return"경북";return""};
 const HL_NS=[["전체",()=>true],["100명 미만",n=>n<100],["100~150명",n=>n>=100&&n<=150],["200명 이상",n=>n>150]];
-const HL_ETC=[["전체",()=>true],["야외 예식",h=>!!h[3]],["상세 적은 곳",h=>hlHasDetail(h[1])],["메모 있는 곳",(h,m)=>!!(m&&m.t)],["확인한 곳",(h,m)=>!!(m&&m.ok)],["아직 안 본 곳",(h,m)=>!(m&&m.ok)]];
+/* 홀 태그: 눌러서 붙이기 (야외 단독·단독홀·주차 좋음…), 직접 만든 태그도. 노션 표의 야외 표시는 처음 기본값 */
+const HL_TAGS=["야외 단독","야외홀","단독홀","컨벤션","주차 좋음","뷔페 좋음","시간 좋음","교통 좋음","분위기 좋음","층고 높음"]; // 단독홀: 건물에 홀 하나 / 컨벤션: 홀이 여러 개
+const HL_TAG_ICON={"야외 단독":"🌿","야외홀":"🌿","단독홀":"🏛️","컨벤션":"🏢","주차 좋음":"🅿️","뷔페 좋음":"🍽️","시간 좋음":"⏰","교통 좋음":"🚇","분위기 좋음":"✨","가격 좋음":"💰","층고 높음":"⬆️"};
+const hlTagsOf=h=>{const m=hlM[h[1]];if(m&&Array.isArray(m.tags))return m.tags;return h[3]?[h[3]]:[]};
+const hlAllTags=()=>{const s=new Set();Object.values(hlM).forEach(m=>(m&&m.tags||[]).forEach(t=>s.add(t)));return[...s]};
+const hlTagH=t=>`<span class="tg tgu">${HL_TAG_ICON[t]||"🏷️"} ${esc(t)}</span>`;
+let hlT="전체";
+const HL_ETC=[["전체",()=>true],["야외 예식",h=>hlTagsOf(h).some(t=>/야외/.test(t))],["상세 적은 곳",h=>hlHasDetail(h[1])],["메모 있는 곳",(h,m)=>!!(m&&m.t)],["확인한 곳",(h,m)=>!!(m&&m.ok)],["아직 안 본 곳",(h,m)=>!(m&&m.ok)]];
 let hlA="전체",hlN="전체",hlE="전체",hlM={};try{hlM=JSON.parse(LSg("wd-hallchk")||"{}")||{}}catch(e){hlM={}}
 /* 홀 확인 리스트 ↔ 홀 상세(halls): 이름으로 짝지음 (예: "AW호텔 앨리스홀" → "AW호텔") */
 const HL_ALIAS={"인터불고 만촌":"만촌인터불고호텔"};
@@ -553,8 +568,9 @@ const hlChips=(id,arr,cur,key)=>{$(id).innerHTML=`<b>${key}</b>`+arr.map(a=>{con
 const hlCard=h=>{const m=hlM[h[1]]||{};const d=hlMain(h[1])||{};const cqs=hlEntries(h[1]).filter(x=>x.cq).map(x=>x.cq);const custom=h[4]===1;
 const fld=([k,l,t,w])=>`<label${w?' class="w"':""}>${l}<input data-k="${k}" ${t==="n"?'inputmode="decimal"':""} value="${esc(d[k]||"")}"></label>`;
 const nPh=(()=>{try{return photos.filter(p=>p.s==="hall:"+h[1]).length}catch(e){return 0}})();
-return`<details class="hl${m.ok?" done":""}" data-h="${esc(h[1])}"><summary><span class="nm">${esc(h[1])}</span>${(()=>{const mn=num(d.min);return isNaN(mn)?`<span class="tg" title="노션 표: 최소 ${h[2]||"?"}명">보증인원 미확인</span>`:`<span class="tg n">보증 ${mn}명</span>`})()}${h[3]?`<span class="tg">🌿 ${esc(h[3])}</span>`:""}${hlHasDetail(h[1])?'<span class="tg">📋 상세</span>':""}<span class="mk">${m.t?"📝 메모":""}${nPh?" 📷 "+nPh:""}</span></summary><div class="bd">
+return`<details class="hl${m.ok?" done":""}" data-h="${esc(h[1])}"><summary><span class="nm">${esc(h[1])}</span>${(()=>{const mn=num(d.min);return isNaN(mn)?`<span class="tg" title="노션 표: 최소 ${h[2]||"?"}명">보증인원 미확인</span>`:`<span class="tg n">보증 ${mn}명</span>`})()}${hlTagsOf(h).map(hlTagH).join("")}${hlHasDetail(h[1])?'<span class="tg">📋 상세</span>':""}<span class="mk">${m.t?"📝 메모":""}${nPh?" 📷 "+nPh:""}</span></summary><div class="bd">
 <label style="display:flex;gap:6px;align-items:center;font-size:14px;margin:4px 0 8px"><input type="checkbox" data-ok ${m.ok?"checked":""} style="width:20px;height:20px"> 홀 확인함 (투어·상담 다녀옴)</label>
+<div class="hltags"><span>태그 <small>(누르면 바로 붙어요)</small></span><div>${[...new Set([...HL_TAGS,...hlAllTags(),...hlTagsOf(h)])].map(t=>`<button type="button" class="hltag${hlTagsOf(h).includes(t)?" on":""}" data-tag="${esc(t)}">${HL_TAG_ICON[t]||"🏷️"} ${esc(t)}</button>`).join("")}<span class="hltag-add"><input placeholder="새 태그" maxlength="12"><button type="button" class="hltag" data-tagadd>+</button></span></div></div>
 ${cqs.length?`<div class="empty" style="margin-bottom:8px">💬 상담 견적: ${cqs.map(esc).join("<br>")}</div>`:""}
 <div class="hf hlf">${HF.filter(f=>f[4]==="m"&&f[0]!=="n").map(fld).join("")}
 <div class="w hinc"><span>포함 여부 <small>(누를 때마다 포함 → 별도 → 모름)</small></span><div>${HF.filter(f=>f[4]==="c").map(([k,l])=>`<button type="button" class="hinc-b ${d[k]==="포함"?"on":d[k]==="별도"?"off":""}" data-inc="${k}" data-v="${esc(d[k]||"")}">${l} · ${d[k]||"모름"}</button>`).join("")}</div></div>
@@ -562,11 +578,11 @@ ${cqs.length?`<div class="empty" style="margin-bottom:8px">💬 상담 견적: $
 <label style="display:block;font-size:13px;color:var(--sub);margin-top:6px">확인 메모</label><textarea data-memo placeholder="확인한 뒤 메모 (분위기, 좋았던 점·아쉬운 점)">${esc(m.t||"")}</textarea>
 <div class="rw"><button type="button" class="btn fill" data-save>저장</button><span class="sv">${m.at?"저장함 · "+esc(m.at):"아직 저장 안 함"}</span><a class="btn" href="https://search.naver.com/search.naver?query=${encodeURIComponent("대구 "+h[1].replace(/\s*\(.*\)/,"")+" 웨딩홀")}" target="_blank" rel="noopener">검색</a>${custom?`<button type="button" class="btn" data-hldel>이 홀 지우기</button>`:hlHasDetail(h[1])?`<button type="button" class="btn" data-hldel>상세 지우기</button>`:""}</div>
 <div class="hlph">${typeof photoBlock==="function"?photoBlock("hall:"+h[1]):""}</div></div></details>`};
-const drawHL=()=>{const L0=hlList();HL_AREAS=["전체",...HL_AREA_ALL.filter(a=>L0.some(h=>h[0]===a))];if(!HL_AREAS.includes(hlA))hlA="전체";hlChips("hlA",HL_AREAS,hlA,"지역");hlChips("hlN",HL_NS,hlN,"보증인원");hlChips("hlE",HL_ETC,hlE,"보기");
+const drawHL=()=>{const L0=hlList();HL_AREAS=["전체",...HL_AREA_ALL.filter(a=>L0.some(h=>h[0]===a))];if(!HL_AREAS.includes(hlA))hlA="전체";hlChips("hlA",HL_AREAS,hlA,"지역");hlChips("hlN",HL_NS,hlN,"보증인원");hlChips("hlE",HL_ETC,hlE,"보기");{const used=[...new Set(L0.flatMap(h=>hlTagsOf(h)))];const tl=["전체",...HL_TAGS.filter(t=>used.includes(t)),...used.filter(t=>!HL_TAGS.includes(t))];if(!tl.includes(hlT))hlT="전체";hlChips("hlT",tl,hlT,"태그");$("hlT").hidden=tl.length<2}
 const open=[...document.querySelectorAll("#hllist .hl[open]")].map(d=>d.dataset.h);
 const nf=(HL_NS.find(x=>x[0]===hlN)||HL_NS[0])[1],ef=(HL_ETC.find(x=>x[0]===hlE)||HL_ETC[0])[1];
 const minOf=h=>{const m=hlMain(h[1]);const v=m?num(m.min):NaN;return isNaN(v)?h[2]:v}; // 카드에 적은 보증인원이 있으면 그걸로 고르고 정렬
-const all=hlList();const L=all.filter(h=>(hlA==="전체"||h[0]===hlA)&&(h[4]===1&&isNaN(num((hlMain(h[1])||{}).min))||nf(minOf(h)))&&ef(h,hlM[h[1]]));
+const all=hlList();const L=all.filter(h=>(hlA==="전체"||h[0]===hlA)&&(h[4]===1&&isNaN(num((hlMain(h[1])||{}).min))||nf(minOf(h)))&&ef(h,hlM[h[1]])&&(hlT==="전체"||hlTagsOf(h).includes(hlT)));
 const areas=HL_AREAS.slice(1).filter(a=>L.some(h=>h[0]===a));
 $("hllist").innerHTML=(L.length?areas.map(a=>`<h3 class="hl-g">${esc(a)} <span class="note" style="font-size:13px">${L.filter(h=>h[0]===a).length}곳</span></h3>`+L.filter(h=>h[0]===a).sort((x,y)=>minOf(x)-minOf(y)).map(hlCard).join("")).join(""):`<div class="empty">조건에 맞는 홀이 없어요.</div>`)
 +`<form class="hladd" data-hladd><input placeholder="리스트에 없는 홀 이름" required><button class="btn fill" type="submit">+ 홀 추가</button></form>`;
@@ -574,9 +590,16 @@ open.forEach(n=>{const d=document.querySelector(`#hllist .hl[data-h="${CSS.escap
 const hlView=v=>{document.querySelectorAll("#hlview button").forEach(x=>x.setAttribute("aria-selected",x.dataset.v===v));$("hltab").hidden=v!=="tab";$("hlcard").hidden=v==="tab";if(v==="tab")try{drawH()}catch(e){}};
 $("hlview").addEventListener("click",e=>{const b=e.target.closest("button");if(b)hlView(b.dataset.v)});
 const hlGo=name=>{hlView("card");hlA="전체";hlN="전체";hlE="전체";document.querySelectorAll("#csub button").forEach(x=>x.setAttribute("aria-selected",x.dataset.c==="cmpL"));["cmpP","cmpH","cmpC","cmpK","cmpL"].forEach(id=>$(id).hidden=id!=="cmpL");drawHL();const d=document.querySelector(`#hllist .hl[data-h="${CSS.escape(name)}"]`);if(d){d.open=true;setTimeout(()=>window.scrollTo({top:d.getBoundingClientRect().top+window.scrollY-120,behavior:"smooth"}),50)}};
-["hlA","hlN","hlE"].forEach(id=>$(id).addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(id==="hlA")hlA=b.dataset.v;else if(id==="hlN")hlN=b.dataset.v;else hlE=b.dataset.v;drawHL()}));
+["hlA","hlN","hlE","hlT"].forEach(id=>$(id).addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(id==="hlA")hlA=b.dataset.v;else if(id==="hlN")hlN=b.dataset.v;else if(id==="hlT")hlT=b.dataset.v;else hlE=b.dataset.v;drawHL()}));
 $("hllist").addEventListener("submit",e=>{const f=e.target.closest("[data-hladd]");if(!f)return;e.preventDefault();const n=f.querySelector("input").value.trim();if(!n)return;if(hlList().some(x=>x[1]===n)){msg("이미 있는 홀이에요");hlGo(n);return}halls.push({n});hsave();drawH();hlGo(n);msg("홀을 추가했어요")});
-$("hllist").addEventListener("click",e=>{const ib=e.target.closest("[data-inc]");if(ib){e.preventDefault();const v=ib.dataset.v==="포함"?"별도":ib.dataset.v==="별도"?"":"포함";ib.dataset.v=v;ib.className="hinc-b "+(v==="포함"?"on":v==="별도"?"off":"");ib.textContent=ib.textContent.split(" · ")[0]+" · "+(v||"모름");return}
+// 태그는 바로 저장하고 그 카드만 고침 (적고 있던 메모·상세 칸은 그대로)
+const hlSetTags=(n,tags)=>{const m=hlM[n]=hlM[n]||{};m.tags=tags;try{LSs("wd-hallchk",JSON.stringify(hlM))}catch(x){}
+const d=document.querySelector(`#hllist .hl[data-h="${CSS.escape(n)}"]`);if(!d)return;d.querySelectorAll(".hltags [data-tag]").forEach(b=>b.classList.toggle("on",tags.includes(b.dataset.tag)));
+tags.forEach(t=>{if(!d.querySelector(`.hltags [data-tag="${CSS.escape(t)}"]`)){const b=document.createElement("button");b.type="button";b.className="hltag on";b.dataset.tag=t;b.textContent="🏷️ "+t;d.querySelector(".hltag-add").before(b)}});
+const sm=d.querySelector("summary");sm.querySelectorAll(".tgu").forEach(x=>x.remove());sm.querySelector(".mk").insertAdjacentHTML("beforebegin",tags.map(hlTagH).join(""));const inp=d.querySelector(".hltag-add input");if(inp)inp.value=""};
+$("hllist").addEventListener("click",e=>{const tb=e.target.closest("[data-tag]");if(tb){e.preventDefault();const n=tb.closest(".hl").dataset.h;const h=hlList().find(x=>x[1]===n);const cur=hlTagsOf(h);const t=tb.dataset.tag;hlSetTags(n,cur.includes(t)?cur.filter(x=>x!==t):[...cur,t]);return}
+const ta=e.target.closest("[data-tagadd]");if(ta){e.preventDefault();const inp=ta.parentElement.querySelector("input");const t=inp.value.trim();if(!t)return;const n=ta.closest(".hl").dataset.h;const h=hlList().find(x=>x[1]===n);const cur=hlTagsOf(h);if(!cur.includes(t))hlSetTags(n,[...cur,t]);return}
+const ib=e.target.closest("[data-inc]");if(ib){e.preventDefault();const v=ib.dataset.v==="포함"?"별도":ib.dataset.v==="별도"?"":"포함";ib.dataset.v=v;ib.className="hinc-b "+(v==="포함"?"on":v==="별도"?"off":"");ib.textContent=ib.textContent.split(" · ")[0]+" · "+(v||"모름");return}
 const del=e.target.closest("[data-hldel]");if(del){const n=del.closest(".hl").dataset.h;if(!del.dataset.ok){del.dataset.ok=1;del.textContent="한 번 더 누르면 지워져요";return}for(let i=halls.length-1;i>=0;i--){if(hlKey(halls[i])===n&&!halls[i].src)halls.splice(i,1)}hsave();drawH();drawHL();msg("지웠어요");return}
 const b=e.target.closest("[data-save]");if(!b)return;const d=b.closest(".hl");const n=d.dataset.h;const bd=d.querySelector(".bd");const t=d.querySelector("[data-memo]").value.trim();const ok=d.querySelector("[data-ok]").checked;const now=new Date();const at=(now.getMonth()+1)+"/"+now.getDate()+" "+String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0");
 if(!t&&!ok)delete hlM[n];else hlM[n]={t,ok,at};try{LSs("wd-hallchk",JSON.stringify(hlM))}catch(x){}
@@ -885,7 +908,7 @@ if(now.includes("sel")){selEnd();return}});
 
 /* ===== 모든 탭 줄: 탭을 꾸욱 눌러 고른 뒤, 다른 탭을 누르면 그 탭 앞으로 옮김 (빈 곳을 누르면 맨 뒤로) — 순서는 저장돼서 다른 기기에서도 같음 ===== */
 (()=>{
-const ROWS=["tabs","sub","bsub","csub","hlview","stcat","stfil","stjump","plchips","pcats","hlA","hlN","hlE"];
+const ROWS=["tabs","sub","bsub","csub","hlview","hlT","stcat","stfil","stjump","plchips","pcats","hlA","hlN","hlE"];
 const keyOf=b=>{for(const a of b.attributes){if(/^data-/.test(a.name)&&a.value)return a.name+"="+a.value}return "txt="+b.textContent.trim()};
 let ord={};try{ord=JSON.parse(LSg("wd-taborder")||"{}")||{}}catch(e){ord={}}
 const btns=row=>[...row.children].filter(x=>x.tagName==="BUTTON");
