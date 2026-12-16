@@ -84,6 +84,8 @@ section h2{font-size:26px;margin:8px 0 6px}
 .tot{display:flex;justify-content:space-between;align-items:baseline;background:var(--band);color:#fff;border-radius:14px;padding:14px 16px;margin-bottom:12px}.tot b{font-size:26px}
 .chips{display:flex;gap:6px;overflow-x:auto;padding:4px 16px 8px;margin:0 -16px}
 .chips button{flex:none;font:15px "Poor Story";border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 14px;border-radius:20px;min-height:44px;cursor:pointer}
+.tab-moving{outline:3px dashed var(--rose)!important;outline-offset:2px;transform:scale(1.06)}
+#tabs button,.chips button,#sub button{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .chips button[aria-selected=true]{background:var(--soft);border-color:var(--rose);color:var(--rose);font-weight:700}
 .bp{margin:14px 0 22px}.bp h3{display:flex;justify-content:space-between;font-size:18px;margin:0 0 4px;padding-bottom:6px;border-bottom:2px solid var(--rose)}.bp h3 span{color:var(--rose)}
 .bp .pay{font-size:13px;color:var(--sub);margin:4px 0 6px}
@@ -812,7 +814,37 @@ if(now.includes("view")){$("vw").classList.remove("on");return}
 if(now.includes("sel")){selEnd();return}});
 })();
 
+/* ===== 모든 탭 줄: 탭을 꾸욱 눌러 고른 뒤, 다른 탭을 누르면 그 탭 앞으로 옮김 (빈 곳을 누르면 맨 뒤로) — 순서는 저장돼서 다른 기기에서도 같음 ===== */
+(()=>{
+const ROWS=["tabs","sub","bsub","csub","stcat","stfil","stjump","plchips","pcats","hlA","hlN","hlE"];
+const keyOf=b=>{for(const a of b.attributes){if(/^data-/.test(a.name)&&a.value)return a.name+"="+a.value}return "txt="+b.textContent.trim()};
+let ord={};try{ord=JSON.parse(LSg("wd-taborder")||"{}")||{}}catch(e){ord={}}
+const btns=row=>[...row.children].filter(x=>x.tagName==="BUTTON");
+const apply=()=>{ROWS.forEach(id=>{const row=document.getElementById(id);const o=ord[id];if(!row||!o||!o.length)return;const bs=btns(row);if(bs.length<2)return;
+const idx=b=>{const k=o.indexOf(keyOf(b));return k<0?1e6+bs.indexOf(b):k};const want=bs.slice().sort((a,b)=>idx(a)-idx(b));if(want.every((b,i)=>b===bs[i]))return;
+const anchor=bs[0].previousSibling;let ref=anchor?anchor.nextSibling:row.firstChild;want.forEach(b=>{row.insertBefore(b,ref);ref=b.nextSibling})})};
+new MutationObserver(()=>apply()).observe(document.body,{childList:true,subtree:true});apply();
+let held=null,timer=null,sx=0,sy=0,justHeld=false;
+const rowOf=el=>{const b=el&&el.closest&&el.closest("button");const r=b&&b.parentElement;return r&&ROWS.includes(r.id)?[b,r]:[null,null]};
+const stop=()=>{if(held)held.classList.remove("tab-moving");held=null};
+document.addEventListener("pointerdown",e=>{const [b,r]=rowOf(e.target);if(!b)return;if(held)return;sx=e.clientX;sy=e.clientY;clearTimeout(timer);
+timer=setTimeout(()=>{held=b;justHeld=true;b.classList.add("tab-moving");try{navigator.vibrate&&navigator.vibrate(30)}catch(x){}msg("옮길 자리의 탭을 누르세요 (그 앞으로 가요 · 빈 곳은 맨 뒤 · 같은 탭은 취소)")},550)},true);
+document.addEventListener("pointermove",e=>{if(timer&&(Math.abs(e.clientX-sx)+Math.abs(e.clientY-sy))>10){clearTimeout(timer);timer=null}},true);
+["pointerup","pointercancel"].forEach(t=>document.addEventListener(t,()=>{clearTimeout(timer);timer=null},true));
+document.addEventListener("contextmenu",e=>{if(rowOf(e.target)[0])e.preventDefault()},true);
+document.addEventListener("click",e=>{
+if(justHeld){justHeld=false;e.preventDefault();e.stopPropagation();return} // 꾸욱 누른 뒤 손 뗄 때의 누르기는 무시
+if(!held)return;const row=held.parentElement;const [b,r]=rowOf(e.target);
+e.preventDefault();e.stopPropagation();
+if(b===held){stop();msg("옮기기 취소");return}
+if(r===row&&b){row.insertBefore(held,b)}
+else if(e.target===row||(e.target.closest&&e.target.closest("#"+CSS.escape(row.id))===row)){const bs=btns(row);row.insertBefore(held,bs[bs.length-1].nextSibling)}
+else{stop();msg("옮기기 취소");return}
+ord[row.id]=btns(row).map(keyOf);try{LSs("wd-taborder",JSON.stringify(ord))}catch(x){}stop();msg("탭을 옮겼어요")},true);
+})();
+
 }
+
 
 </script>
 </body>
