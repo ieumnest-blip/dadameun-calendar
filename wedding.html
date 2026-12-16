@@ -167,9 +167,15 @@ section h2{font-size:26px;margin:8px 0 6px}
 .hf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:0 14px 14px}
 .hf label{font-size:13px;color:var(--sub);display:grid;gap:3px}
 .hf label.w{grid-column:1/-1}
+.hinc span{font-size:13px;color:var(--sub)}
+.hinc div{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.hinc-b{font:14px "Poor Story";border:1px solid var(--line);background:var(--bg);color:var(--sub);padding:6px 10px;border-radius:14px;min-height:38px;cursor:pointer}
+.hinc-b.on{border-color:var(--ok);color:var(--ok);font-weight:700}
+.hinc-b.off{border-color:var(--rose);color:var(--rose);font-weight:700}
+.hmore summary{font-size:14px;color:var(--rose);cursor:pointer;padding:4px 0}
 .hf input{font:16px "Poor Story";padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px;width:100%}
 </style>
-<p class="note">홀마다 투어·상담 때 받은 금액을 적으면 합계가 자동으로 계산돼요. 합계 = 대관료 + 식대 × 보증 인원 + 도우미 + 꽃장식 + 기타. 가장 싼 칸은 초록색이에요.</p>
+<p class="note">홀마다 투어·상담 때 받은 내용을 적어요. 보증인원·위치·주차·대관료·식대·예식 간격·계약금·포함 여부·지정 업체·뷔페 후기를 먼저 보고, 나머지는 "더 보기"에 있어요. 합계는 자동으로 계산돼요. 합계 = 대관료 + 식대 × 보증 인원 + 도우미 + 꽃장식 + 기타. 가장 싼 칸은 초록색이에요.</p>
 <div class="scroll"><table class="ht" id="htab"></table></div>
 <h3 style="font-size:18px;margin:20px 0 4px">홀 정보 고치기</h3>
 <div id="hedit"></div>
@@ -541,23 +547,25 @@ $("hllist").addEventListener("change",async e=>{const k=e.target.dataset.pup;if(
 $("hllist").addEventListener("click",e=>{const d=e.target.closest(".hl");if(d)actHall="hall:"+d.dataset.h;const im=e.target.closest("img[data-ps]");if(im){openV(im.dataset.ps,im.dataset.p)}});
 setTimeout(()=>{try{drawHL()}catch(e){console.error(e)}try{onPhotos.push(()=>{const open=[...document.querySelectorAll("#hllist .hl[open]")].map(d=>d.dataset.h);document.querySelectorAll("#hllist .grid[data-g]").forEach(g=>{g.innerHTML=gridH(g.dataset.g)});document.querySelectorAll("#hllist .hl").forEach(d=>{const n=photos.filter(p=>p.s==="hall:"+d.dataset.h).length;const mk=d.querySelector(".mk");const m=hlM[d.dataset.h]||{};if(mk)mk.textContent=(m.t?"📝 메모":"")+(n?" 📷 "+n:"")})})}catch(e){}},0);
 
-const HF=[["n","홀 이름","t",1],["hall","홀·층","t"],["time","예식 시간","t"],["rent","대관료 (만 원)","n"],["meal","식대 대인 (원)","n"],["kid","식대 소인 (원)","n"],["min","보증 인원 (명)","n"],["drink","음료·주류","t"],["helper","예식 도우미 (만 원)","n"],["flower","꽃장식 (만 원)","n"],["etc","기타 추가금 (만 원)","n"],["etcn","기타 추가금 내용","t",1],["incl","포함·서비스","t",1],["dep","계약금 (만 원)","n"],["cancel","취소·위약 규정","t",1],["park","주차","t"],["memo","메모","t",1]];
+/* 웨딩홀 칸: m = 기본으로 보이는 칸, c = 포함 여부 (누를 때마다 포함 → 별도 → 모름), x = "더 보기" 안 칸 */
+const HF=[["n","홀 이름","t",1,"m"],["min","보증 인원 (명)","n",0,"m"],["loc","위치","t",0,"m"],["park","주차장 규모","t",0,"m"],["ptime","무료 주차 시간","t",0,"m"],["rent","대관료 (만 원)","n",0,"m"],["meal","식대 대인 (원)","n",0,"m"],["kid","식대 소인 (원)","n",0,"m"],["gap","예식 간격·분리 예식","t",1,"m"],["dep","계약금 (만 원)","n",0,"m"],["cancel","취소·위약 규정","t",1,"m"],["incF","꽃장식","c",0,"c"],["incD","음료·주류","c",0,"c"],["incH","예식 도우미","c",0,"c"],["incP","폐백실","c",0,"c"],["fixv","지정 업체 (스냅·영상·폐백·생화)","t",1,"m"],["buffet","뷔페 후기","t",1,"m"],["room","신부·혼주 대기실","t",1,"x"],["trans","대중교통","t",1,"x"],["disc","비수기·시간대 할인","t",1,"x"],["hall","홀·층","t",0,"x"],["time","예식 시간","t",0,"x"],["drink","음료·주류 메모","t",0,"x"],["helper","예식 도우미 비용 (만 원)","n",0,"x"],["flower","꽃장식 비용 (만 원)","n",0,"x"],["etc","기타 추가금 (만 원)","n",0,"x"],["etcn","기타 추가금 내용","t",1,"x"],["incl","포함·서비스","t",1,"x"],["memo","메모","t",1,"x"]];
 const HDEF=[{n:"AW호텔 앨리스홀",hall:"8층",time:"토 12시",rent:"100",meal:"49000",kid:"30000",min:"200",drink:"포함",helper:"40",flower:"0",etc:"",etcn:"",incl:"플라워샤워 무료, 꽃 포함",dep:"30",cancel:"계약 후 2주 안에 취소하면 계약금 전액 환불",park:"",memo:"카페 계약서·후기 (2026년)"},{n:"인터불고 만촌",hall:"",time:"",rent:"",meal:"",kid:"",min:"",drink:"",helper:"",flower:"",etc:"",etcn:"",incl:"",dep:"",cancel:"",park:"넓음 (호텔 주차장 같이 사용)",memo:"대구 인기 호텔 예식. 호텔이라 대관료가 다른 곳의 두 배 정도라는 블로그 후기. 투어 후 금액 입력"},{n:"수성호텔",hall:"피오니홀",time:"",rent:"",meal:"",kid:"",min:"",drink:"",helper:"",flower:"",etc:"",etcn:"",incl:"",dep:"",cancel:"",park:"",memo:"피오니홀은 밝고 화사해 인기, 상담 잡는 데 한 달 대기. 블레스홀은 어둡고 층고가 낮다는 후기. 투어 후 금액 입력"}];
 let halls;try{halls=JSON.parse(LSg("wd-halls")||"null")}catch(e){}if(!Array.isArray(halls))halls=HDEF;
 const hsave=()=>{try{LSs("wd-halls",JSON.stringify(halls))}catch(e){}};
 const num=v=>parseFloat(String(v||"").replace(/[^0-9.]/g,""));
 const htot=h=>{const r=num(h.rent),m=num(h.meal),p=num(h.min);if(isNaN(r)&&isNaN(m))return NaN;return (r||0)+((m||0)*(p||0)/10000)+(num(h.helper)||0)+(num(h.flower)||0)+(num(h.etc)||0)};
-const fmt=(k,v)=>{if(v===""||v==null)return"";const n=num(v);if(["meal","kid"].includes(k)&&!isNaN(n))return n.toLocaleString()+"원";if(["rent","helper","flower","etc","dep"].includes(k)&&!isNaN(n))return n===0?"포함":n.toLocaleString()+"만";if(k==="min"&&!isNaN(n))return n+"명";return esc(v)};
+const fmt=(k,v)=>{if(v===""||v==null)return"";const n=num(v);if(["meal","kid"].includes(k)&&!isNaN(n))return n.toLocaleString()+"원";if(["rent","helper","flower","etc","dep"].includes(k)&&!isNaN(n))return n===0?"포함":n.toLocaleString()+"만";if(k==="min"&&!isNaN(n))return n+"명";if(/^inc[A-Z]$/.test(k))return v==="포함"?'<b style="color:var(--ok)">포함</b>':v==="별도"?'<b style="color:var(--rose)">별도</b>':esc(v);return esc(v)};
 const drawH=()=>{const tots=halls.map(htot);const valid=tots.filter(t=>!isNaN(t));const lo=valid.length>1?Math.min(...valid):null;
 const lowest=k=>{const v=halls.map(h=>num(h[k])).filter(x=>!isNaN(x));return v.length>1?Math.min(...v):null};
-const rows=HF.filter(f=>f[0]!=="n").map(([k,l])=>{const mn=["rent","meal","kid","helper","flower","etc"].includes(k)?lowest(k):null;return`<tr><td>${l.replace(/ \(.*\)/,"")}</td>${halls.map(h=>`<td${mn!==null&&num(h[k])===mn?' class="lo"':""}>${fmt(k,h[k])}</td>`).join("")}</tr>`});
+const rows=HF.filter(f=>f[0]!=="n"&&(f[4]!=="x"||halls.some(h=>String(h[f[0]]||"").trim()))).map(([k,l])=>{const mn=["rent","meal","kid","helper","flower","etc"].includes(k)?lowest(k):null;return`<tr><td>${l.replace(/ \(.*\)/,"")}</td>${halls.map(h=>`<td${mn!==null&&num(h[k])===mn?' class="lo"':""}>${fmt(k,h[k])}</td>`).join("")}</tr>`});
 const sum=`<tr class="sum"><td>예상 합계</td>${tots.map(t=>`<td${lo!==null&&t===lo?' class="lo"':""}>${isNaN(t)?"투어 후":Math.round(t).toLocaleString()+"만"}</td>`).join("")}</tr>`;
 const cq=halls.some(h=>h.cq)?`<tr><td>💬 상담 견적</td>${halls.map(h=>`<td>${esc(h.cq||"")}</td>`).join("")}</tr>`:"";
 $("htab").innerHTML=`<thead><tr><th>항목</th>${halls.map(h=>`<th>${h.src?"💬 ":""}${esc(h.n||"이름 없음")}</th>`).join("")}</tr></thead><tbody>${sum}${cq}${rows.join("")}</tbody>`;
 };
-const drawHE=()=>{$("hedit").innerHTML=halls.map((h,i)=>`<details class="hc"><summary>${esc(h.n||"이름 없음")}<span style="color:var(--rose)">고치기</span></summary><div class="hf">${HF.map(([k,l,t,w])=>`<label${w?' class="w"':""}>${l}<input data-h="${i}" data-k="${k}" ${t==="n"?'inputmode="decimal"':""} value="${esc(h[k]||"")}"></label>`).join("")}<button class="btn" type="button" data-hdel="${i}">이 홀 지우기</button></div></details>`).join("")};
+const drawHE=()=>{const open=[...$("hedit").querySelectorAll("details.hc")].map(d=>d.open);const fld=(h,i,[k,l,t,w])=>`<label${w?' class="w"':""}>${l}<input data-h="${i}" data-k="${k}" ${t==="n"?'inputmode="decimal"':""} value="${esc(h[k]||"")}"></label>`;
+$("hedit").innerHTML=halls.map((h,i)=>`<details class="hc"${open[i]?" open":""}><summary>${esc(h.n||"이름 없음")}<span style="color:var(--rose)">고치기</span></summary><div class="hf">${HF.filter(f=>f[4]==="m").map(f=>fld(h,i,f)).join("")}<div class="w hinc"><span>포함 여부 <small>(누를 때마다 포함 → 별도 → 모름)</small></span><div>${HF.filter(f=>f[4]==="c").map(([k,l])=>`<button type="button" class="hinc-b ${h[k]==="포함"?"on":h[k]==="별도"?"off":""}" data-h="${i}" data-inc="${k}">${l} · ${h[k]||"모름"}</button>`).join("")}</div></div><details class="w hmore"><summary>더 보기 (대기실·교통·할인·홀·층·기타 추가금·메모)</summary><div class="hf" style="padding:8px 0 0">${HF.filter(f=>f[4]==="x").map(f=>fld(h,i,f)).join("")}</div></details><button class="btn" type="button" data-hdel="${i}">이 홀 지우기</button></div></details>`).join("")};
 $("hedit").addEventListener("input",e=>{const i=e.target.dataset.h;if(i==null)return;halls[i][e.target.dataset.k]=e.target.value;hsave();drawH();if(e.target.dataset.k==="n")e.target.closest("details").querySelector("summary").firstChild.textContent=e.target.value||"이름 없음"});
-$("hedit").addEventListener("click",e=>{const b=e.target.closest("[data-hdel]");if(!b)return;if(!b.dataset.ok){b.dataset.ok=1;b.textContent="한 번 더 누르면 지워져요";return}halls.splice(Number(b.dataset.hdel),1);hsave();drawH();drawHE()});
+$("hedit").addEventListener("click",e=>{const ib=e.target.closest("[data-inc]");if(ib){const h=halls[ib.dataset.h],k=ib.dataset.inc;h[k]=h[k]==="포함"?"별도":h[k]==="별도"?"":"포함";if(!h[k])delete h[k];hsave();drawH();drawHE();return}const b=e.target.closest("[data-hdel]");if(!b)return;if(!b.dataset.ok){b.dataset.ok=1;b.textContent="한 번 더 누르면 지워져요";return}halls.splice(Number(b.dataset.hdel),1);hsave();drawH();drawHE()});
 $("hadd").addEventListener("click",()=>{halls.push({n:"새 웨딩홀"});hsave();drawH();drawHE();const d=$("hedit").lastElementChild;d.open=true;d.querySelector("input").select()});
 drawH();drawHE();
 $("okst").innerHTML=OKST.map(r=>`<tr><td class="rng" style="color:var(--rose);font-weight:700">${r[0]}</td><td>${r[1]}</td></tr>`).join("");
