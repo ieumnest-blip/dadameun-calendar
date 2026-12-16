@@ -564,7 +564,7 @@ const HL_TAG_ICON={"야외 단독":"🌿","야외홀":"🌿","단독홀":"🏛�
 const hlTagsOf=h=>{const m=hlM[h[1]];if(m&&Array.isArray(m.tags))return m.tags;return h[3]?[h[3]]:[]};
 const hlAllTags=()=>{const s=new Set();Object.values(hlM).forEach(m=>(m&&m.tags||[]).forEach(t=>s.add(t)));return[...s]};
 const hlTagH=t=>`<span class="tg tgu">${HL_TAG_ICON[t]||"🏷️"} ${esc(t)}</span>`;
-let hlT="전체";
+let hlT=[]; // 고른 태그들 (여러 개 고르면 다 붙은 홀만)
 const HL_ETC=[["전체",()=>true],["⭐ 즐겨찾기",(h,m)=>!!(m&&m.fav)],["야외 예식",h=>hlTagsOf(h).some(t=>/야외/.test(t))],["상세 적은 곳",h=>hlHasDetail(h[1])],["메모 있는 곳",(h,m)=>!!(m&&m.t)],["확인한 곳",(h,m)=>!!(m&&m.ok)],["아직 안 본 곳",(h,m)=>!(m&&m.ok)]];
 let hlA="전체",hlN="전체",hlE="전체",hlM={};try{hlM=JSON.parse(LSg("wd-hallchk")||"{}")||{}}catch(e){hlM={}}
 /* 홀 확인 리스트 ↔ 홀 상세(halls): 이름으로 짝지음 (예: "AW호텔 앨리스홀" → "AW호텔") */
@@ -595,13 +595,15 @@ const hlTagShort=t=>(HL_TAG_ICON[t]||"🏷️")+String(t).replace(/\s*좋음$/,"
 const hlFavBox=all=>{const favs=all.filter(h=>(hlM[h[1]]||{}).fav);if(!favs.length)return"";
 return`<div class="hlfavbox"><h3>⭐ 즐겨찾기 <span class="note" style="font-size:13px">${favs.length}곳 · 누르면 그 홀로</span></h3>${HL_AREA_ALL.filter(a=>favs.some(h=>h[0]===a)).map(a=>`<div class="hlfavrow"><b>${esc(a)}</b><div>${favs.filter(h=>h[0]===a).map(h=>{const tg=hlTagsOf(h);const mn=num((hlMain(h[1])||{}).min);return`<button type="button" class="hlfavgo" data-go="${esc(h[1])}"><span class="fn">★ ${esc(h[1])}${isNaN(mn)?"":` <i>${mn}명</i>`}</span>${tg.length?`<span class="ft">${tg.map(t=>esc(hlTagShort(t))).join(" ")}</span>`:""}</button>`}).join("")}</div></div>`).join("")}</div>`};
 /* 태그 줄: 기본 태그는 늘 다 보이고(붙인 홀 수 같이), 직접 만든 태그는 붙인 게 있을 때 */
-const hlTagRow=L0=>{const used=[...new Set(L0.flatMap(h=>hlTagsOf(h)))];const tl=["전체",...HL_TAGS,...used.filter(t=>!HL_TAGS.includes(t))];if(!tl.includes(hlT))hlT="전체";
-$("hlT").innerHTML=`<b>태그</b>`+tl.map(t=>{const n=t==="전체"?0:L0.filter(h=>hlTagsOf(h).includes(t)).length;return`<button type="button" data-v="${esc(t)}" aria-selected="${t===hlT}"${t!=="전체"&&!n?' class="zero"':""}>${t==="전체"?"전체":(HL_TAG_ICON[t]||"🏷️")+" "+esc(t)+(n?" "+n:"")}</button>`}).join("")};
+const hlHasAll=(h,ts)=>{const g=hlTagsOf(h);return ts.every(t=>g.includes(t))};
+const hlTagRow=L0=>{const used=[...new Set(L0.flatMap(h=>hlTagsOf(h)))];const tl=["전체",...HL_TAGS,...used.filter(t=>!HL_TAGS.includes(t))];hlT=hlT.filter(t=>tl.includes(t));
+// 숫자 = 지금 고른 태그에 이 태그까지 더했을 때 맞는 홀 수
+$("hlT").innerHTML=`<b>태그</b>`+tl.map(t=>{if(t==="전체")return`<button type="button" data-v="전체" aria-selected="${!hlT.length}">전체</button>`;const on=hlT.includes(t);const n=L0.filter(h=>hlHasAll(h,on?hlT:[...hlT,t])).length;return`<button type="button" data-v="${esc(t)}" aria-selected="${on}"${!n&&!on?' class="zero"':""}>${on?"✓ ":""}${HL_TAG_ICON[t]||"🏷️"} ${esc(t)}${n?" "+n:""}</button>`}).join("")+(hlT.length>1?`<span class="note" style="flex:none;align-self:center;font-size:12.5px">${hlT.length}개 다 되는 곳</span>`:"")};
 const drawHL=()=>{const L0=hlList();HL_AREAS=["전체",...HL_AREA_ALL.filter(a=>L0.some(h=>h[0]===a))];if(!HL_AREAS.includes(hlA))hlA="전체";hlChips("hlA",HL_AREAS,hlA,"지역");hlChips("hlN",HL_NS,hlN,"보증인원");hlChips("hlE",HL_ETC,hlE,"보기");hlTagRow(L0);
 const open=[...document.querySelectorAll("#hllist .hl[open]")].map(d=>d.dataset.h);
 const nf=(HL_NS.find(x=>x[0]===hlN)||HL_NS[0])[1],ef=(HL_ETC.find(x=>x[0]===hlE)||HL_ETC[0])[1];
 const minOf=h=>{const m=hlMain(h[1]);const v=m?num(m.min):NaN;return isNaN(v)?h[2]:v}; // 카드에 적은 보증인원이 있으면 그걸로 고르고 정렬
-const all=hlList();const L=all.filter(h=>(hlA==="전체"||h[0]===hlA)&&(h[4]===1&&isNaN(num((hlMain(h[1])||{}).min))||nf(minOf(h)))&&ef(h,hlM[h[1]])&&(hlT==="전체"||hlTagsOf(h).includes(hlT)));
+const all=hlList();const L=all.filter(h=>(hlA==="전체"||h[0]===hlA)&&(h[4]===1&&isNaN(num((hlMain(h[1])||{}).min))||nf(minOf(h)))&&ef(h,hlM[h[1]])&&hlHasAll(h,hlT));
 const areas=HL_AREAS.slice(1).filter(a=>L.some(h=>h[0]===a));
 const favBox=hlFavBox(all);
 $("hllist").innerHTML=`<div id="hlfavwrap">${favBox}</div>`+(L.length?areas.map(a=>`<h3 class="hl-g">${esc(a)} <span class="note" style="font-size:13px">${L.filter(h=>h[0]===a).length}곳</span></h3>`+L.filter(h=>h[0]===a).sort((x,y)=>minOf(x)-minOf(y)).map(hlCard).join("")).join(""):`<div class="empty">조건에 맞는 홀이 없어요.</div>`)
@@ -610,7 +612,7 @@ open.forEach(n=>{const d=document.querySelector(`#hllist .hl[data-h="${CSS.escap
 const hlView=v=>{document.querySelectorAll("#hlview button").forEach(x=>x.setAttribute("aria-selected",x.dataset.v===v));$("hltab").hidden=v!=="tab";$("hlcard").hidden=v==="tab";if(v==="tab")try{drawH()}catch(e){}};
 $("hlview").addEventListener("click",e=>{const b=e.target.closest("button");if(b)hlView(b.dataset.v)});
 const hlGo=name=>{hlView("card");hlA="전체";hlN="전체";hlE="전체";document.querySelectorAll("#csub button").forEach(x=>x.setAttribute("aria-selected",x.dataset.c==="cmpL"));["cmpP","cmpH","cmpC","cmpK","cmpL"].forEach(id=>$(id).hidden=id!=="cmpL");drawHL();const d=document.querySelector(`#hllist .hl[data-h="${CSS.escape(name)}"]`);if(d){d.open=true;setTimeout(()=>window.scrollTo({top:d.getBoundingClientRect().top+window.scrollY-120,behavior:"smooth"}),50)}};
-["hlA","hlN","hlE","hlT"].forEach(id=>$(id).addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(id==="hlA")hlA=b.dataset.v;else if(id==="hlN")hlN=b.dataset.v;else if(id==="hlT")hlT=b.dataset.v;else hlE=b.dataset.v;drawHL()}));
+["hlA","hlN","hlE","hlT"].forEach(id=>$(id).addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(id==="hlA")hlA=b.dataset.v;else if(id==="hlN")hlN=b.dataset.v;else if(id==="hlT"){const v=b.dataset.v;hlT=v==="전체"?[]:hlT.includes(v)?hlT.filter(x=>x!==v):[...hlT,v]}else hlE=b.dataset.v;drawHL()}));
 $("hllist").addEventListener("submit",e=>{const f=e.target.closest("[data-hladd]");if(!f)return;e.preventDefault();const n=f.querySelector("input").value.trim();if(!n)return;if(hlList().some(x=>x[1]===n)){msg("이미 있는 홀이에요");hlGo(n);return}halls.push({n});hsave();drawH();hlGo(n);msg("홀을 추가했어요")});
 // 태그는 바로 저장하고 그 카드만 고침 (적고 있던 메모·상세 칸은 그대로)
 const hlSetTags=(n,tags)=>{const m=hlM[n]=hlM[n]||{};m.tags=tags;try{LSs("wd-hallchk",JSON.stringify(hlM))}catch(x){}
