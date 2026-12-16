@@ -2473,8 +2473,31 @@
   .ss-pop-row.past { opacity: .55; }
   .ss-pop-row.today { border-color: #4dabf7; background: #e7f5ff; }
   .ss-pop-row.empty { cursor: default; color: #999; border-style: dashed; }
+  .ss-pop.wide { width: min(640px, 94vw); }
+  #siteStatusWrap .ss-money-btn { flex: none; margin-left: 6px; border: 1px solid #c7d6de; border-radius: 6px; background: #fff; font-size: 15px; line-height: 1; padding: 2px 5px; cursor: pointer; }
+  #siteStatusWrap .ss-money-btn:hover { background: #fff9db; }
+  .ss-money-legend { font-size: 11.5px; color: #789; margin: 2px 2px 6px; }
+  .ss-pop-row.ss-money-row { cursor: default; flex-wrap: wrap; align-items: center; }
+  .ss-money-segs { display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 auto; }
+  .ss-money-seg { display: inline-flex; gap: 4px; align-items: baseline; padding: 2px 7px; border: 1px solid #d5e1ea; border-radius: 6px; background: #fff; font-family: inherit; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
+  .ss-money-seg b { font-size: 13px; }
+  .ss-money-seg.before { border-style: dashed; color: #c2410c; font-weight: 700; }
+  .ss-money-seg.na { background: #f3f3f3; color: #aaa; }
+  .ss-money-seg.billed { color: #1f4e79; }
+  .ss-money-seg.paid { background: #ebfbee; border-color: #b2f2bb; color: #2b8a3e; }
+  .ss-money-seg.done { background: #f1f3f5; color: #868e96; }
+  .ss-money-seg.insp { background: #fff5f5; border-color: #ffa8a8; color: #c92a2a; font-weight: 700; }
+  .ss-money-seg.part { background: #fff4e6; border-color: #ffc078; color: #d9480f; }
+  .ss-money-edit { display: inline-flex; gap: 2px; align-items: center; }
+  .ss-money-edit .ss-pay-input { width: 76px; min-height: 22px; border: 1.5px solid #3d8fc0; border-radius: 5px; font-family: inherit; font-size: 12.5px; padding: 0 3px; text-align: center; box-sizing: border-box; }
+  .ss-money-edit .ss-pay-input.bad { border-color: #e03131; background: #fff5f5; }
+  .ss-money-edit .ss-bill-ck { flex: none; width: 22px; height: 22px; padding: 0; border: 1.5px solid #2f9e44; border-radius: 5px; background: #ebfbee; color: #2f9e44; font-weight: 900; font-size: 13px; line-height: 1; cursor: pointer; }
+  .ss-money-edit .ss-bill-ck.ss-na-ck { border-color: #adb5bd; background: #f1f3f5; color: #868e96; }
   .ss-pop-site-name { flex: none; min-width: 74px; font-weight: 800; color: #33546b; }
   .ss-pop-row.empty .ss-pop-site-name { opacity: .8; }
+  .ss-pop-row.before .ss-pop-txt { color: #c2410c; font-weight: 700; }
+  .ss-pop-row.na { background: #f6f6f6; }
+  .ss-pop-row.na .ss-pop-txt { color: #999; }
   .ss-pop-date { flex: none; min-width: 40px; font-weight: 700; color: #2b8a3e; }
   .ss-pop-txt { flex: 1 1 auto; word-break: keep-all; overflow-wrap: anywhere; }
   .site-status .ss-bill { display: flex; flex-direction: column; align-items: stretch; gap: 2px; }
@@ -4263,6 +4286,7 @@ function parseYmdNum(t) {
 /* 현장 현황 머리 그림을 누르면 뜨는 목록 (청구 → 현장별 입금 내역 / 전기 완료 → 사용전 검사 일정)
    줄을 누르면 그 날짜로 이동 */
 function showSiteListPop(title, entries, billKey, siteList) {
+  renderSiteStatus._moneyOpen = false;
   let bg = document.getElementById('ssPopBg');
   if (!bg) {
     bg = document.createElement('div'); bg.id = 'ssPopBg'; bg.className = 'ss-pop-bg';
@@ -4297,12 +4321,13 @@ function showSiteListPop(title, entries, billKey, siteList) {
     const names = siteList.filter((x) => !x.hidden).map((x) => x.name);
     entries.forEach((p) => { if (p.site && !names.includes(p.site)) names.push(p.site); });
     let any = false;
+    const later = [];
     names.forEach((nm) => {
       const ps = entries.filter((p) => p.site === nm).sort((a, b) => (a.k < b.k ? -1 : 1));
       const x = siteList.find((y) => y.name === nm);
       const billed = x && x.vals && x.vals[billKey] && (x.vals[billKey].on || x.vals[billKey].date);
       const na = x && x.vals && x.vals[billKey] && x.vals[billKey].na;
-      if (!ps.length && (!billed || na)) return; // 청구도 입금도 없는 현장은 빼기
+      if (!ps.length && (!billed || na)) { later.push({ nm, x, na }); return; } // 청구 전·청구 안 해도 되는 현장은 맨 아래에
       any = true;
       // 한 현장에 한 줄: 이름 + 입금 날짜들 (제목에서 그림·현장 이름·"중도금 입금" 뺀 나머지 내용도 짧게)
       const r = document.createElement('div'); r.className = 'ss-pop-row';
@@ -4328,6 +4353,18 @@ function showSiteListPop(title, entries, billKey, siteList) {
       r.append(gn, dt);
       body.appendChild(r);
     });
+    // 청구 전 현장, 그 아래 청구 안 해도 되는 현장 (현장 현황에서 "–" 로 둔 곳)
+    later.sort((p, q) => (p.na === q.na ? 0 : p.na ? 1 : -1)).forEach(({ nm, x, na }) => {
+      const r = document.createElement('div'); r.className = 'ss-pop-row empty' + (na ? ' na' : ' before');
+      const gn = document.createElement('span'); gn.className = 'ss-pop-site-name';
+      gn.textContent = (x && x.num ? x.num + ' ' : '') + nm;
+      if (x && x.num) gn.style.color = rangeNumColor(x.num);
+      const dt = document.createElement('span'); dt.className = 'ss-pop-txt';
+      dt.textContent = na ? '청구 안 해도 되는 곳' : '청구 전';
+      r.append(gn, dt);
+      body.appendChild(r);
+      any = true;
+    });
     if (!any) { const e1 = document.createElement('div'); e1.className = 'ss-pop-row empty'; e1.textContent = '이 청구의 입금 일정이 아직 없어요'; body.appendChild(e1); }
   } else {
     // 날짜순 목록 (지난 일정은 흐리게)
@@ -4339,6 +4376,171 @@ function showSiteListPop(title, entries, billKey, siteList) {
   box.appendChild(body);
   bg.appendChild(box);
   bg.classList.add('show');
+}
+/* 공사 일정 한 번에: 현장마다 한 줄에 🔩 구조물 · 🎛️ 전기 · ⚡ 사용전 검사 (칸을 누르면 그 날짜로) */
+function showWorkAllPop(workLog, inspLog, siteList) {
+  const now = new Date(), tk = keyOf(now.getFullYear(), now.getMonth(), now.getDate());
+  const md = (k) => Number(k.slice(5, 7)) + '/' + Number(k.slice(8, 10));
+  const state = (a, b) => (b < tk ? '끝' : a > tk ? '예정' : '진행 중');
+  openSsPop('🏗️ 현장별 공사 일정', (body) => {
+    const legend = document.createElement('div'); legend.className = 'ss-money-legend';
+    legend.textContent = '🔩 구조물 · 🎛️ 전기 · ⚡ 사용전 검사  ·  칸을 누르면 그 날짜로';
+    body.appendChild(legend);
+    siteList.filter((x) => !x.hidden).forEach((x) => {
+      const r = ssPopRow(x); r.classList.add('ss-money-row');
+      const segs = document.createElement('span'); segs.className = 'ss-money-segs';
+      const add = (ico, label, cls, go) => {
+        const sg = document.createElement('button'); sg.type = 'button'; sg.className = 'ss-money-seg ' + cls;
+        sg.textContent = ico + ' ' + label;
+        if (go) { sg.title = '누르면 ' + go + ' 로 이동'; sg.addEventListener('click', (e) => { e.stopPropagation(); closeSsPop(); selectDate(go); }); }
+        else sg.style.cursor = 'default';
+        segs.appendChild(sg);
+      };
+      [['str', '🔩'], ['elec', '🎛️']].forEach(([stg, ico]) => {
+        const ws = workLog.filter((w) => w.site === x.name && w.stage === stg).sort((a, b) => (a.start < b.start ? -1 : 1));
+        if (!ws.length) { add(ico, '없음', 'na', null); return; }
+        ws.forEach((w) => { const t = state(w.start, w.end); add(ico, (w.start === w.end ? md(w.start) : md(w.start) + '~' + md(w.end)) + ' ' + t, t === '끝' ? 'done' : t === '예정' ? 'billed' : 'part', w.start); });
+      });
+      const ins = inspLog.filter((p) => p.site === x.name).sort((a, b) => (a.k < b.k ? -1 : 1));
+      if (!ins.length) add('⚡', '사용전 검사 없음', 'na', null);
+      else ins.forEach((p) => add('⚡', md(p.k) + ' 사용전 검사' + (p.k < tk ? ' 끝' : p.k === tk ? ' 오늘' : ''), p.k < tk ? 'done' : 'insp', p.k));
+      r.appendChild(segs);
+      body.appendChild(r);
+    });
+  }, true);
+}
+/* 구조물·전기 공사 일정: 현장마다 한 줄 (착공 ~ 완료, 진행 중/예정/끝) */
+function showWorkListPop(title, entries, stage, siteList) {
+  const now = new Date(), tk = keyOf(now.getFullYear(), now.getMonth(), now.getDate());
+  const md = (k) => Number(k.slice(5, 7)) + '/' + Number(k.slice(8, 10));
+  const rows = [], later = [];
+  siteList.filter((x) => !x.hidden).forEach((x) => {
+    const ws = entries.filter((w) => w.site === x.name).sort((a, b) => (a.start < b.start ? -1 : 1));
+    if (!ws.length) { later.push(x); return; }
+    rows.push({ x, ws });
+  });
+  openSsPop(title, (body) => {
+    rows.forEach(({ x, ws }) => {
+      const r = ssPopRow(x);
+      const dt = document.createElement('span'); dt.className = 'ss-pop-txt';
+      dt.textContent = ws.map((w) => (w.start === w.end ? md(w.start) : md(w.start) + ' ~ ' + md(w.end)) + (w.end < tk ? ' 끝' : w.start > tk ? ' 예정' : ' 진행 중')).join('  ·  ');
+      const lastW = ws[ws.length - 1];
+      if (lastW.end < tk) r.classList.add('past'); else if (lastW.start <= tk) r.classList.add('today');
+      r.appendChild(dt);
+      r.title = '누르면 ' + ws[0].start + ' 로 이동';
+      r.addEventListener('click', () => { closeSsPop(); selectDate(ws[0].start); });
+      body.appendChild(r);
+    });
+    later.forEach((x) => {
+      const r = ssPopRow(x); r.classList.add('empty', 'before');
+      const dt = document.createElement('span'); dt.className = 'ss-pop-txt'; dt.textContent = (stage === 'str' ? '구조물' : '전기') + ' 일정 없음';
+      r.appendChild(dt); body.appendChild(r);
+    });
+    if (!rows.length && !later.length) { const e1 = document.createElement('div'); e1.className = 'ss-pop-row empty'; e1.textContent = '현장이 없어요'; body.appendChild(e1); }
+  });
+}
+function ssPopRow(x) {
+  const r = document.createElement('div'); r.className = 'ss-pop-row';
+  const gn = document.createElement('span'); gn.className = 'ss-pop-site-name';
+  gn.textContent = (x && x.num ? x.num + ' ' : '') + x.name;
+  if (x && x.num) gn.style.color = rangeNumColor(x.num);
+  r.appendChild(gn);
+  return r;
+}
+function closeSsPop() { const bg = document.getElementById('ssPopBg'); if (bg) bg.classList.remove('show'); renderSiteStatus._moneyOpen = false; }
+function openSsPop(title, fill, wide) {
+  let bg = document.getElementById('ssPopBg');
+  if (!bg) {
+    bg = document.createElement('div'); bg.id = 'ssPopBg'; bg.className = 'ss-pop-bg';
+    bg.addEventListener('click', (e) => { if (e.target === bg) closeSsPop(); });
+    document.body.appendChild(bg);
+  }
+  const keepScroll = bg.classList.contains('show') && bg.querySelector('.ss-pop-body') ? bg.querySelector('.ss-pop-body').scrollTop : 0;
+  bg.innerHTML = '';
+  const box = document.createElement('div'); box.className = 'ss-pop' + (wide ? ' wide' : '');
+  const h = document.createElement('div'); h.className = 'ss-pop-head';
+  const ht = document.createElement('span'); ht.textContent = title;
+  const xb = document.createElement('button'); xb.type = 'button'; xb.className = 'ss-pop-x'; xb.textContent = '✕';
+  xb.addEventListener('click', closeSsPop);
+  h.append(ht, xb); box.appendChild(h);
+  const body = document.createElement('div'); body.className = 'ss-pop-body';
+  fill(body);
+  box.appendChild(body);
+  bg.appendChild(box);
+  bg.classList.add('show');
+  body.scrollTop = keepScroll;
+}
+/* 💰 청구·입금 현황: 현장마다 한 줄, 🧾1~4 각각 "청구일 → 입금일"
+   칸을 누르면 청구 날짜를 숫자로 쓰기 / ✓ 날짜 없이 청구 / – 이 현장은 이 청구 없음 */
+function showMoneyPop() {
+  const M = renderSiteStatus._money;
+  if (!M) return;
+  renderSiteStatus._moneyOpen = true;
+  const md = (k) => Number(k.slice(5, 7)) + '/' + Number(k.slice(8, 10));
+  const NAMES = { 1: '계약금', 2: '중도금', 3: '중도금', 4: '잔금' };
+  let hid = [];
+  try { hid = JSON.parse(localStorage.getItem('yearlyCalendarSiteColHidden_acc1') || '[]') || []; } catch (e) { hid = []; }
+  const stages = [1, 2, 3, 4].filter((n) => !hid.includes('bill' + n));
+  openSsPop('💰 청구·입금 현황', (body) => {
+    const legend = document.createElement('div'); legend.className = 'ss-money-legend';
+    legend.textContent = stages.map((n) => n + ' ' + NAMES[n]).join(' · ') + '  ·  칸을 누르면 청구 날짜 쓰기';
+    body.appendChild(legend);
+    M.list.filter((x) => !x.hidden).forEach((x) => {
+      const r = ssPopRow(x); r.classList.add('ss-money-row');
+      const segs = document.createElement('span'); segs.className = 'ss-money-segs';
+      stages.forEach((n) => {
+        const v = M.valOf(x.name, 'bill' + n);
+        const ps = M.payLog.filter((p) => p.site === x.name && p.n === String(n)).sort((a, b) => (a.k < b.k ? -1 : 1));
+        const lastPay = ps.length ? ps[ps.length - 1].k : v.pay;
+        const part = ps.length ? /나머지|일부|잔액|부분|미입금/.test((ps[ps.length - 1].it.title || '') + ' ' + (ps[ps.length - 1].it.text || '')) : v.part;
+        const sg = document.createElement('button'); sg.type = 'button'; sg.className = 'ss-money-seg';
+        const num = document.createElement('b'); num.textContent = n; num.style.color = rangeNumColor(n);
+        const tx = document.createElement('span');
+        if (v.na) { sg.classList.add('na'); tx.textContent = '필요 없음'; }
+        else if (!v.on) { sg.classList.add('before'); tx.textContent = '청구 전'; }
+        else {
+          const billTxt = v.date ? md(v.date) : '청구✓';
+          if (lastPay || v.payOk) { tx.textContent = billTxt + ' → ' + (lastPay ? md(lastPay) : '입금✓') + (part ? ' 일부' : ''); sg.classList.add(part ? 'part' : 'paid'); }
+          else { tx.textContent = billTxt + ' → 입금 전'; sg.classList.add('billed'); }
+        }
+        sg.append(num, tx);
+        sg.title = '🧾' + n + ' ' + NAMES[n] + (v.date ? ' · 청구 ' + v.date : '') + (lastPay ? ' · 입금 ' + lastPay + (ps.length > 1 ? ' (입금 ' + ps.length + '번)' : '') : '') + '\n누르면 청구 날짜를 숫자로 쓰기 (예: 261210) · ✓ 날짜 없이 청구 · – 필요 없음 · 지우고 엔터 = 달력대로';
+        sg.addEventListener('click', (e) => { e.stopPropagation(); editMoneySeg(sg, x.name, n, v); });
+        segs.appendChild(sg);
+      });
+      r.appendChild(segs);
+      body.appendChild(r);
+    });
+  }, true);
+}
+function editMoneySeg(sg, name, n, v) {
+  const stage = 'bill' + n;
+  const box2 = document.createElement('span'); box2.className = 'ss-money-edit';
+  const inp = document.createElement('input');
+  inp.type = 'text'; inp.inputMode = 'numeric'; inp.className = 'ss-pay-input'; inp.placeholder = '261210'; inp.maxLength = 8;
+  inp.value = v.date ? v.date.slice(2).replace(/-/g, '') : '';
+  const ck = document.createElement('button'); ck.type = 'button'; ck.className = 'ss-bill-ck'; ck.textContent = '✓'; ck.title = '날짜 없이 청구했다고 체크';
+  const na = document.createElement('button'); na.type = 'button'; na.className = 'ss-bill-ck ss-na-ck'; na.textContent = '–'; na.title = v.na ? '다시 필요함으로' : '이 현장은 이 청구 필요 없음';
+  box2.append(inp, ck, na);
+  sg.replaceWith(box2);
+  inp.focus(); inp.select();
+  let done = false;
+  const save = (fn) => { done = true; const s2 = loadSiteStatus(); s2[name] = s2[name] || {}; fn(s2[name]); saveSiteStatus(s2); renderSiteStatus(); showMoneyPop(); };
+  [ck, na].forEach((bb) => { bb.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); }); bb.addEventListener('mousedown', (ev) => ev.preventDefault()); });
+  ck.addEventListener('click', (ev) => { ev.stopPropagation(); if (!done) save((o) => { o[stage] = true; delete o[stage + 'Date']; }); });
+  na.addEventListener('click', (ev) => { ev.stopPropagation(); if (!done) save((o) => { if (v.na) delete o[stage]; else { o[stage] = 'na'; delete o[stage + 'Date']; } }); });
+  const finish = (mode) => {
+    if (done) return;
+    if (mode === 'cancel') { done = true; showMoneyPop(); return; }
+    const t = inp.value.trim();
+    if (!t) { save((o) => { if (o[stage] !== 'na') delete o[stage]; delete o[stage + 'Date']; }); return; }
+    const k2 = parseYmdNum(t);
+    if (!k2) { inp.classList.add('bad'); inp.select(); return; }
+    save((o) => { o[stage] = true; o[stage + 'Date'] = k2; });
+  };
+  inp.addEventListener('keydown', (ev) => { ev.stopPropagation(); if (ev.key === 'Enter' && !ev.isComposing) { ev.preventDefault(); finish('ok'); } else if (ev.key === 'Escape') finish('cancel'); });
+  inp.addEventListener('click', (ev) => ev.stopPropagation());
+  inp.addEventListener('blur', () => setTimeout(() => finish('ok'), 0));
 }
 function renderSiteStatus() {
   const box = document.getElementById('siteStatusBox');
@@ -4370,6 +4572,7 @@ function renderSiteStatus() {
   const auto = {};
   const payLog = []; // 청구 머리 그림을 누르면 보이는 현장별 입금 내역
   const inspLog = []; // 전기 완료 머리 그림을 누르면 보이는 사용전 검사 일정
+  const workLog = []; // 구조물·전기 착공 머리 그림을 누르면 보이는 공사 일정
   Object.keys(memos).forEach((k) => (memos[k] || []).forEach((it) => {
     if (!it) return;
     const title = it.title || firstLine(it.text);
@@ -4390,6 +4593,11 @@ function renderSiteStatus() {
     if (!stage) return;
     const day = it.groupId ? (it.start || k) : k;
     const endDay = it.groupId ? (it.end || k) : k;
+    if ((stage === 'str' || stage === 'elec') && !it.followOf) { // 머리 그림을 누르면 보이는 공사 일정 (현장마다 한 번만)
+      const nm1 = siteShortName(title), x1 = nm1 && findSite(nm1);
+      const key1 = stage + '|' + (it.groupId || k + title);
+      if (x1 && !workLog.some((w) => w.key === key1)) workLog.push({ key: key1, stage, site: x1.name, start: day, end: endDay, title });
+    }
     if (day > todayK && !/^bill/.test(stage)) return; // 청구는 달력에 들어가 있기만 하면 체크 (날짜 상관없음)
     const name = siteShortName(title);
     if (!name) return;
@@ -4454,6 +4662,8 @@ function renderSiteStatus() {
     renderSiteStatus._calT = setTimeout(() => { if (typeof renderCalendar === 'function') renderCalendar(); }, 0);
   }
   const hiddenCount = sites.filter(isHidden).length;
+  renderSiteStatus._money = { list, payLog, valOf };
+  if (document.getElementById('ssPopBg') && document.getElementById('ssPopBg').classList.contains('show') && renderSiteStatus._moneyOpen) setTimeout(() => showMoneyPop(), 0);
   box.innerHTML = '';
   // 정렬 고르기: 제목 줄 오른쪽 (⠿ 위치 옮기기 손잡이 왼쪽)
   const titleEl = document.querySelector('#siteStatusWrap .memo-freebox-title');
@@ -4466,6 +4676,12 @@ function renderSiteStatus() {
     ['click', 'pointerdown', 'mousedown', 'touchstart'].forEach((ev) => sel.addEventListener(ev, (e) => e.stopPropagation(), { passive: true }));
     const cb = titleEl.querySelector('.memo-collapse-btn');
     titleEl.insertBefore(sel, cb || null);
+    // 💰 청구·입금 창 단추 (제목 옆)
+    const mb = document.createElement('button');
+    mb.type = 'button'; mb.className = 'ss-money-btn'; mb.textContent = '💰'; mb.title = '청구·입금 현황';
+    ['pointerdown', 'mousedown', 'touchstart'].forEach((ev) => mb.addEventListener(ev, (e) => e.stopPropagation(), { passive: true }));
+    mb.addEventListener('click', (e) => { e.stopPropagation(); showMoneyPop(); });
+    titleEl.insertBefore(mb, sel);
   }
   if (sel) {
     sel.innerHTML = '';
@@ -4501,7 +4717,7 @@ function renderSiteStatus() {
     hidCols = hidCols.filter((k) => COL_DEFS[k]);
     renderSiteStatus._hidCols = hidCols;
     renderSiteStatus._colDefs = COL_DEFS;
-    colOrder = colOrder.filter((k) => !hidCols.includes(k));
+    colOrder = colOrder.filter((k) => !hidCols.includes(k) && !/^bill/.test(k)); // 청구는 💰 청구·입금 창으로 옮김
     const visRows = list.filter((x) => !x.hidden);
     const colDone = (k) => /^bill/.test(k) && visRows.length > 0 && visRows.every((x) => x.vals[k] && (x.vals[k].on || x.vals[k].na));
     const savedOrder = colOrder.slice();
@@ -4611,13 +4827,13 @@ function renderSiteStatus() {
         th.dataset.col = key;
         if (def.svg) th.innerHTML = '<span class="ss-head-ico">' + def.svg + '</span>';
         else { const ic = document.createElement('span'); ic.className = 'ss-head-ico'; ic.textContent = def.ico; th.appendChild(ic); }
-        th.title = def.tip + (colDone(key) ? ' · 모든 현장 끝남' : '') + (/^bill/.test(key) ? ' · 누르면 현장별 입금 내역' : key === 'elecEnd' ? ' · 누르면 사용전 검사 일정' : '') + ' · 끌어서 열 순서 바꾸기';
-        if (/^bill/.test(key) || key === 'elecEnd') {
+        th.title = def.tip + (colDone(key) ? ' · 모든 현장 끝남' : '') + (/^bill/.test(key) ? ' · 누르면 현장별 입금 내역' : ' · 누르면 현장별 구조물·전기·사용전 검사 일정') + ' · 끌어서 열 순서 바꾸기';
+        if (/^bill/.test(key) || key === 'elecEnd' || /^str/.test(key) || key === 'elec') {
           th.classList.add('ss-head-click');
           th.addEventListener('click', (e) => {
             if (e.target.closest('.ss-col-grip, .ss-col-hide') || th._dragged) { th._dragged = false; return; }
-            if (key === 'elecEnd') showSiteListPop('⚡ 사용전 검사 일정', inspLog, null, list);
-            else { const n0 = key.slice(4); showSiteListPop('💵' + n0 + ' ' + (def.tip.match(/\((.+)\)/) || ['', ''])[1] + ' 입금 내역', payLog.filter((p) => p.n === n0), key, list); }
+            if (!/^bill/.test(key)) showWorkAllPop(workLog, inspLog, list); // 구조물·전기·사용전 검사를 한 번에
+            if (/^bill/.test(key)) { const n0 = key.slice(4); showSiteListPop('💵' + n0 + ' ' + (def.tip.match(/\((.+)\)/) || ['', ''])[1] + ' 입금 내역', payLog.filter((p) => p.n === n0), key, list); }
           });
         }
         if (colDone(key)) th.classList.add('ss-col-done');
