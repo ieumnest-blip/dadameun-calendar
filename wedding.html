@@ -201,6 +201,7 @@ section h2{font-size:26px;margin:8px 0 6px}
 .hl .bd{padding:0 14px 12px}
 .hl textarea{min-height:90px}
 .hl .hlph{margin-top:10px}
+.hl-f button.zero{opacity:.55}
 .hlfav{border:0;background:none;font-size:20px;line-height:1;color:var(--sub);cursor:pointer;padding:0 2px;min-width:28px;min-height:28px}
 .hlfav.on{color:#f59f00}
 .hlfavbox{border:2px solid #ffd43b;background:light-dark(#fff9db,#2b2410);border-radius:14px;padding:8px 12px 10px;margin:10px 0 6px}
@@ -593,7 +594,10 @@ ${cqs.length?`<div class="empty" style="margin-bottom:8px">💬 상담 견적: $
 const hlTagShort=t=>(HL_TAG_ICON[t]||"🏷️")+String(t).replace(/\s*좋음$/,"").replace(/\s+/g,"");
 const hlFavBox=all=>{const favs=all.filter(h=>(hlM[h[1]]||{}).fav);if(!favs.length)return"";
 return`<div class="hlfavbox"><h3>⭐ 즐겨찾기 <span class="note" style="font-size:13px">${favs.length}곳 · 누르면 그 홀로</span></h3>${HL_AREA_ALL.filter(a=>favs.some(h=>h[0]===a)).map(a=>`<div class="hlfavrow"><b>${esc(a)}</b><div>${favs.filter(h=>h[0]===a).map(h=>{const tg=hlTagsOf(h);const mn=num((hlMain(h[1])||{}).min);return`<button type="button" class="hlfavgo" data-go="${esc(h[1])}"><span class="fn">★ ${esc(h[1])}${isNaN(mn)?"":` <i>${mn}명</i>`}</span>${tg.length?`<span class="ft">${tg.map(t=>esc(hlTagShort(t))).join(" ")}</span>`:""}</button>`}).join("")}</div></div>`).join("")}</div>`};
-const drawHL=()=>{const L0=hlList();HL_AREAS=["전체",...HL_AREA_ALL.filter(a=>L0.some(h=>h[0]===a))];if(!HL_AREAS.includes(hlA))hlA="전체";hlChips("hlA",HL_AREAS,hlA,"지역");hlChips("hlN",HL_NS,hlN,"보증인원");hlChips("hlE",HL_ETC,hlE,"보기");{const used=[...new Set(L0.flatMap(h=>hlTagsOf(h)))];const tl=["전체",...HL_TAGS.filter(t=>used.includes(t)),...used.filter(t=>!HL_TAGS.includes(t))];if(!tl.includes(hlT))hlT="전체";hlChips("hlT",tl,hlT,"태그");$("hlT").hidden=tl.length<2}
+/* 태그 줄: 기본 태그는 늘 다 보이고(붙인 홀 수 같이), 직접 만든 태그는 붙인 게 있을 때 */
+const hlTagRow=L0=>{const used=[...new Set(L0.flatMap(h=>hlTagsOf(h)))];const tl=["전체",...HL_TAGS,...used.filter(t=>!HL_TAGS.includes(t))];if(!tl.includes(hlT))hlT="전체";
+$("hlT").innerHTML=`<b>태그</b>`+tl.map(t=>{const n=t==="전체"?0:L0.filter(h=>hlTagsOf(h).includes(t)).length;return`<button type="button" data-v="${esc(t)}" aria-selected="${t===hlT}"${t!=="전체"&&!n?' class="zero"':""}>${t==="전체"?"전체":(HL_TAG_ICON[t]||"🏷️")+" "+esc(t)+(n?" "+n:"")}</button>`}).join("")};
+const drawHL=()=>{const L0=hlList();HL_AREAS=["전체",...HL_AREA_ALL.filter(a=>L0.some(h=>h[0]===a))];if(!HL_AREAS.includes(hlA))hlA="전체";hlChips("hlA",HL_AREAS,hlA,"지역");hlChips("hlN",HL_NS,hlN,"보증인원");hlChips("hlE",HL_ETC,hlE,"보기");hlTagRow(L0);
 const open=[...document.querySelectorAll("#hllist .hl[open]")].map(d=>d.dataset.h);
 const nf=(HL_NS.find(x=>x[0]===hlN)||HL_NS[0])[1],ef=(HL_ETC.find(x=>x[0]===hlE)||HL_ETC[0])[1];
 const minOf=h=>{const m=hlMain(h[1]);const v=m?num(m.min):NaN;return isNaN(v)?h[2]:v}; // 카드에 적은 보증인원이 있으면 그걸로 고르고 정렬
@@ -612,7 +616,7 @@ $("hllist").addEventListener("submit",e=>{const f=e.target.closest("[data-hladd]
 const hlSetTags=(n,tags)=>{const m=hlM[n]=hlM[n]||{};m.tags=tags;try{LSs("wd-hallchk",JSON.stringify(hlM))}catch(x){}
 const d=document.querySelector(`#hllist .hl[data-h="${CSS.escape(n)}"]`);if(!d)return;d.querySelectorAll(".hltags [data-tag]").forEach(b=>b.classList.toggle("on",tags.includes(b.dataset.tag)));
 tags.forEach(t=>{if(!d.querySelector(`.hltags [data-tag="${CSS.escape(t)}"]`)){const b=document.createElement("button");b.type="button";b.className="hltag on";b.dataset.tag=t;b.textContent="🏷️ "+t;d.querySelector(".hltag-add").before(b)}});
-try{const w=$("hlfavwrap");if(w)w.innerHTML=hlFavBox(hlList())}catch(x){}
+try{const w=$("hlfavwrap");if(w)w.innerHTML=hlFavBox(hlList())}catch(x){}try{hlTagRow(hlList())}catch(x){}
 const sm=d.querySelector("summary");sm.querySelectorAll(".tgu").forEach(x=>x.remove());sm.querySelector(".mk").insertAdjacentHTML("beforebegin",tags.map(hlTagH).join(""));const inp=d.querySelector(".hltag-add input");if(inp)inp.value=""};
 $("hllist").addEventListener("click",e=>{const fv=e.target.closest("[data-fav]");if(fv){e.preventDefault();e.stopPropagation();const n=fv.closest(".hl").dataset.h;const m=hlM[n]=hlM[n]||{};m.fav=!m.fav;if(!m.fav)delete m.fav;try{LSs("wd-hallchk",JSON.stringify(hlM))}catch(x){}drawHL();msg(m.fav?"즐겨찾기에 넣었어요":"즐겨찾기에서 뺐어요");return}
 const go=e.target.closest("[data-go]");if(go){e.preventDefault();hlGo(go.dataset.go);return}
