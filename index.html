@@ -1459,6 +1459,8 @@
   .mod-ico.insp-ico { width: 1em; height: 1em; vertical-align: -0.14em; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M14.2 1.5 4.6 13.6h6.1L8.9 22.5l10.5-12.9h-6.2l1-8.1z' fill='%23e03131' stroke='%23a61e1e' stroke-width='1.1' stroke-linejoin='round'/%3E%3Cpath d='M12.6 4.8 8.1 11.6h3.4' fill='none' stroke='%23ff8787' stroke-width='1' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); } /* 사용전 검사: 빨간 번개 */
   /* 정밀진단: 글자로는 🩺(정밀진단)·🔺(고압)·🔻(저압)로 저장, 화면에서만 그림 */
   .mod-ico.diag-ico { width: 1.05em; height: 1.05em; vertical-align: -0.16em; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='3' y='2.6' width='13.4' height='17.6' rx='2' fill='%23ede9fb' stroke='%233b2b6b' stroke-width='.8'/%3E%3Crect x='6.6' y='1.4' width='6.2' height='2.8' rx='1' fill='%238f7ad6' stroke='%233b2b6b' stroke-width='.6'/%3E%3Cpath d='M5.4 9.4h3l1.2-2.6 1.8 5.2 1.2-2.6h2' fill='none' stroke='%23e64980' stroke-width='1.1' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='15.6' cy='15.6' r='4.4' fill='%23fff' stroke='%233b2b6b' stroke-width='1.3'/%3E%3Cpath d='M18.8 18.8l3.6 3.6' stroke='%233b2b6b' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M16.3 12.6l-2.2 3.4h1.6l-.6 2.6 2.4-3.6h-1.6z' fill='%23fcc419' stroke='%238a5a00' stroke-width='.45' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  /* 청구서 만들기: 글자로는 ✍️ 로 저장, 화면에서는 빨간 청구서 + 연필 그림 */
+  .mod-ico.billmk-ico { width: 1.1em; height: 1.1em; vertical-align: -0.18em; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3.2 1.8h12.6v18.6l-1.6-1.2-1.6 1.2-1.6-1.2-1.5 1.2-1.6-1.2-1.6 1.2-1.6-1.2-1.5 1.2z' fill='%23fff' stroke='%238c2412' stroke-width='.9' stroke-linejoin='round'/%3E%3Crect x='3.2' y='1.8' width='12.6' height='3.4' fill='%23ff8787' stroke='%238c2412' stroke-width='.9'/%3E%3Cpath d='M5.6 8.4h7.6M5.6 11.2h7.6M5.6 14h4.6' stroke='%23c92a2a' stroke-width='1.1' stroke-linecap='round'/%3E%3Cg transform='rotate(45 17.4 15.6)'%3E%3Crect x='15.6' y='7.4' width='3.6' height='11.4' rx='.6' fill='%23fcc419' stroke='%237a4a00' stroke-width='.8'/%3E%3Crect x='15.6' y='7.4' width='3.6' height='2' fill='%23f783ac' stroke='%237a4a00' stroke-width='.8'/%3E%3Cpath d='M15.6 18.8l1.8 3.2 1.8-3.2z' fill='%23ffe8cc' stroke='%237a4a00' stroke-width='.8' stroke-linejoin='round'/%3E%3Cpath d='M16.9 21.1l.5.9.5-.9z' fill='%23343a40'/%3E%3C/g%3E%3C/svg%3E"); }
   .mod-ico.hv-ico { width: 0.95em; height: 0.95em; vertical-align: -0.12em; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='1.5' y='1.5' width='21' height='21' rx='5' fill='%23e03131' stroke='%238a1010' stroke-width='.9'/%3E%3Ctext x='12' y='17.6' text-anchor='middle' font-size='15' font-weight='900' font-family='Malgun Gothic,Apple SD Gothic Neo,Noto Sans KR,sans-serif' fill='%23fff'%3E%EA%B3%A0%3C/text%3E%3C/svg%3E"); }
   .mod-ico.lvv-ico { width: 0.95em; height: 0.95em; vertical-align: -0.12em; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='1.5' y='1.5' width='21' height='21' rx='5' fill='%231971c2' stroke='%230b3a6e' stroke-width='.9'/%3E%3Ctext x='12' y='17.6' text-anchor='middle' font-size='15' font-weight='900' font-family='Malgun Gothic,Apple SD Gothic Neo,Noto Sans KR,sans-serif' fill='%23fff'%3E%EC%A0%80%3C/text%3E%3C/svg%3E"); }
   /* 확인 일정: 글자로는 🦆 로 저장, 화면에서는 사용자가 준 오리 그림 (갸우뚱 흔들림) + 빨간 점선 테두리 */
@@ -3171,6 +3173,7 @@
     <button type="button" class="emoji-btn" data-emoji="📐">📐</button>
     <button type="button" class="emoji-btn" data-emoji="🪜">🪜</button>
     <button type="button" class="emoji-btn" data-emoji="🧾">🧾</button>
+    <button type="button" class="emoji-btn" data-emoji="✍️" title="청구서 만들기">✍️</button>
     <button type="button" class="emoji-btn" data-emoji="💵">💵</button>
   </div>
   <div class="input-row1">
@@ -4541,16 +4544,14 @@ function renderSiteStatus() {
       nm.appendChild(nb);
       // 현장 이름을 누르면 🔍 검색 창에 그 이름을 넣고 바로 찾기
       const nmTxt = document.createElement('span'); nmTxt.className = 'ss-name-txt'; nmTxt.textContent = x.name;
-      nmTxt.title = '누르면 "' + x.name + '" 검색';
+      nmTxt.title = '누르면 달력에서 "' + x.name + '" 일정만 표시';
       nmTxt.addEventListener('click', (e) => {
         e.stopPropagation();
-        const btn = document.getElementById('searchBtn');
-        if (btn) btn.click();
-        const si = document.getElementById('searchInput');
+        // 검색 창을 거치지 않고 바로 "📍 달력에 표시하기"처럼 달력에 표시
         const q = siteSearchTerms(x).join(', ');
-        si.value = q;
-        renderSearchResults(q);
-        si.focus(); si.select();
+        const si = document.getElementById('searchInput');
+        if (si) si.value = q;
+        startSearchMarks(q);
       });
       nm.appendChild(nmTxt);
       const sm = document.createElement('small'); sm.textContent = md(x.first) + ' ~ ' + md(x.last);
@@ -7509,7 +7510,7 @@ let openColorPickerState = null; // { key, idx, field } - 색상 팔레트를 �
 const COLOR_PRESETS = ['', '#ffd23c', '#f4a83a', '#e06565', '#c2255c', '#5fbf7a', '#7a8b3f', '#a8d94f', '#4fd1c5', '#22c1c3', '#6ec3e8', '#3d8fc0', '#3b5bdb', '#5b4fc7', '#a880e0', '#b8a9e3', '#e07fb8', '#ff8c69', '#a67c52', '#8a95a0', '#4a4a4a', '#b5a642'];
 const EMOJI_PRESETS = ['⭐', '❗', '✅', '🎉', '📌', '🔥', '💡', '⚡', '📞', '🩷', '🤍', '🩵', '🤩', '💎', '🎯',
   // 일정 종류 버튼에 쓰는 아이콘들 (🟦 는 화면에서 모듈 그림으로 보임)
-  '📝', '🟦', '📟', '🔩', '🏗️', '👷', '🤝', '🔌', '🗼', '🛢️', '🪢', '🩺', '🔺', '🔻', '📐', '🪜', '🧾', '💵'];
+  '📝', '🟦', '📟', '🔩', '🏗️', '👷', '🤝', '🔌', '🗼', '🛢️', '🪢', '🩺', '🔺', '🔻', '📐', '🪜', '🧾', '✍️', '💵'];
 
 function setMemoMarkStyle(key, idx, style, icon) {
   const item = memos[key][idx];
@@ -9229,7 +9230,11 @@ function renderSearchResults(query) {
 let searchMark = null; // { q, hits: [{k, item}], cur }
 function searchMatches(it, q) {
   if (searchMark && searchMark.items) return searchMark.items.has(it) || !!(it.groupId && (it.groupId === searchMark.gid || (searchMark.gids && searchMark.gids.has(it.groupId))));
-  return !!q && ((it.title && it.title.toLowerCase().includes(q)) || (it.text && it.text.toLowerCase().includes(q)));
+  if (!q) return false;
+  // 쉼표로 나눠 쓰면 그중 하나라도 들어 있으면 (예: "한길주, 한실리텍")
+  const qs = String(q).split(/\s*,\s*/).filter(Boolean);
+  const has = (str) => !!str && qs.some((w) => str.toLowerCase().includes(w));
+  return has(it.title) || has(it.text);
 }
 function startSearchMarks(query, focusKey, focusItem) {
   searchMark = null;
@@ -9737,11 +9742,11 @@ const EVENT_CATS = {
 (function moduleIconSwap() {
   // 🟦 → 모듈 그림, ①②③④ → 동그라미 없는 작은 색깔 숫자 (청구·입금 차수)
   // 1️⃣2️⃣3️⃣4️⃣ 숫자 이모지도 같은 색깔 숫자로 (달력 안에서만. 알림·위젯에서는 숫자 이모지 그대로)
-  const RE = /(🦆|🩺|🔺|🔻|🟦|🔩|📟|🎛\uFE0F?|🗼|🛢\uFE0F?|🪢|[①②③④]|[1-5]\uFE0F?\u20E3)/;
+  const RE = /(✍\uFE0F?|🦆|🩺|🔺|🔻|🟦|🔩|📟|🎛\uFE0F?|🗼|🛢\uFE0F?|🪢|[①②③④]|[1-5]\uFE0F?\u20E3)/;
   const NUM = { '①': '1', '②': '2', '③': '3', '④': '4' };
   const numOf = (t) => NUM[t] || t.charAt(0);
   // 🔌·⚡는 다른 곳에도 쓰는 그림이라, 한전 설치·사용전 검사 일정 글자에서만 바꿈
-  const RE_K = /(🔌|⚡\uFE0F?|🦆|🩺|🔺|🔻|🟦|🔩|📟|🎛\uFE0F?|🗼|🛢\uFE0F?|🪢|[①②③④]|[1-5]\uFE0F?\u20E3)/;
+  const RE_K = /(🔌|⚡\uFE0F?|✍\uFE0F?|🦆|🩺|🔺|🔻|🟦|🔩|📟|🎛\uFE0F?|🗼|🛢\uFE0F?|🪢|[①②③④]|[1-5]\uFE0F?\u20E3)/;
   const kepcoText = (v) => /🔌/.test(v) && (/한전/.test(v) || /🔌(🗼|🛢|🪢)/.test(v));
   const inspText = (v) => /⚡/.test(v) && /사용전/.test(v);
   const reFor = (v) => (kepcoText(v) || inspText(v)) ? RE_K : RE;
@@ -9767,7 +9772,7 @@ const EVENT_CATS = {
           frag.appendChild(document.createTextNode(t)); // 다른 일정의 🔌·⚡는 그대로
         } else if (i % 2) {
           const ico = document.createElement('span');
-          ico.className = t === '🦆' ? 'mod-ico duck-ico' : t === '🩺' ? 'mod-ico diag-ico' : t === '🔺' ? 'mod-ico hv-ico' : t === '🔻' ? 'mod-ico lvv-ico' : t === '🔌' ? 'kepco-hide' : t.startsWith('⚡') ? 'mod-ico insp-ico' : t === '🟦' ? 'mod-ico' : t === '🔩' ? 'mod-ico str-ico' : t === '📟' ? 'mod-ico inv-ico' : t.startsWith('🎛') ? 'mod-ico lv-ico' : t === '🗼' ? 'mod-ico pole-ico' : t.startsWith('🛢') ? 'mod-ico tr-ico' : t === '🪢' ? 'mod-ico drop-ico' : 'num-ico n' + numOf(t);
+          ico.className = t.startsWith('✍') ? 'mod-ico billmk-ico' : t === '🦆' ? 'mod-ico duck-ico' : t === '🩺' ? 'mod-ico diag-ico' : t === '🔺' ? 'mod-ico hv-ico' : t === '🔻' ? 'mod-ico lvv-ico' : t === '🔌' ? 'kepco-hide' : t.startsWith('⚡') ? 'mod-ico insp-ico' : t === '🟦' ? 'mod-ico' : t === '🔩' ? 'mod-ico str-ico' : t === '📟' ? 'mod-ico inv-ico' : t.startsWith('🎛') ? 'mod-ico lv-ico' : t === '🗼' ? 'mod-ico pole-ico' : t.startsWith('🛢') ? 'mod-ico tr-ico' : t === '🪢' ? 'mod-ico drop-ico' : 'num-ico n' + numOf(t);
           if (t.startsWith('🎛')) ico.title = '저압반';
           if (t === '📟') ico.title = '인버터';
           if (t === '🟦') ico.title = '모듈';
@@ -9778,6 +9783,7 @@ const EVENT_CATS = {
           if (t === '🔌') ico.title = '한전';
           if (t === '🩺') ico.title = '정밀진단';
           if (t === '🦆') ico.title = '확인';
+          if (t.startsWith('✍')) ico.title = '청구서 만들기';
           if (t === '🔺') ico.title = '고압';
           if (t === '🔻') ico.title = '저압';
           if (t.startsWith('⚡')) ico.title = '사용전 검사';
