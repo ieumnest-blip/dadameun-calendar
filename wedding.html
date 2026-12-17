@@ -223,12 +223,14 @@ section h2{font-size:26px;margin:8px 0 6px}
 .hl .hlf{padding:0;margin-top:4px}
 .hf>.w{grid-column:1/-1}
 .hl2{display:grid;gap:3px}
-.hl2l{font-size:12.5px;font-weight:700;color:var(--ink)}
+.hl2l{font-size:12.5px;font-weight:700;color:var(--ink);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:pointer;border-radius:6px;padding:1px 4px;margin-left:-4px;justify-self:start}
+.hl2l.mv{background:var(--rose);color:#fff}body.hfmv .hl2l:not(.mv){outline:1.5px dashed var(--rose)}
+#hfmvTip{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:9999;background:var(--rose);color:#fff;padding:8px 14px;border-radius:20px;font-size:14px;box-shadow:0 2px 8px #0003;display:none}body.hfmv #hfmvTip{display:block}
 .hl2r{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .hl2r label{display:grid;gap:2px;font-size:11.5px;color:var(--sub)}
-.hl2r label:first-child small{color:light-dark(#1864ab,#74c0fc);font-weight:700;font-size:12.5px}
+.hl2r label:first-child small{color:light-dark(#1864ab,#74c0fc);font-weight:400;font-size:12.5px}
 .hl2r label:first-child input{border-color:light-dark(#a5d8ff,#1c5a8a)}
-.hl2r label:last-child small{color:light-dark(#6741d9,#b197fc);font-weight:700;font-size:12.5px}
+.hl2r label:last-child small{color:light-dark(#6741d9,#b197fc);font-weight:400;font-size:12.5px}
 .hl2r label:last-child input{border-color:light-dark(#d0bfff,#4c3a8f)}
 .hl summary .tg.mpl{color:light-dark(#1864ab,#74c0fc);border-color:light-dark(#74c0fc,#1c5a8a)}
 .hl summary .tg.mdir{color:light-dark(#6741d9,#b197fc);border-color:light-dark(#b197fc,#4c3a8f)}
@@ -594,13 +596,13 @@ const hlChips=(id,arr,cur,key)=>{$(id).innerHTML=`<b>${key}</b>`+arr.map(a=>{con
 const hlCard=h=>{const m=hlM[h[1]]||{};const d=hlMain(h[1])||{};const cqs=hlEntries(h[1]).filter(x=>x.cq).map(x=>x.cq);const custom=h[4]===1;
 const fld=([k,l,t,w])=>`<label${w?' class="w"':""}>${l}<input data-k="${k}" ${t==="n"?'inputmode="decimal"':""} value="${esc(d[k]||"")}"></label>`;
 // 기본 칸은 반으로: 왼쪽 플래너가 말한 것 / 오른쪽 직접 확인(사이트·전화)
-const fld2=([k,l,t])=>`<div class="w hl2"><span class="hl2l">${l}</span><div class="hl2r"><label><small>플래너</small><input data-k="${k}_p" ${t==="n"?'inputmode="decimal"':""} value="${esc(d[k+"_p"]||(k==="min"&&!d.min&&!custom&&h[2]?String(h[2]):""))}"></label><label><small>직접 확인</small><input data-k="${k}" ${t==="n"?'inputmode="decimal"':""} value="${esc(d[k]||"")}"></label></div></div>`;
+const fld2=([k,l,t])=>`<div class="w hl2"><span class="hl2l" data-fk="${k}">${l}</span><div class="hl2r"><label><small>플래너</small><input data-k="${k}_p" ${t==="n"?'inputmode="decimal"':""} value="${esc(d[k+"_p"]||(k==="min"&&!d.min&&!custom&&h[2]?String(h[2]):""))}"></label><label><small>직접 확인</small><input data-k="${k}" ${t==="n"?'inputmode="decimal"':""} value="${esc(d[k]||"")}"></label></div></div>`;
 const nPh=(()=>{try{return photos.filter(p=>p.s==="hall:"+h[1]).length}catch(e){return 0}})();
 return`<details class="hl${m.ok?" done":""}" data-h="${esc(h[1])}"><summary><button type="button" class="hlfav${m.fav?" on":""}" data-fav aria-label="즐겨찾기" title="즐겨찾기">${m.fav?"★":"☆"}</button><span class="nm">${esc(h[1])}</span>${(()=>{const a=num(d.min),p=num(d.min_p);if(!isNaN(a))return`<span class="tg n mdir" title="직접 확인">보증 ${a}명</span>`;const pv=!isNaN(p)?p:h[2];return pv?`<span class="tg n mpl" title="플래너">보증 ${pv}명</span>`:`<span class="tg">보증인원 미확인</span>`})()}${hlTagsOf(h).map(hlTagH).join("")}${hlHasDetail(h[1])?'<span class="tg">📋 상세</span>':""}<span class="mk">${m.t?"📝 메모":""}${nPh?" 📷 "+nPh:""}</span></summary><div class="bd">
 <label style="display:flex;gap:6px;align-items:center;font-size:14px;margin:4px 0 8px"><input type="checkbox" data-ok ${m.ok?"checked":""} style="width:20px;height:20px"> 홀 확인함 (투어·상담 다녀옴)</label>
 <div class="hltags"><span>태그 <small>(누르면 바로 붙어요)</small></span><div>${[...new Set([...HL_TAGS,...hlAllTags(),...hlTagsOf(h)])].map(t=>`<button type="button" class="hltag${hlTagsOf(h).includes(t)?" on":""}" data-tag="${esc(t)}">${HL_TAG_ICON[t]||"🏷️"} ${esc(t)}</button>`).join("")}<span class="hltag-add"><input placeholder="새 태그" maxlength="12"><button type="button" class="hltag" data-tagadd>+</button></span></div></div>
 ${cqs.length?`<div class="empty" style="margin-bottom:8px">💬 상담 견적: ${cqs.map(esc).join("<br>")}</div>`:""}
-<div class="hf hlf">${HF.filter(f=>f[4]==="m"&&f[0]!=="n").map(fld2).join("")}
+<div class="hf hlf">${hfOrdM().map(fld2).join("")}
 <div class="w hinc"><span>포함 여부 <small>(누를 때마다 포함 → 별도 → 모름)</small></span><div>${HF.filter(f=>f[4]==="c").map(([k,l])=>`<button type="button" class="hinc-b ${d[k]==="포함"?"on":d[k]==="별도"?"off":""}" data-inc="${k}" data-v="${esc(d[k]||"")}">${l} · ${d[k]||"모름"}</button>`).join("")}</div></div>
 <details class="w hmore"><summary>더 보기 (대기실·교통·할인·홀·층·기타 추가금·메모)</summary><div class="hf" style="padding:8px 0 0">${HF.filter(f=>f[4]==="x").map(fld).join("")}</div></details></div>
 <label style="display:block;font-size:13px;color:var(--sub);margin-top:6px">확인 메모</label><textarea data-memo placeholder="확인한 뒤 메모 (분위기, 좋았던 점·아쉬운 점)">${esc(m.t||"")}</textarea>
@@ -657,7 +659,12 @@ $("hllist").addEventListener("click",e=>{const d=e.target.closest(".hl");if(d)ac
 setTimeout(()=>{try{drawHL()}catch(e){console.error(e)}try{onPhotos.push(()=>{const open=[...document.querySelectorAll("#hllist .hl[open]")].map(d=>d.dataset.h);document.querySelectorAll("#hllist .grid[data-g]").forEach(g=>{g.innerHTML=gridH(g.dataset.g)});document.querySelectorAll("#hllist .hl").forEach(d=>{const n=photos.filter(p=>p.s==="hall:"+d.dataset.h).length;const mk=d.querySelector(".mk");const m=hlM[d.dataset.h]||{};if(mk)mk.textContent=(m.t?"📝 메모":"")+(n?" 📷 "+n:"")})})}catch(e){}},0);
 
 /* 웨딩홀 칸: m = 기본으로 보이는 칸, c = 포함 여부 (누를 때마다 포함 → 별도 → 모름), x = "더 보기" 안 칸 */
-const HF=[["n","홀 이름","t",1,"m"],["min","보증 인원 (명)","n",0,"m"],["loc","위치","t",0,"m"],["park","주차장 규모","t",0,"m"],["ptime","무료 주차 시간","t",0,"m"],["rent","대관료 (만 원)","n",0,"m"],["meal","식대 대인 (원)","n",0,"m"],["kid","식대 소인 (원)","n",0,"m"],["gap","예식 간격·분리 예식","t",1,"m"],["dep","계약금 (만 원)","n",0,"m"],["cancel","취소·위약 규정","t",1,"m"],["incF","꽃장식","c",0,"c"],["incD","음료·주류","c",0,"c"],["incH","예식 도우미","c",0,"c"],["incP","폐백실","c",0,"c"],["fixv","지정 업체 (스냅·영상·폐백·생화)","t",1,"m"],["buffet","뷔페 후기","t",1,"m"],["room","신부·혼주 대기실","t",1,"x"],["trans","대중교통","t",1,"x"],["disc","비수기·시간대 할인","t",1,"x"],["hall","홀·층","t",0,"x"],["time","예식 시간","t",0,"x"],["drink","음료·주류 메모","t",0,"x"],["helper","예식 도우미 비용 (만 원)","n",0,"x"],["flower","꽃장식 비용 (만 원)","n",0,"x"],["etc","기타 추가금 (만 원)","n",0,"x"],["etcn","기타 추가금 내용","t",1,"x"],["incl","포함·서비스","t",1,"x"],["memo","메모","t",1,"x"]];
+
+/* 홀 확인 항목 순서: 항목 이름을 꾹 누른 뒤 다른 항목 이름을 누르면 그 앞으로. 모든 홀·비교표에 같이 적용, 저장(wd-hforder) */
+const hfOrdGet=()=>{let o;try{o=JSON.parse(LSg("wd-hforder")||"null")}catch(e){}return Array.isArray(o)?o:[]};
+const hfOrdM=()=>{const def=HF.filter(f=>f[4]==="m"&&f[0]!=="n");const keys=def.map(f=>f[0]);const out=hfOrdGet().filter(k=>keys.includes(k));keys.forEach((k,i)=>{if(out.includes(k))return;let j=-1;for(let a=i-1;a>=0;a--){j=out.indexOf(keys[a]);if(j>=0)break}out.splice(j+1,0,k)});return out.map(k=>def.find(f=>f[0]===k))};
+const hfOrdAll=()=>[HF[0],...hfOrdM(),...HF.filter(f=>f[0]!=="n"&&f[4]!=="m")];
+const HF=[["n","홀 이름","t",1,"m"],["min","보증 인원 (명)","n",0,"m"],["loc","위치","t",0,"m"],["park","주차장 규모","t",0,"m"],["ptime","무료 주차 시간","t",0,"m"],["rent","대관료 (만 원)","n",0,"m"],["yedo","예도 (만 원)","n",0,"m"],["meal","식대 대인 (원)","n",0,"m"],["kid","식대 소인 (원)","n",0,"m"],["gap","예식 간격·분리 예식","t",1,"m"],["dep","계약금 (만 원)","n",0,"m"],["cancel","취소·위약 규정","t",1,"m"],["incF","꽃장식","c",0,"c"],["incD","음료·주류","c",0,"c"],["incH","예식 도우미","c",0,"c"],["incP","폐백실","c",0,"c"],["fixv","지정 업체 (스냅·영상·폐백·생화)","t",1,"m"],["buffet","뷔페 후기","t",1,"m"],["room","신부·혼주 대기실","t",1,"x"],["trans","대중교통","t",1,"x"],["disc","비수기·시간대 할인","t",1,"x"],["hall","홀·층","t",0,"x"],["time","예식 시간","t",0,"x"],["drink","음료·주류 메모","t",0,"x"],["helper","예식 도우미 비용 (만 원)","n",0,"x"],["flower","꽃장식 비용 (만 원)","n",0,"x"],["etc","기타 추가금 (만 원)","n",0,"x"],["etcn","기타 추가금 내용","t",1,"x"],["incl","포함·서비스","t",1,"x"],["memo","메모","t",1,"x"]];
 const HDEF=[{n:"AW호텔 앨리스홀",hall:"8층",time:"토 12시",rent:"100",meal:"49000",kid:"30000",min:"200",drink:"포함",helper:"40",flower:"0",etc:"",etcn:"",incl:"플라워샤워 무료, 꽃 포함",dep:"30",cancel:"계약 후 2주 안에 취소하면 계약금 전액 환불",park:"",memo:"카페 계약서·후기 (2026년)"},{n:"인터불고 만촌",hall:"",time:"",rent:"",meal:"",kid:"",min:"",drink:"",helper:"",flower:"",etc:"",etcn:"",incl:"",dep:"",cancel:"",park:"넓음 (호텔 주차장 같이 사용)",memo:"대구 인기 호텔 예식. 호텔이라 대관료가 다른 곳의 두 배 정도라는 블로그 후기. 투어 후 금액 입력"},{n:"수성호텔",hall:"피오니홀",time:"",rent:"",meal:"",kid:"",min:"",drink:"",helper:"",flower:"",etc:"",etcn:"",incl:"",dep:"",cancel:"",park:"",memo:"피오니홀은 밝고 화사해 인기, 상담 잡는 데 한 달 대기. 블레스홀은 어둡고 층고가 낮다는 후기. 투어 후 금액 입력"}];
 let halls;try{halls=JSON.parse(LSg("wd-halls")||"null")}catch(e){}if(!Array.isArray(halls))halls=HDEF;
 const hsave=()=>{try{LSs("wd-halls",JSON.stringify(halls))}catch(e){}};
@@ -666,7 +673,8 @@ const hsave=()=>{try{LSs("wd-halls",JSON.stringify(halls))}catch(e){}};
 if(!LSg("wd-minp")){try{let ch=false;halls.forEach(h=>{if(String(h.min||"").trim()&&!String(h.min_p||"").trim()){h.min_p=h.min;delete h.min;ch=true}});if(ch)hsave();LSs("wd-minp","1")}catch(e){}}
 if(!LSg("wd-hallmerge")){try{let ch=false;halls.forEach(h=>{if(h.src||h.ln)return;const k=hlLink(h);if(!k)return;if(h.n!==k){const a=hlNorm(h.n),b=hlNorm(k);if(a.length>b.length&&a.includes(b)){const rest=String(h.n).replace(new RegExp(k.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"i"),"").trim();if(rest)h.hall=rest+(h.hall?" "+h.hall:"")}h.n=k}h.ln=k;ch=true});if(ch)hsave();LSs("wd-hallmerge","1")}catch(e){}}
 const num=v=>parseFloat(String(v||"").replace(/[^0-9.]/g,""));
-const htot=h=>{const r=num(hv(h,"rent")),m=num(hv(h,"meal")),p=num(hv(h,"min"));if(isNaN(r)&&isNaN(m))return NaN;return (r||0)+((m||0)*(p||0)/10000)+(num(hv(h,"helper"))||0)+(num(hv(h,"flower"))||0)+(num(hv(h,"etc"))||0)};
+const htot=h=>{const r=num(hv(h,"rent")),m=num(hv(h,"meal")),p=num(hv(h,"min"));if(isNaN(r)&&isNaN(m))return NaN;return (r||0)+((m||0)*(p||0)/10000)+(num(hv(h,"yedo"))||0)+(num(hv(h,"helper"))||0)+(num(hv(h,"flower"))||0)+(num(hv(h,"etc"))||0)};
+window.hfOrdM=hfOrdM;window.hfSaveOrd=o=>LSs("wd-hforder",JSON.stringify(o));window.hfRedraw=()=>{try{if(!$("hltab").hidden)drawH()}catch(e){}};
 const fmt=(k,v)=>{if(v===""||v==null)return"";const n=num(v);if(["meal","kid"].includes(k)&&!isNaN(n))return n.toLocaleString()+"원";if(["rent","helper","flower","etc","dep"].includes(k)&&!isNaN(n))return n===0?"포함":n.toLocaleString()+"만";if(k==="min"&&!isNaN(n))return n+"명";if(/^inc[A-Z]$/.test(k))return v==="포함"?'<b style="color:var(--ok)">포함</b>':v==="별도"?'<b style="color:var(--rose)">별도</b>':esc(v);return esc(v)};
 const drawH=()=>{
 // 홀 비교표: 홀 확인 리스트에서 상세를 적은 홀(또는 상담 견적이 있는 홀)만, 같은 홀은 한 칸으로
@@ -676,7 +684,7 @@ const cols=names.map(k=>({k,h:hlMain(k)||{},cq:hlEntries(k).filter(x=>x.cq).map(
 if(!cols.length){$("htab").innerHTML=`<tbody><tr><td>아직 비교할 홀이 없어요. 홀 확인 리스트에서 홀을 열고 상세를 적은 뒤 저장하세요.</td></tr></tbody>`;return}
 const tots=cols.map(c=>htot(c.h));const valid=tots.filter(t=>!isNaN(t));const lo=valid.length>1?Math.min(...valid):null;
 const lowest=k=>{const v=cols.map(c=>num(hv(c.h,k))).filter(x=>!isNaN(x));return v.length>1?Math.min(...v):null};
-const rows=HF.filter(f=>f[0]!=="n"&&(f[4]!=="x"||cols.some(c=>String(hv(c.h,f[0])).trim()))).map(([k,l])=>{const mn=["rent","meal","kid","helper","flower","etc"].includes(k)?lowest(k):null;return`<tr><td>${l.replace(/ \(.*\)/,"")}</td>${cols.map(c=>{const a=String(c.h[k]??"").trim(),p=String(c.h[k+"_p"]??"").trim();const v=hv(c.h,k);const note=a&&p&&a!==p?`<small class="pnote">플래너: ${fmt(k,p)}</small>`:(!a&&p?`<small class="pnote">(플래너)</small>`:"");return`<td${mn!==null&&num(v)===mn?' class="lo"':""}>${fmt(k,v)}${note}</td>`}).join("")}</tr>`});
+const rows=hfOrdAll().filter(f=>f[0]!=="n"&&(f[4]!=="x"||cols.some(c=>String(hv(c.h,f[0])).trim()))).map(([k,l])=>{const mn=["rent","yedo","meal","kid","helper","flower","etc"].includes(k)?lowest(k):null;return`<tr><td>${l.replace(/ \(.*\)/,"")}</td>${cols.map(c=>{const a=String(c.h[k]??"").trim(),p=String(c.h[k+"_p"]??"").trim();const v=hv(c.h,k);const note=a&&p&&a!==p?`<small class="pnote">플래너: ${fmt(k,p)}</small>`:(!a&&p?`<small class="pnote">(플래너)</small>`:"");return`<td${mn!==null&&num(v)===mn?' class="lo"':""}>${fmt(k,v)}${note}</td>`}).join("")}</tr>`});
 const sum=`<tr class="sum"><td>예상 합계</td>${tots.map(t=>`<td${lo!==null&&t===lo?' class="lo"':""}>${isNaN(t)?"투어 후":Math.round(t).toLocaleString()+"만"}</td>`).join("")}</tr>`;
 const cq=cols.some(c=>c.cq.length)?`<tr><td>💬 상담 견적</td>${cols.map(c=>`<td>${c.cq.map(esc).join("<br>")}</td>`).join("")}</tr>`:"";
 $("htab").innerHTML=`<thead><tr><th>항목</th>${cols.map(c=>`<th><a href="#" data-hgo="${esc(c.k)}" style="color:inherit">${esc(c.k)}</a></th>`).join("")}</tr></thead><tbody>${sum}${cq}${rows.join("")}</tbody>`;
@@ -982,6 +990,20 @@ ord[row.id]=btns(row).map(keyOf);try{LSs("wd-taborder",JSON.stringify(ord))}catc
 }
 
 
+</script>
+<div id="hfmvTip">옮길 자리의 항목 이름을 누르세요 (취소: 다시 누르기·Esc)</div>
+<script>
+/* 항목 순서 바꾸기: 항목 이름 꾹 누르기 → 다른 항목 이름 누르기 = 그 앞으로 */
+(()=>{let mv=null,tm=null,sx=0,sy=0,justLong=false;
+const end=()=>{mv=null;document.body.classList.remove("hfmv");document.querySelectorAll(".hl2l.mv").forEach(x=>x.classList.remove("mv"))};
+const apply=()=>{const ord=hfOrdM().map(f=>f[0]);document.querySelectorAll(".hlf").forEach(box=>{const first=box.firstElementChild;const els={};box.querySelectorAll(":scope>.hl2").forEach(el=>{const l=el.querySelector(".hl2l");if(l)els[l.dataset.fk]=el});ord.forEach(k=>{if(els[k])box.insertBefore(els[k],box.querySelector(":scope>.hinc"))})});try{hfRedraw()}catch(e){}};
+document.addEventListener("pointerdown",e=>{const l=e.target.closest&&e.target.closest(".hl2l");if(!l||mv)return;sx=e.clientX;sy=e.clientY;clearTimeout(tm);tm=setTimeout(()=>{mv=l.dataset.fk;justLong=true;document.querySelectorAll('.hl2l[data-fk="'+mv+'"]').forEach(x=>x.classList.add("mv"));document.body.classList.add("hfmv");try{navigator.vibrate&&navigator.vibrate(30)}catch(x){}},500)});
+document.addEventListener("pointermove",e=>{if(tm&&(Math.abs(e.clientX-sx)>8||Math.abs(e.clientY-sy)>8)){clearTimeout(tm);tm=null}});
+["pointerup","pointercancel"].forEach(t=>document.addEventListener(t,()=>{clearTimeout(tm);tm=null}));
+document.addEventListener("contextmenu",e=>{if(e.target.closest&&e.target.closest(".hl2l"))e.preventDefault()});
+document.addEventListener("click",e=>{const l=e.target.closest&&e.target.closest(".hl2l");if(justLong){justLong=false;if(l){e.preventDefault();return}}if(!mv)return;if(!l){return}e.preventDefault();const to=l.dataset.fk;if(to===mv){end();return}const o=hfOrdM().map(f=>f[0]).filter(k=>k!==mv);o.splice(o.indexOf(to),0,mv);hfSaveOrd(o);end();apply()},true);
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&mv){e.preventDefault();e.stopImmediatePropagation();end()}},true);
+window.addEventListener("storage",()=>{});})();
 </script>
 </body>
 </html>
