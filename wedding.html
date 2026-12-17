@@ -228,6 +228,8 @@ section h2{font-size:26px;margin:8px 0 6px}
 #hfmvTip{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:9999;background:var(--rose);color:#fff;padding:8px 14px;border-radius:20px;font-size:14px;box-shadow:0 2px 8px #0003;display:none}body.hfmv #hfmvTip{display:block}
 .hl2r{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .hl2r label{display:grid;gap:2px;font-size:11.5px;color:var(--sub)}
+.hfok{position:absolute;width:26px;height:26px;border:0;border-radius:50%;background:var(--rose);color:#fff;font-size:15px;line-height:26px;padding:0;cursor:pointer;z-index:2;box-shadow:0 1px 3px #0003}
+.hlf input.hfdirty{padding-right:38px}
 .hl2r label:first-child small{color:light-dark(#1864ab,#74c0fc);font-weight:400;font-size:12.5px}
 .hl2r label:first-child input{border-color:light-dark(#a5d8ff,#1c5a8a)}
 .hl2r label:last-child small{color:light-dark(#6741d9,#b197fc);font-weight:400;font-size:12.5px}
@@ -617,7 +619,7 @@ const hlHasAll=(h,ts)=>{const g=hlTagsOf(h);return ts.every(t=>g.includes(t))};
 const hlTagRow=L0=>{const used=[...new Set(L0.flatMap(h=>hlTagsOf(h)))];const tl=["전체",...HL_TAGS,...used.filter(t=>!HL_TAGS.includes(t))];hlT=hlT.filter(t=>tl.includes(t));
 // 숫자 = 지금 고른 태그에 이 태그까지 더했을 때 맞는 홀 수
 $("hlT").innerHTML=`<b>태그</b>`+tl.map(t=>{if(t==="전체")return`<button type="button" data-v="전체" aria-selected="${!hlT.length}">전체</button>`;const on=hlT.includes(t);const n=L0.filter(h=>hlHasAll(h,on?hlT:[...hlT,t])).length;return`<button type="button" data-v="${esc(t)}" aria-selected="${on}"${!n&&!on?' class="zero"':""}>${on?"✓ ":""}${HL_TAG_ICON[t]||"🏷️"} ${esc(t)}${n?" "+n:""}</button>`}).join("")+(hlT.length>1?`<span class="note" style="flex:none;align-self:center;font-size:12.5px">${hlT.length}개 다 되는 곳</span>`:"")};
-const drawHL=()=>{const L0=hlList();HL_AREAS=["전체",...HL_AREA_ALL.filter(a=>L0.some(h=>h[0]===a))];if(!HL_AREAS.includes(hlA))hlA="전체";hlChips("hlA",HL_AREAS,hlA,"지역");hlChips("hlN",HL_NS,hlN,"보증인원");hlChips("hlE",HL_ETC,hlE,"보기");hlTagRow(L0);
+const drawHL=()=>{try{window.hlFlush&&hlFlush()}catch(x){}const L0=hlList();HL_AREAS=["전체",...HL_AREA_ALL.filter(a=>L0.some(h=>h[0]===a))];if(!HL_AREAS.includes(hlA))hlA="전체";hlChips("hlA",HL_AREAS,hlA,"지역");hlChips("hlN",HL_NS,hlN,"보증인원");hlChips("hlE",HL_ETC,hlE,"보기");hlTagRow(L0);
 const open=[...document.querySelectorAll("#hllist .hl[open]")].map(d=>d.dataset.h);
 const nf=(HL_NS.find(x=>x[0]===hlN)||HL_NS[0])[1],ef=(HL_ETC.find(x=>x[0]===hlE)||HL_ETC[0])[1];
 const minOf=h=>{const m=hlMain(h[1]);const v=m?num(hv(m,"min")):NaN;return isNaN(v)?h[2]:v}; // 카드에 적은 보증인원이 있으면 그걸로 고르고 정렬
@@ -644,14 +646,31 @@ const tb=e.target.closest("[data-tag]");if(tb){e.preventDefault();const n=tb.clo
 const ta=e.target.closest("[data-tagadd]");if(ta){e.preventDefault();const inp=ta.parentElement.querySelector("input");const t=inp.value.trim();if(!t)return;const n=ta.closest(".hl").dataset.h;const h=hlList().find(x=>x[1]===n);const cur=hlTagsOf(h);if(!cur.includes(t))hlSetTags(n,[...cur,t]);return}
 const ib=e.target.closest("[data-inc]");if(ib){e.preventDefault();const v=ib.dataset.v==="포함"?"별도":ib.dataset.v==="별도"?"":"포함";ib.dataset.v=v;ib.className="hinc-b "+(v==="포함"?"on":v==="별도"?"off":"");ib.textContent=ib.textContent.split(" · ")[0]+" · "+(v||"모름");return}
 const del=e.target.closest("[data-hldel]");if(del){const n=del.closest(".hl").dataset.h;if(!del.dataset.ok){del.dataset.ok=1;del.textContent="한 번 더 누르면 지워져요";return}for(let i=halls.length-1;i>=0;i--){if(hlKey(halls[i])===n&&!halls[i].src)halls.splice(i,1)}hsave();drawH();drawHL();msg("지웠어요");return}
-const b=e.target.closest("[data-save]");if(!b)return;const d=b.closest(".hl");const n=d.dataset.h;const bd=d.querySelector(".bd");const t=d.querySelector("[data-memo]").value.trim();const ok=d.querySelector("[data-ok]").checked;const now=new Date();const at=(now.getMonth()+1)+"/"+now.getDate()+" "+String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0");
+const b=e.target.closest("[data-save]");if(!b)return;const d=b.closest(".hl");try{hlDone(d)}catch(x){}hlSaveCard(d,false)});
+/* 홀 카드 저장: 저장 버튼(quiet=false) · 입력할 때 자동 저장(quiet=true, 화면은 다시 그리지 않아 입력이 끊기지 않음) */
+window.hlSaveCard=(d,quiet)=>{const n=d.dataset.h;const bd=d.querySelector(".bd");const t=d.querySelector("[data-memo]").value.trim();const ok=d.querySelector("[data-ok]").checked;const now=new Date();const at=(now.getMonth()+1)+"/"+now.getDate()+" "+String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0");
 {const o=hlM[n]||{};o.t=t;o.ok=ok;o.at=at;if(!t&&!ok&&!o.fav&&!(o.tags&&o.tags.length)&&!Array.isArray(o.tags))delete hlM[n];else hlM[n]=o}try{LSs("wd-hallchk",JSON.stringify(hlM))}catch(x){} // 즐겨찾기·태그는 그대로 두고 메모만 바꿈
 // 상세 칸도 같이 저장 (홀 비교표에 나옴)
 let hm=hlMain(n);const vals={};bd.querySelectorAll(".hlf input[data-k]").forEach(x=>{vals[x.dataset.k]=x.value.trim()});bd.querySelectorAll("[data-inc]").forEach(x=>{vals[x.dataset.inc]=x.dataset.v});
 const base=(hlList().find(x=>x[1]===n)||[])[2];if(!hm&&base&&vals.min_p===String(base))delete vals.min_p; // 노션 표 인원을 그대로 둔 것만으로는 상세로 치지 않음
 const any=Object.values(vals).some(Boolean);
 if(any||hm){if(!hm){hm={n};halls.push(hm)}Object.keys(vals).forEach(k=>{if(vals[k])hm[k]=vals[k];else delete hm[k]});if(HALLS.some(x=>x[1]===n))hm.ln=n;hsave();drawH()}
-msg("저장했어요");drawHL();const d2=document.querySelector(`#hllist .hl[data-h="${CSS.escape(n)}"]`);if(d2)d2.open=true});
+if(quiet){const sv=d.querySelector(".sv");if(sv)sv.textContent="자동 저장함 · "+at;return}
+msg("저장했어요");drawHL();const d2=document.querySelector(`#hllist .hl[data-h="${CSS.escape(n)}"]`);if(d2)d2.open=true};
+/* 자동 저장: 글자를 넣으면 0.7초 뒤, 칸을 벗어나거나 체크·포함 버튼을 누르면 바로, 창을 닫거나 숨길 때도 */
+/* 칸 저장: 글자를 바꾸면 그 칸 안 오른쪽에 작은 ✓ 단추가 나오고, 누르면(또는 엔터) 그 홀 카드가 저장됨. 안 누르고 창을 닫거나 새로고침해도 바뀐 칸은 저장 */
+{const fields=d=>[...d.querySelectorAll(".bd .hlf input[data-k],.bd [data-memo]")];
+const dirty=d=>fields(d).some(x=>x.value!==x.defaultValue);
+const okBtn=x=>{const p=x.parentElement;let b=p.querySelector(":scope>.hfok");if(!b){b=document.createElement("button");b.type="button";b.className="hfok";b.title="저장";b.setAttribute("aria-label","저장");b.textContent="✓";if(getComputedStyle(p).position==="static")p.style.position="relative";p.appendChild(b)}b.style.top=(x.offsetTop+(x.offsetHeight-26)/2)+"px";b.style.right=(p.clientWidth-(x.offsetLeft+x.offsetWidth)+6)+"px";return b};
+const mark=x=>{const ch=x.value!==x.defaultValue;const p=x.parentElement;const b=p.querySelector(":scope>.hfok");if(ch)okBtn(x);else if(b)b.remove();x.classList.toggle("hfdirty",ch)};
+const done=d=>{fields(d).forEach(x=>{x.defaultValue=x.value;x.classList.remove("hfdirty");const b=x.parentElement.querySelector(":scope>.hfok");if(b)b.remove()})};
+const now=d=>{try{hlSaveCard(d,true);done(d)}catch(x){console.error(x)}};
+$("hllist").addEventListener("input",e=>{if(!e.target.closest(".hl .bd"))return;if(e.target.matches(".hlf input[data-k],[data-memo]"))mark(e.target)});
+$("hllist").addEventListener("click",e=>{const b=e.target.closest(".hfok");if(b){e.preventDefault();e.stopPropagation();const d=b.closest(".hl");now(d);msg("저장했어요");return}const ib=e.target.closest("[data-inc]");if(ib){const d=ib.closest(".hl");setTimeout(()=>now(d),0)}},true);
+$("hllist").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches(".hlf input[data-k]")&&e.target.classList.contains("hfdirty")){e.preventDefault();now(e.target.closest(".hl"));msg("저장했어요")}});
+$("hllist").addEventListener("change",e=>{const d=e.target.closest(".hl");if(d&&e.target.matches("[data-ok]"))now(d)});
+const flush=()=>{let any=false;document.querySelectorAll("#hllist .hl").forEach(d=>{if(d.querySelector(".bd")&&dirty(d)){now(d);any=true}});if(any){try{parent.flushPendingCloudPush&&parent.flushPendingCloudPush()}catch(x){}}};
+window.hlFlush=flush;window.hlDone=done;document.addEventListener("visibilitychange",()=>{if(document.hidden)flush()});window.addEventListener("pagehide",flush);window.addEventListener("beforeunload",flush)}
 // 홀 사진: 사진 추가 · 크게 보기 · 사진 목록이 바뀌면 다시 그림 (사진 기능은 아래쪽에서 만들어져서 다 읽은 뒤에 연결)
 let actHall="";
 $("hllist").addEventListener("change",async e=>{const k=e.target.dataset.pup;if(!k)return;msg("사진 올리는 중…");for(const f of e.target.files){await addP(k,await shrink(f))}e.target.value="";await loadP();msg("사진을 넣었어요")});
@@ -777,7 +796,7 @@ $("stfil").addEventListener("click",e=>{const b=e.target.closest("[data-sf]");if
 $("stlist").addEventListener("focusin",e=>{const c=e.target.closest(".st");if(!c)return;actSt=c.dataset.s;document.querySelectorAll(".st.act").forEach(x=>x.classList.remove("act"));c.classList.add("act")});
 $("stlist").addEventListener("click",e=>{const sb=e.target.closest("[data-st2]");if(sb){const id=sb.closest(".st").dataset.s;const me=cmeta[id]=cmeta[id]||{};me.st=me.st===sb.dataset.st2?"none":sb.dataset.st2;csave();actSt=id;drawS();return}const im=e.target.closest("img[data-p]");if(im){openV(im.closest(".st").dataset.s,im.dataset.p);return}const rm=e.target.closest("[data-rm]");if(rm){if(!rm.dataset.ok){rm.dataset.ok=1;rm.textContent="한 번 더 누르면 지워져요";return}const id=rm.dataset.rm;cs=cs.filter(x=>x.id!==id);try{LSs("wd-studios",JSON.stringify(cs))}catch(x){}photos.filter(p=>p.s===id).forEach(p=>{try{delP(p)}catch(x){}});setTimeout(loadP,200)}});
 $("vx").addEventListener("click",()=>$("vw").classList.remove("on"));
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("vw").classList.contains("on")){e.preventDefault();try{parent.closeWeddingNote()}catch(x){}return}if(!$("vw").classList.contains("on"))return;if(e.key==="Escape")$("vw").classList.remove("on");if(e.key==="ArrowRight")$("vs").scrollBy({left:$("vs").clientWidth});if(e.key==="ArrowLeft")$("vs").scrollBy({left:-$("vs").clientWidth})});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("vw").classList.contains("on")){e.preventDefault();try{window.hlFlush&&hlFlush()}catch(x){}try{parent.closeWeddingNote()}catch(x){}return}if(!$("vw").classList.contains("on"))return;if(e.key==="Escape")$("vw").classList.remove("on");if(e.key==="ArrowRight")$("vs").scrollBy({left:$("vs").clientWidth});if(e.key==="ArrowLeft")$("vs").scrollBy({left:-$("vs").clientWidth})});
 $("vdel").addEventListener("click",async()=>{const b=$("vdel");if(!b.dataset.ok){b.dataset.ok=1;b.textContent="한 번 더 누르면 지워져요";setTimeout(()=>{delete b.dataset.ok;b.textContent="이 사진 지우기"},3000);return}delete b.dataset.ok;b.textContent="이 사진 지우기";const p=vlist[cur()];if(!p)return;if(!(await unlockDel()))return;if(p.built){hid.push(p.id);try{LSs("wd-hide",JSON.stringify(hid))}catch(x){}$("vw").classList.remove("on");drawS();return}Promise.resolve(delP(p)).then(()=>{$("vw").classList.remove("on");loadP()}).catch(()=>{$("vw").classList.remove("on");loadP()})});
 /* 업체 추가 + 사진 올리기 (이미 있는 업체 이름이면 그 업체에 사진만 더함) */
 let stPend=[];
@@ -805,7 +824,7 @@ const drawJ=()=>{};
 $("stjump").addEventListener("click",e=>{const b=e.target.closest("[data-j]");if(!b)return;const el=document.querySelector(`.st[data-s="${b.dataset.j}"]`);if(el)el.scrollIntoView({behavior:"smooth",block:"start"})});
 $("addst").addEventListener("submit",()=>setTimeout(drawJ,0));
 
-$("wclose").addEventListener("click",()=>{try{parent.closeWeddingNote()}catch(e){history.back()}});
+$("wclose").addEventListener("click",()=>{try{window.hlFlush&&hlFlush()}catch(x){}try{parent.closeWeddingNote()}catch(e){history.back()}});
 $("impbtn").addEventListener("click",()=>{const b=$("impbtn"),m=$("impmsg");let o;try{o=JSON.parse($("impbox").value.trim())}catch(e){m.textContent="붙여넣은 내용을 읽지 못했어요";return}if(!o||o.app!=="wd"||!o.data){m.textContent="결혼준비 노트에서 복사한 내용이 아니에요";return}if(!b.dataset.ok){b.dataset.ok=1;b.textContent="한 번 더 누르면 지금 내용을 덮어써요";return}Object.keys(o.data).forEach(k=>{if(/^wd-[a-z0-9-]+$/.test(k)&&!["wd-tab","wd-sub"].includes(k))localStorage.setItem(WP+k,o.data[k])});try{parent.pushToCloud&&parent.pushToCloud()}catch(e){}m.textContent="가져왔어요. 다시 불러올게요";setTimeout(()=>location.reload(),800)});
 
 const PC=[["hall","웨딩홀"],["studio","스튜디오"],["dress","드레스"],["makeup","메이크업"],["snap","본식 스냅·영상"],["etc","기타"]];
