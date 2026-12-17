@@ -2488,7 +2488,8 @@
   .ss-board th.name { z-index: 3; background: #f1f7fc; }
   .ss-board td.ss-board-name { cursor: pointer; }
   .ss-board td.ss-board-name:hover { text-decoration: underline; text-underline-offset: 2px; }
-  .ss-board td.work, .ss-board td.money { min-width: 112px; }
+  .ss-board td.work { min-width: 112px; }
+  .ss-board td.money { min-width: 150px; }
   .ss-board td.work .ss-money-seg, .ss-board td.money .ss-money-seg { display: flex; width: 100%; margin: 1px 0; justify-content: flex-start; }
   .site-links-allcolor { margin-left: auto; border: 1px solid rgba(0,0,0,.12); border-radius: 8px; padding: 2px 8px; font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer; background: #fff; }
   .ss-board .ss-money-seg.now { outline: 2px dashed #e03131; outline-offset: 1px; font-weight: 700; }
@@ -4607,14 +4608,15 @@ function showSiteBoard() {
         if (v.na) { sg.classList.add('na'); sg.textContent = '필요 없음'; }
         else if (!v.on) { sg.classList.add('before'); sg.textContent = '청구 전'; }
         else {
-          const billTxt = v.date ? md(v.date) : '청구✓';
+          // "청구✓ 12/9 → 입금✓ 12/15" 처럼 앞은 청구, 뒤는 입금 (날짜 모르면 "날짜 모름")
+          const billTxt = '청구✓ ' + (v.date ? md(v.date) : '');
           const billOnly = !!((loadSiteStatus()[x.name] || {})['bill' + n + 'BillOnly']);
-          const planTxt = v.plan ? md(v.plan) + ' 예정' + (v.plan < tk ? ' 지남' : '') : '입금 전';
+          const planTxt = v.plan ? '입금 ' + md(v.plan) + ' 예정' + (v.plan < tk ? ' 지남' : '') : '입금 전';
           if (v.plan && v.plan < tk) sg.classList.add('late');
           if (!v.date && !lastPay && !v.payOk && billOnly) { sg.textContent = '청구✓ → ' + planTxt; sg.classList.add('unpaid'); }
-          else if (!v.date && !lastPay) { sg.textContent = '입금✓ 날짜 모름'; sg.classList.add('paid'); }
-          else if (lastPay || v.payOk) { sg.textContent = billTxt + ' → ' + (lastPay ? md(lastPay) : '입금✓') + (part ? ' 일부' : ''); sg.classList.add(part ? 'part' : 'paid'); }
-          else { sg.textContent = billTxt + ' → ' + planTxt; sg.classList.add('unpaid'); }
+          else if (!v.date && !lastPay) { sg.textContent = '청구✓ → 입금✓ 날짜 모름'; sg.classList.add('paid'); }
+          else if (lastPay || v.payOk) { sg.textContent = billTxt.trim() + ' → ' + (part ? '입금 일부 ' : '입금✓ ') + (lastPay ? md(lastPay) : '날짜 모름'); sg.classList.add(part ? 'part' : 'paid'); }
+          else { sg.textContent = billTxt.trim() + ' → ' + planTxt; sg.classList.add('unpaid'); }
           if (lastPay || v.payOk || !billOnly && !v.date) sg.classList.remove('late');
         }
         sg.title = '🧾' + n + ' ' + NAMES[n] + (v.date ? ' · 청구 ' + v.date : '') + (v.plan ? ' · 입금 예정 ' + v.plan : '') + (lastPay ? ' · 입금 ' + lastPay + (ps.length > 1 ? ' (입금 ' + ps.length + '번)' : '') : '') + '\n누르면 청구 날짜를 숫자로 쓰기 (예: 261210) · 🧾✓ 청구만(날짜 모름) · 💵✓ 입금 끝(날짜 모름) · – 필요 없음 · 지우고 엔터 = 달력대로';
