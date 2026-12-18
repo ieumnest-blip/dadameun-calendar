@@ -4681,6 +4681,13 @@ function editMoneySeg(sg, name, n, v) {
   // 두 칸 밖으로 나갈 때만 저장 (청구일 → 예정일로 옮겨 갈 때는 그대로)
   box2.addEventListener('focusout', (ev) => { if (ev.relatedTarget && box2.contains(ev.relatedTarget)) return; setTimeout(() => { if (!box2.contains(document.activeElement)) finish('ok'); }, 0); });
 }
+/* 현장 현황 체크 칸이 어떤 달력 일정으로 체크되는지 (마우스 올리면 보임) */
+var SS_RULE = {
+  str: "구조물 착공·공사 일정이 시작된 날이 오늘이거나 지나면 (제목에 '구조물'이 있거나, 앞 그림이 🔩·🏗️, 또는 '현장이름 착공')",
+  strEnd: '그 구조물 기간 일정의 끝나는 날이 지나면',
+  elec: "전기 착공·공사 일정이 시작된 날이 오늘이거나 지나면 (제목에 '전기'가 있거나, 앞 그림이 💡·🎛️)",
+  elecEnd: '그 전기 기간 일정의 끝나는 날이 지나면'
+};
 function renderSiteStatus() {
   const box = document.getElementById('siteStatusBox');
   if (!box) return;
@@ -4748,6 +4755,7 @@ function renderSiteStatus() {
     const planM = /^bill/.test(stage) && String(title + ' ' + (it.text || '')).match(/(\d{1,2})\s*\/\s*(\d{1,2})\s*입금\s*예정/);
     if (planM) { let py = Number(day.slice(0, 4)); if (Number(planM[1]) < Number(day.slice(5, 7))) py++; const pk = keyOf(py, Number(planM[1]) - 1, Number(planM[2])); if (/^\d{4}-\d{2}-\d{2}$/.test(pk)) a0['pay' + stage.slice(4) + 'Plan'] = pk; }
     a0[stage] = true; // 시작일이 오늘이거나 지났으면 착공 (청구는 그날이 오늘이거나 지났으면)
+    if (!/^bill/.test(stage) && (!a0[stage + 'Src'] || day < a0[stage + 'Src'].start)) a0[stage + 'Src'] = { start: day, end: endDay, title, k }; // 어떤 일정으로 체크됐는지 (마우스 올리면·누르면 보기)
     if (!/^bill/.test(stage) && endDay < todayK) a0[stage + 'End'] = true; // 끝나는 날이 지났으면 완료
   }));
   const st = loadSiteStatus();
@@ -4834,7 +4842,7 @@ function renderSiteStatus() {
     const SS_STR_DONE = "<svg viewBox='0 0 24 24' width='20' height='20' aria-hidden='true'><g stroke-linecap='round' stroke-linejoin='round'><path d='M2 21.5h20' stroke='#8a8f6a' stroke-width='1.2'/><path d='M3.5 14.5L20.5 8' stroke='#5c6670' stroke-width='2.2'/><path d='M3.5 17.5L20.5 11' stroke='#7d8892' stroke-width='1.4'/><path d='M5.5 14v7.5M12 11.5v10M18.5 9v12.5' stroke='#5c6670' stroke-width='1.6'/><path d='M5.5 21.5l6.5-10M12 21.5l6.5-12.5' stroke='#9aa4ad' stroke-width='.9'/><circle cx='19' cy='4.5' r='3.3' fill='#2f9e44'/><path d='M17.4 4.6l1.1 1.1 2-2.2' fill='none' stroke='#fff' stroke-width='1.1'/></g></svg>";
     const SS_ELEC_DONE = "<svg viewBox='0 0 24 24' width='20' height='20' aria-hidden='true'><g stroke-linejoin='round' stroke-linecap='round'><circle cx='5' cy='5' r='2.6' fill='#ffc107' stroke='#e08a00' stroke-width='.6'/><path d='M5 .8v1M5 8.2v1M.8 5h1M8.2 5h1M2 2l.7.7M7.3 7.3l.7.7M8 2l-.7.7M2.7 7.3L2 8' stroke='#f0a000' stroke-width='.8'/><path d='M4 20.5L8.5 10.5h13l-4.5 10z' fill='#2b5fb4' stroke='#173f80' stroke-width='.7'/><path d='M7.3 13.8h12.8M5.8 17.1h12.8M12.8 10.5l-3 10M17.1 10.5l-3 10' stroke='#9cc2ff' stroke-width='.55'/><path d='M10 21v2M15.5 21v2' stroke='#5c6670' stroke-width='1'/><path d='M20.6 1.8l-2.6 4h2.2l-1.6 3.6 4.2-5h-2.3l1.7-2.6z' fill='#ffd43b' stroke='#b07800' stroke-width='.5'/></g></svg>";
     const COL_DEFS = {
-      str: { ico: '🔩', tip: '구조물 착공' },
+      str: { ico: '🔩', tip: '구조물 착공' }, // 체크 기준은 SS_RULE
       strEnd: { svg: SS_STR_DONE, tip: '구조물 완료' },
       elec: { ico: '🎛️', tip: '전기 착공' },
       elecEnd: { svg: SS_ELEC_DONE, tip: '전기 완료' },
@@ -4966,7 +4974,7 @@ function renderSiteStatus() {
         th.dataset.col = key;
         if (def.svg) th.innerHTML = '<span class="ss-head-ico">' + def.svg + '</span>';
         else { const ic = document.createElement('span'); ic.className = 'ss-head-ico'; ic.textContent = def.ico; th.appendChild(ic); }
-        th.title = def.tip + (colDone(key) ? ' · 모든 현장 끝남' : '') + (/^bill/.test(key) ? ' · 누르면 현장별 입금 내역' : ' · 누르면 현장별 공사·청구 한 표') + ' · 끌어서 열 순서 바꾸기';
+        th.title = def.tip + (SS_RULE[key] ? '\n체크 기준: ' + SS_RULE[key] + '\n' : '') + (colDone(key) ? ' · 모든 현장 끝남' : '') + (/^bill/.test(key) ? ' · 누르면 현장별 입금 내역' : ' · 누르면 현장별 공사·청구 한 표') + ' · 끌어서 열 순서 바꾸기';
         if (/^bill/.test(key) || key === 'elecEnd' || /^str/.test(key) || key === 'elec') {
           th.classList.add('ss-head-click');
           th.addEventListener('click', (e) => {
@@ -5138,7 +5146,12 @@ function renderSiteStatus() {
         b.type = 'button';
         b.className = 'ss-chk' + (v.on ? ' on' : '') + (v.auto ? ' auto' : '') + (v.na ? ' na' : '');
         b.textContent = v.on ? '✓' : v.na ? '–' : '';
-        b.title = label + (v.na ? ' (이 현장은 필요 없음)' : v.auto ? (v.on ? (/청구/.test(label) ? ' (달력에 청구 일정이 있어서 자동 체크)' : /완료/.test(label) ? ' (기간 끝나는 날이 지나서 자동 체크)' : ' (일정 날짜가 지나서 자동 체크)') : '') : ' (직접 체크)') + '\n오른쪽 클릭(휴대폰은 꾹 누르기) = 필요 없음';
+        // 마우스 올리면: 어떤 달력 일정으로 체크됐는지 / 누르면: 달력에서 그 일정 보기 (검색처럼)
+        const src = (auto[x.name] || {})[stage.replace(/End$/, '') + 'Src'];
+        const mdd = (k) => Number(k.slice(5, 7)) + '/' + Number(k.slice(8, 10));
+        const srcTxt = src ? '📅 ' + (src.start === src.end ? mdd(src.start) : mdd(src.start) + '~' + mdd(src.end)) + '  ' + src.title : '';
+        const rule = SS_RULE[stage] ? '체크 기준: ' + SS_RULE[stage] : '';
+        b.title = label + (rule ? '\n' + rule : '') + '\n' + (v.na ? '→ 이 현장은 필요 없음 (–)' : src ? (v.on ? '→ 체크한 일정: ' : '→ 해당 일정 (아직 날짜 전): ') + srcTxt.replace(/^📅 /, '📅 ') + '\n누르면 달력에서 이 일정 보기' : v.on ? '→ 직접 체크함 (달력에 해당 일정 없음)' : '→ 달력에 해당 일정 없음 · 누르면 직접 체크');
         const setVal = (val) => {
           const s2 = loadSiteStatus();
           s2[x.name] = s2[x.name] || {};
@@ -5150,6 +5163,12 @@ function renderSiteStatus() {
         b.addEventListener('click', (e) => {
           e.stopPropagation();
           if (lpDone) { lpDone = false; return; }
+          if (src && !v.na) { // 달력 일정으로 체크된 칸: 그 일정을 달력에 표시
+            const si = document.getElementById('searchInput');
+            if (si) si.value = src.title;
+            startSearchMarks(src.title);
+            return;
+          }
           setVal(v.na ? false : !v.on);
         });
         // 필요 없음 (–) 표시/풀기: PC 오른쪽 클릭, 휴대폰 꾹 누르기
@@ -5206,7 +5225,7 @@ function renderSiteStatus() {
   }
   const foot = document.createElement('div');
   foot.className = 'ss-foot';
-  foot.textContent = '연한 초록 = 자동 체크 · 눌러서 바꾸기 · 오른쪽 클릭(휴대폰은 꾹) = 필요 없음(–)';
+  foot.textContent = '연한 초록 = 달력 일정으로 자동 체크 (마우스 올리면 일정, 누르면 달력에서 보기) · 빈 칸은 눌러서 체크 · 오른쪽 클릭(휴대폰은 꾹) = 필요 없음(–)';
   if (hiddenCount || showHidden) {
     const rb = document.createElement('button');
     rb.type = 'button';
