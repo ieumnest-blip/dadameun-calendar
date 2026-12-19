@@ -345,6 +345,9 @@ body.psel .grid .ph.sel img{opacity:.6}
 #addst input{font:16px "Poor Story";padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px}
 #vw{position:fixed;inset:0;background:#000;z-index:50;display:none;flex-direction:column}
 #vw.on{display:flex}
+#vt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#vw .bar2>span:last-child{flex:none;white-space:nowrap}
+#vnote{display:flex;gap:8px;align-items:center;padding:8px 12px 14px}#vnin{flex:1;min-width:0;font:16px "Poor Story";padding:10px 12px;border-radius:10px;border:0;background:#fff;color:#222}#vnok{width:40px;height:40px;border-radius:50%;border:0;background:#777;color:#fff;font-size:18px;cursor:pointer}#vnote.dirty #vnok{background:#d4537e}
+.grid .pntx{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12px;line-height:1.35;margin-top:3px;color:var(--ink);word-break:break-all}
 #vw .bar2{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;color:#fff;gap:8px}
 #vw .bar2 button{font:15px "Poor Story";min-height:44px;padding:6px 14px;border-radius:22px;border:1px solid #fff;background:none;color:#fff;cursor:pointer}
 #vheart{color:#ff6b81;font-size:20px;line-height:1;min-width:40px}#vheart.on{color:#ff2d55}
@@ -399,7 +402,7 @@ body.psel .grid .ph.sel img{opacity:.6}
 </section>
 <div id="pmsg"></div>
 </main>
-<div id="vw" role="dialog" aria-modal="true"><div class="bar2"><span id="vt"></span><span><button id="vheart" type="button" aria-label="좋아요">♡</button> <button id="vdel" type="button">이 사진 지우기</button> <button id="vx" type="button">닫기</button></span></div><div id="vs"></div></div>
+<div id="vw" role="dialog" aria-modal="true"><div class="bar2"><span id="vt"></span><span><button id="vheart" type="button" aria-label="좋아요">♡</button> <button id="vdel" type="button">이 사진 지우기</button> <button id="vx" type="button">닫기</button></span></div><div id="vs"></div><div id="vnote"><input id="vnin" placeholder="이 사진 느낀 점" maxlength="300" enterkeyhint="done"><button id="vnok" type="button" aria-label="저장">✓</button></div></div>
 
 <script>
 {
@@ -743,8 +746,9 @@ const tots=cols.map(c=>htot(c.h));const valid=tots.filter(t=>!isNaN(t));const lo
 const lowest=k=>{const v=cols.map(c=>{const x=k==="rent"?hRentMin(c.h):num(hv(c.h,k));return["meal","kid"].includes(k)?won(x):x}).filter(x=>!isNaN(x));return v.length>1?Math.min(...v):null};
 const rows=hfOrdAll().filter(f=>f[0]!=="n"&&(f[4]!=="x"||cols.some(c=>String(hv(c.h,f[0])).trim()))).map(([k,l])=>{if(k==="rent"||k==="gap")return hcmpSpecial(k,l,cols,lowest);const mn=["rent","yedo","meal","kid","helper","flower","etc"].includes(k)?lowest(k):null;return`<tr><td>${l.replace(/ \(.*\)/,"")}</td>${cols.map(c=>{const a=String(c.h[k]??"").trim(),p=String(c.h[k+"_p"]??"").trim();const v=hv(c.h,k);const note=a&&p&&a!==p?`<small class="pnote">플래너: ${fmt(k,p)}</small>`:(!a&&p?`<small class="pnote">(플래너)</small>`:"");return`<td${mn!==null&&(["meal","kid"].includes(k)?won(num(v)):num(v))===mn?' class="lo"':""}>${fmt(k,v)}${note}</td>`}).join("")}</tr>`});
 const sum=`<tr class="sum"><td>예상 합계</td>${tots.map(t=>`<td${lo!==null&&t===lo?' class="lo"':""}>${isNaN(t)?"투어 후":Math.round(t).toLocaleString()+"만"}</td>`).join("")}</tr>`;
+const pnr=(()=>{try{const L=cols.map(c=>photos.filter(p=>p.s==="hall:"+c.k).map(pnOf).filter(Boolean));return L.some(x=>x.length)?`<tr><td>📷 사진 느낀 점</td>${L.map(x=>`<td>${x.map(t=>"· "+esc(t)).join("<br>")}</td>`).join("")}</tr>`:""}catch(e){return""}})();
 const cq=cols.some(c=>c.cq.length)?`<tr><td>💬 상담 견적</td>${cols.map(c=>`<td>${c.cq.map(esc).join("<br>")}</td>`).join("")}</tr>`:"";
-$("htab").innerHTML=`<thead><tr><th>항목</th>${cols.map(c=>`<th><a href="#" data-hgo="${esc(c.k)}" style="color:inherit">${esc(c.k)}</a></th>`).join("")}</tr></thead><tbody>${sum}${cq}${rows.join("")}</tbody>`;
+$("htab").innerHTML=`<thead><tr><th>항목</th>${cols.map(c=>`<th><a href="#" data-hgo="${esc(c.k)}" style="color:inherit">${esc(c.k)}</a></th>`).join("")}</tr></thead><tbody>${sum}${cq}${rows.join("")}${pnr}</tbody>`;
 };
 const hcmpSpecial=(k,l,cols,lowest)=>{if(k==="rent"){const mn=lowest("rent");return`<tr><td>대관료·예식 시간</td>${cols.map(c=>{const rs=hRooms(c.h);const lo=mn!==null&&hRentMin(c.h)===mn;const old=fmt("rent",hv(c.h,"rent"));const body=rs.length?rs.map(r=>`<div class="hcrm">${[r.n,r.p?r.p+"명":"",r.r?fmt("rent",r.r):""].filter(Boolean).map(esc).join(" ")}${r.t?`<small class="pnote">${esc(r.t)}</small>`:""}${r.s!=="d"?'<small class="pnote">(플래너)</small>':""}</div>`).join(""):old;return`<td${lo?' class="lo"':""}>${body}</td>`}).join("")}</tr>`}
 return`<tr><td>분리 예식</td>${cols.map(c=>`<td>${esc(c.h.sep||"")}${String(hv(c.h,"gap")).trim()?`<small class="pnote">${esc(hv(c.h,"gap"))}</small>`:""}</td>`).join("")}</tr>`};
@@ -773,6 +777,11 @@ let photos=[],urls=[],cloudOK=true,onPhotos=[];
 /* 사진 ♥: 누른 사진은 그 칸에서 맨 앞으로 (다른 기기에도 저장) */
 let phearts=[];try{phearts=JSON.parse(localStorage.getItem("yearlyCalendarWed_wd-phearts")||"[]")||[]}catch(e){}
 const isH=p=>phearts.includes(String(p.id));
+/* 사진 느낀 점: 사진 id별 글 (크게 보기 아래 칸에서 적음) */
+let pnotes={};try{pnotes=JSON.parse(LSg("wd-pnotes")||"{}")||{}}catch(e){}
+const pnOf=p=>p?String(pnotes[String(p.id)]||""):"";
+const pnH=p=>{const t=pnOf(p);return t?`<span class="pntx">💬 ${esc(t)}</span>`:""};
+window.pnOf=pnOf;
 const hsort=a=>a.map((p,i)=>[p,i]).sort((x,y)=>(isH(y[0])-isH(x[0]))||(x[1]-y[1])).map(x=>x[0]);
 const pref=()=>{try{const d=parent.wedCloudDoc&&parent.wedCloudDoc();return d?d.collection("wedPhotos"):null}catch(e){return null}};
 const pnote=m=>{const n=$("pnote");if(n){n.textContent=m;n.hidden=!m}};
@@ -816,7 +825,7 @@ const hn=ps.filter(isH).length;
 return`<div class="st${st==="no"?" no":""}${x.id===actSt?" act":""}" tabindex="0" data-s="${esc(x.id)}"><h3>${esc(x.n)}${hn?`<span class="hcnt"> ♥ ${hn}</span>`:""}<small>${esc([x.t,pr,me.region].filter(Boolean).join(" · "))}</small></h3>
 <div class="sbt">${[["like","♥ 관심"],["hold","보류"],["no","✕ 제외"]].map(([v,n])=>`<button type="button" data-st2="${v}" class="${st===v?"on":""}">${n}</button>`).join("")}</div>
 ${by.length?`<div class="by">추천: ${esc(by.join(", "))}</div>`:""}${x.m?`<p>${esc(x.m)}</p>`:""}
-<div class="grid">${ps.map(p=>`<span class="ph" data-pid="${esc(String(p.id))}"><img src="${p.u}" alt="${esc(x.n)} 샘플" data-p="${esc(String(p.id))}"${p.loc?' class="loc" title="이 기기에만 있는 사진 (다른 기기에는 아직 안 보여요)"':''}><button type="button" class="pdel" aria-label="이 사진 지우기">✕</button><button type="button" class="pheart${isH(p)?' on':''}" aria-label="좋아요">${isH(p)?'♥':'♡'}</button></span>`).join("")||'<div class="empty" style="grid-column:1/-1">아직 사진이 없어요. 이 칸을 누르고 Ctrl+V 하거나 사진 추가를 눌러 넣으세요.</div>'}</div>
+<div class="grid">${ps.map(p=>`<span class="ph" data-pid="${esc(String(p.id))}"><img src="${p.u}" alt="${esc(x.n)} 샘플" data-p="${esc(String(p.id))}"${p.loc?' class="loc" title="이 기기에만 있는 사진 (다른 기기에는 아직 안 보여요)"':''}><button type="button" class="pdel" aria-label="이 사진 지우기">✕</button><button type="button" class="pheart${isH(p)?' on':''}" aria-label="좋아요">${isH(p)?'♥':'♡'}</button>${pnH(p)}</span>`).join("")||'<div class="empty" style="grid-column:1/-1">아직 사진이 없어요. 이 칸을 누르고 Ctrl+V 하거나 사진 추가를 눌러 넣으세요.</div>'}</div>
 <div class="row"><label class="btn fill">사진 추가<input type="file" accept="image/*" multiple hidden data-up="${esc(x.id)}"></label><button type="button" class="btn" data-selmode>골라서 지우기</button><a class="btn" href="https://search.naver.com/search.naver?where=image&query=${q}" target="_blank" rel="noopener">네이버 사진</a><a class="btn" href="https://search.naver.com/search.naver?query=${q}+후기" target="_blank" rel="noopener">후기 검색</a><a class="btn" href="https://www.instagram.com/explore/tags/${tag}/" target="_blank" rel="noopener">인스타 검색</a>${x.c?`<button class="btn" type="button" data-rm="${esc(x.id)}">업체 지우기</button>`:""}</div>
 <textarea data-sm="${esc(x.id)}" placeholder="메모 (가격, 느낌, 상담 내용)">${esc(sm[x.id]||"")}</textarea><div class="totop-row"><button type="button" class="btn totop" data-totop>▲ 맨 위로</button></div></div>`}).join("")||`<div class="empty">이 분류에 보여줄 업체가 없어요.</div>`;
 $("stk").innerHTML=KC.map(([k,n])=>`<option value="${k}"${k===skat?" selected":""}>${n}</option>`).join("")};
@@ -824,19 +833,27 @@ const shrink=f=>createImageBitmap(f).then(bm=>{const k=Math.min(1,1200/Math.max(
 $("stlist").addEventListener("change",async e=>{const id=e.target.dataset.up;if(!id)return;for(const f of e.target.files){const b=await shrink(f);await addP(id,b)}e.target.value="";loadP()});
 $("stlist").addEventListener("input",e=>{const id=e.target.dataset.sm;if(!id)return;sm[id]=e.target.value;try{LSs("wd-smemo",JSON.stringify(sm))}catch(x){}});
 let vlist=[],vname="";
-const openV=(sid,pid)=>{vlist=hsort(bfor(sid).concat(photos.filter(p=>p.s===sid)));vname=(all().find(x=>x.id===sid)||{}).n||"사진";$("vs").innerHTML=vlist.map(p=>`<div><img src="${p.u}" alt=""></div>`).join("");$("vw").classList.add("on");const i=Math.max(0,vlist.findIndex(p=>String(p.id)===pid));requestAnimationFrame(()=>{$("vs").scrollLeft=i*$("vs").clientWidth;upV()})};
+const openV=(sid,pid)=>{vlist=hsort(bfor(sid).concat(photos.filter(p=>p.s===sid)));vname=(all().find(x=>x.id===sid)||{}).n||(String(sid).startsWith("hall:")?String(sid).slice(5):"사진");$("vs").innerHTML=vlist.map(p=>`<div><img src="${p.u}" alt=""></div>`).join("");$("vw").classList.add("on");const i=Math.max(0,vlist.findIndex(p=>String(p.id)===pid));requestAnimationFrame(()=>{$("vs").scrollLeft=i*$("vs").clientWidth;upV()})};
 const cur=()=>Math.round($("vs").scrollLeft/Math.max(1,$("vs").clientWidth));
-const upV=()=>{$("vt").textContent=vname+" "+(cur()+1)+" / "+vlist.length;const p=vlist[cur()];const h=$("vheart");if(h){const on=!!(p&&isH(p));h.textContent=on?"♥":"♡";h.classList.toggle("on",on)}};
+const upV=()=>{$("vt").textContent=vname+" "+(cur()+1)+" / "+vlist.length;const p=vlist[cur()];const h=$("vheart");if(h){const on=!!(p&&isH(p));h.textContent=on?"♥":"♡";h.classList.toggle("on",on)}try{vnSync()}catch(e){}};
 let vHeartChanged=false;
 $("vheart").addEventListener("click",()=>{const p=vlist[cur()];if(!p)return;const id=String(p.id);phearts=phearts.includes(id)?phearts.filter(x=>x!==id):[...phearts,id];LSs("wd-phearts",JSON.stringify(phearts));vHeartChanged=true;upV()});
 new MutationObserver(()=>{if(!$("vw").classList.contains("on")&&vHeartChanged){vHeartChanged=false;drawS();onPhotos.forEach(f=>{try{f()}catch(x){}})}}).observe($("vw"),{attributes:true,attributeFilter:["class"]});
 $("vs").addEventListener("scroll",upV);
+let vnCur=null;
+const vnSave=()=>{const i=$("vnin");if(vnCur==null||i.value===i.defaultValue)return;const t=i.value.trim();if(t)pnotes[vnCur]=t;else delete pnotes[vnCur];try{LSs("wd-pnotes",JSON.stringify(pnotes))}catch(x){}i.defaultValue=i.value;$("vnote").classList.remove("dirty");
+document.querySelectorAll(`.ph[data-pid="${CSS.escape(vnCur)}"]`).forEach(ph=>{const o=ph.querySelector(".pntx");if(o)o.remove();if(t){const sp=document.createElement("span");sp.className="pntx";sp.textContent="💬 "+t;ph.appendChild(sp)}});try{hfRedraw()}catch(x){}msg("느낀 점을 저장했어요")};
+window.vnSync=()=>{const p=vlist[cur()];const id=p?String(p.id):null;if(id===vnCur)return;vnSave();vnCur=id;const i=$("vnin");i.value=i.defaultValue=pnOf(p);$("vnote").classList.remove("dirty")};
+$("vnin").addEventListener("input",()=>$("vnote").classList.toggle("dirty",$("vnin").value!==$("vnin").defaultValue));
+$("vnin").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();vnSave();$("vnin").blur()}});
+$("vnok").addEventListener("click",()=>{vnSave()});
+new MutationObserver(()=>{if(!$("vw").classList.contains("on")){vnSave();vnCur=null}}).observe($("vw"),{attributes:true,attributeFilter:["class"]});
 $("stcat").addEventListener("click",e=>{const b=e.target.closest("[data-sk]");if(!b)return;skat=b.dataset.sk;sfil="all";try{localStorage.setItem("wd-skat",skat);localStorage.setItem("wd-sfil",sfil)}catch(x){}drawS()});
 $("stfil").addEventListener("click",e=>{const b=e.target.closest("[data-sf]");if(!b)return;sfil=b.dataset.sf;try{localStorage.setItem("wd-sfil",sfil)}catch(x){}drawS()});
 $("stlist").addEventListener("focusin",e=>{const c=e.target.closest(".st");if(!c)return;actSt=c.dataset.s;document.querySelectorAll(".st.act").forEach(x=>x.classList.remove("act"));c.classList.add("act")});
 $("stlist").addEventListener("click",e=>{const sb=e.target.closest("[data-st2]");if(sb){const id=sb.closest(".st").dataset.s;const me=cmeta[id]=cmeta[id]||{};me.st=me.st===sb.dataset.st2?"none":sb.dataset.st2;csave();actSt=id;drawS();return}const im=e.target.closest("img[data-p]");if(im){openV(im.closest(".st").dataset.s,im.dataset.p);return}const rm=e.target.closest("[data-rm]");if(rm){if(!rm.dataset.ok){rm.dataset.ok=1;rm.textContent="한 번 더 누르면 지워져요";return}const id=rm.dataset.rm;cs=cs.filter(x=>x.id!==id);try{LSs("wd-studios",JSON.stringify(cs))}catch(x){}photos.filter(p=>p.s===id).forEach(p=>{try{delP(p)}catch(x){}});setTimeout(loadP,200)}});
 $("vx").addEventListener("click",()=>$("vw").classList.remove("on"));
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("vw").classList.contains("on")){e.preventDefault();try{window.hlFlush&&hlFlush()}catch(x){}try{parent.closeWeddingNote()}catch(x){}return}if(!$("vw").classList.contains("on"))return;if(e.key==="Escape")$("vw").classList.remove("on");if(e.key==="ArrowRight")$("vs").scrollBy({left:$("vs").clientWidth});if(e.key==="ArrowLeft")$("vs").scrollBy({left:-$("vs").clientWidth})});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("vw").classList.contains("on")){e.preventDefault();try{window.hlFlush&&hlFlush()}catch(x){}try{parent.closeWeddingNote()}catch(x){}return}if(!$("vw").classList.contains("on"))return;if(e.target&&e.target.id==="vnin"&&e.key!=="Escape")return;if(e.key==="Escape")$("vw").classList.remove("on");if(e.key==="ArrowRight")$("vs").scrollBy({left:$("vs").clientWidth});if(e.key==="ArrowLeft")$("vs").scrollBy({left:-$("vs").clientWidth})});
 $("vdel").addEventListener("click",async()=>{const b=$("vdel");if(!b.dataset.ok){b.dataset.ok=1;b.textContent="한 번 더 누르면 지워져요";setTimeout(()=>{delete b.dataset.ok;b.textContent="이 사진 지우기"},3000);return}delete b.dataset.ok;b.textContent="이 사진 지우기";const p=vlist[cur()];if(!p)return;if(!(await unlockDel()))return;if(p.built){hid.push(p.id);try{LSs("wd-hide",JSON.stringify(hid))}catch(x){}$("vw").classList.remove("on");drawS();return}Promise.resolve(delP(p)).then(()=>{$("vw").classList.remove("on");loadP()}).catch(()=>{$("vw").classList.remove("on");loadP()})});
 /* 업체 추가 + 사진 올리기 (이미 있는 업체 이름이면 그 업체에 사진만 더함) */
 let stPend=[];
@@ -890,7 +907,7 @@ const catSum=(p,c)=>{const a=(p.items&&p.items[c])||[];const pk=a.filter(x=>x.pi
 const pTotal=p=>PC.reduce((t,[c])=>t+catSum(p,c),0);
 try{drawPR();syncHalls()}catch(e){console.error(e)}
 const msg=t=>{const m=$("pmsg");m.textContent=t;m.style.display="block";clearTimeout(msg.t);msg.t=setTimeout(()=>m.style.display="none",2200)};
-const gridH=k=>{const ps=hsort(photos.filter(p=>p.s===k));return ps.map(p=>`<span class="ph" data-pid="${esc(String(p.id))}"><img src="${p.u}" alt="상담 사진" data-p="${esc(String(p.id))}" data-ps="${esc(k)}"${p.loc?' class="loc" title="이 기기에만 있는 사진 (다른 기기에는 아직 안 보여요)"':''}><button type="button" class="pdel" aria-label="이 사진 지우기">✕</button><button type="button" class="pheart${isH(p)?' on':''}" aria-label="좋아요">${isH(p)?'♥':'♡'}</button></span>`).join("")};
+const gridH=k=>{const ps=hsort(photos.filter(p=>p.s===k));return ps.map(p=>`<span class="ph" data-pid="${esc(String(p.id))}"><img src="${p.u}" alt="상담 사진" data-p="${esc(String(p.id))}" data-ps="${esc(k)}"${p.loc?' class="loc" title="이 기기에만 있는 사진 (다른 기기에는 아직 안 보여요)"':''}><button type="button" class="pdel" aria-label="이 사진 지우기">✕</button><button type="button" class="pheart${isH(p)?' on':''}" aria-label="좋아요">${isH(p)?'♥':'♡'}</button>${pnH(p)}</span>`).join("")};
 const photoBlock=k=>`<div class="ph2"><div class="grid" data-g="${esc(k)}">${gridH(k)}</div></div><div class="acts"><label class="btn">사진 추가<input type="file" accept="image/*" multiple hidden data-pup="${esc(k)}"></label><button type="button" class="btn" data-selmode>골라서 지우기</button>`;
 const drawChips=()=>{$("plchips").innerHTML=PL.list.map(p=>`<button data-pl="${esc(p.id)}" aria-selected="${p.id===psel}">${esc(p.n||"이름 없음")}</button>`).join("")+`<button data-pl="+">+ 플래너 추가</button>`+(PL.list.length?`<button data-pl="cmp" aria-selected="${psel==="cmp"}">플래너 비교표</button>`:"")};
 const entryCard=(p,c,x)=>{const k="pl:"+p.id+":"+x.id;return`<div class="pc" tabindex="0" data-pk="${esc(k)}" data-e="${esc(x.id)}">
