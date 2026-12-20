@@ -2432,6 +2432,11 @@
   .site-status .ss-col-grip { position: absolute; top: 0; right: -3px; width: 8px; height: 100%; cursor: col-resize; touch-action: none; z-index: 2; }
   .site-status .ss-col-grip::after { content: ''; position: absolute; top: 20%; bottom: 20%; left: 3px; width: 2px; border-radius: 1px; background: transparent; } /* 평소엔 안 보이고, 마우스 올릴 때만 */
   .site-status .ss-col-grip:hover::after, .site-status .ss-col-grip.dragging::after { background: #3d8fc0; }
+  .ss-tip { position: fixed; z-index: 5000; display: none; background: #fff; color: #33546b; border: 1.5px solid #9fb3c2; border-radius: 10px; box-shadow: 0 6px 18px rgba(0,0,0,.18); padding: 9px 11px; font-size: 13px; line-height: 1.45; word-break: keep-all; pointer-events: auto; }
+  .ss-tip.show { display: block; }
+  .ss-tip b { display: block; font-size: 14px; color: #1f4e79; margin-bottom: 3px; }
+  .ss-tip .ss-tip-sub { margin-top: 4px; font-size: 12px; color: #789; }
+  .ss-tip .ss-tip-btn { margin-top: 7px; width: 100%; border: 1px solid #c7d6de; border-radius: 8px; background: #f1f7fc; color: #1f4e79; font-family: inherit; font-size: 13px; padding: 6px; cursor: pointer; }
   #siteStatusWrap .ss-title-txt { cursor: pointer; }
   #siteStatusWrap .ss-title-txt:hover { text-decoration: underline; text-underline-offset: 3px; }
   #siteStatusWrap .memo-freebox-title { display: flex; align-items: center; gap: 6px; padding-right: 26px; font-size: 16px; white-space: nowrap; }
@@ -4681,6 +4686,29 @@ function editMoneySeg(sg, name, n, v) {
   // 두 칸 밖으로 나갈 때만 저장 (청구일 → 예정일로 옮겨 갈 때는 그대로)
   box2.addEventListener('focusout', (ev) => { if (ev.relatedTarget && box2.contains(ev.relatedTarget)) return; setTimeout(() => { if (!box2.contains(document.activeElement)) finish('ok'); }, 0); });
 }
+/* 현장 현황 머리 그림 설명 말풍선 */
+function ssHover() { return !!(window.matchMedia && window.matchMedia('(hover: hover)').matches); }
+function hideSsTip() { const t = document.getElementById('ssTip'); if (t) t.classList.remove('show'); }
+function showSsTip(th, key, label, done, tapped) {
+  let t = document.getElementById('ssTip');
+  if (!t) {
+    t = document.createElement('div'); t.id = 'ssTip'; t.className = 'ss-tip';
+    document.body.appendChild(t);
+    document.addEventListener('click', (e) => { if (!e.target.closest('#ssTip') && !e.target.closest('#siteStatusWrap th')) hideSsTip(); });
+    window.addEventListener('scroll', hideSsTip, true);
+  }
+  t.innerHTML = '';
+  const h = document.createElement('b'); h.textContent = label + (done ? ' · 모든 현장 끝남' : ''); t.appendChild(h);
+  const p = document.createElement('div'); p.textContent = '이 줄은 ' + SS_RULE[key] + ' 자동으로 체크돼요.'; t.appendChild(p);
+  const p2 = document.createElement('div'); p2.className = 'ss-tip-sub';
+  p2.textContent = (tapped ? '체크된 칸을 누르면 그 현장을 체크한 달력 일정이 달력에 표시돼요.' : '칸에 마우스를 올리면 그 현장이 어떤 일정으로 체크됐는지 보여요.');
+  t.appendChild(p2);
+  t.classList.add('show');
+  const r = th.getBoundingClientRect(), w = Math.min(280, window.innerWidth - 16);
+  t.style.width = w + 'px';
+  t.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
+  t.style.top = (r.bottom + 6) + 'px';
+}
 /* 현장 현황 체크 칸이 어떤 달력 일정으로 체크되는지 (마우스 올리면 보임) */
 var SS_RULE = {
   str: "구조물 착공·공사 일정이 시작된 날이 오늘이거나 지나면 (제목에 '구조물'이 있거나, 앞 그림이 🔩·🏗️, 또는 '현장이름 착공')",
@@ -4974,12 +5002,16 @@ function renderSiteStatus() {
         th.dataset.col = key;
         if (def.svg) th.innerHTML = '<span class="ss-head-ico">' + def.svg + '</span>';
         else { const ic = document.createElement('span'); ic.className = 'ss-head-ico'; ic.textContent = def.ico; th.appendChild(ic); }
-        th.title = def.tip + (SS_RULE[key] ? '\n체크 기준: ' + SS_RULE[key] + '\n' : '') + (colDone(key) ? ' · 모든 현장 끝남' : '') + (/^bill/.test(key) ? ' · 누르면 현장별 입금 내역' : ' · 누르면 현장별 공사·청구 한 표') + ' · 끌어서 열 순서 바꾸기';
+        // 머리 그림: PC는 마우스를 올리면, 휴대폰은 누르면 "이 줄은 어떤 일정으로 체크되는지" 말풍선
+        if (SS_RULE[key]) {
+          th.addEventListener('mouseenter', () => { if (ssHover()) showSsTip(th, key, def.tip, colDone(key), false); });
+          th.addEventListener('mouseleave', () => { if (ssHover()) hideSsTip(); });
+        } else th.title = def.tip;
         if (/^bill/.test(key) || key === 'elecEnd' || /^str/.test(key) || key === 'elec') {
           th.classList.add('ss-head-click');
           th.addEventListener('click', (e) => {
             if (e.target.closest('.ss-col-grip, .ss-col-hide') || th._dragged) { th._dragged = false; return; }
-            if (!/^bill/.test(key)) showSiteBoard(); // 구조물·전기·사용전 검사 + 청구·입금을 한 표로
+            if (!/^bill/.test(key)) { e.stopPropagation(); showSsTip(th, key, def.tip, colDone(key), !ssHover()); return; } // 누르면 설명 말풍선만 (표는 '현장 현황' 제목을 누르면)
             if (/^bill/.test(key)) { const n0 = key.slice(4); showSiteListPop('💵' + n0 + ' ' + (def.tip.match(/\((.+)\)/) || ['', ''])[1] + ' 입금 내역', payLog.filter((p) => p.n === n0), key, list); }
           });
         }
