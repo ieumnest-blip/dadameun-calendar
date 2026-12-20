@@ -251,6 +251,7 @@ section h2{font-size:26px;margin:8px 0 6px}
 .hbest{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:10px 0 2px;padding-top:8px;border-top:1px solid var(--line);font-size:14px}.hbest>span{color:var(--sub)}.hbest button{border:1px solid var(--line);background:none;border-radius:16px;padding:4px 12px;font:inherit;font-size:14px;cursor:pointer;color:var(--ink)}.hbest button.on{background:light-dark(#e1f5ee,#173d31);border-color:#1d9e75;color:light-dark(#085041,#9fe1cb)}
 .hl summary .tg.hbt{color:light-dark(#085041,#9fe1cb);border-color:#5dcaa5;background:light-dark(#e1f5ee,#173d31)}
 #hsmode{margin:10px 0 4px}
+table.stack>tbody>tr>td:first-child,#ctab>tbody>tr>td:first-child{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}body.romv .romvT>tr:not(.romvsel):not(.sum)>td:first-child{outline:1.5px dashed var(--rose);outline-offset:-3px}tr.romvsel>td:first-child{background:var(--rose)!important;color:#fff!important}
 #htab th:first-child,#htab td:first-child{width:var(--htc0w,auto);min-width:var(--htc0w,6.5em);max-width:var(--htc0w,none);box-sizing:border-box;word-break:keep-all;overflow-wrap:anywhere}#htab th.htc0{position:sticky}.htrz{position:absolute;top:0;right:-6px;width:16px;height:100%;cursor:col-resize;touch-action:none;z-index:3}.htrz::after{content:"";position:absolute;left:7px;top:20%;height:60%;width:3px;border-radius:2px;background:var(--rose);opacity:.55}body.htrzing{cursor:col-resize;user-select:none}
 #htab tbody tr>td:first-child{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}body.htmv #htab tbody tr:not(.htmvsel)>td:first-child{outline:1.5px dashed var(--rose);outline-offset:-3px}#htab tr.htmvsel>td:first-child{background:var(--rose)!important;color:#fff!important}
 .nub{float:right;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:0 7px;font:inherit;font-size:11.5px;color:var(--sub);cursor:pointer;margin-left:4px}
@@ -850,7 +851,7 @@ const mStr=m=>{const x=m/10000;return(Math.round(x*100)/100)+"만"};
 const brk=(r,m,N,hp,fl,et,warn,up)=>{const f=x=>Math.round(x).toLocaleString();const p=[`대관 ${isNaN(r)?"?":r===0?"서비스":f(r)}`,`식대 ${mStr(m)}×${N}명${up?"(보증 인원)":""} ${f(m*N/10000)}`];if(hp)p.push(`도우미 ${f(hp)}`);if(fl)p.push(`꽃 ${f(fl)}`);if(et)p.push(`기타 ${f(et)}`);return p.join(" + ")+(warn?" ⚠ 식대가 여러 개라 앞 값으로 계산":"")};
 const plParts=(h,i,N0)=>{const g=num(hvP(h,"min",i));const N=Math.max(N0,isNaN(g)?0:g);const up=N>N0;const mv=hvP(h,"meal",i);const m=won(num(mv));if(isNaN(m))return{t:NaN,b:"",N};const r=plRent(h,i,N);const z=k=>{const x=mny(hvP(h,k,i));return isNaN(x)?0:x};const hp=z("helper"),fl=z("flower"),et=z("etc");return{t:(isNaN(r)?0:r)+m*N/10000+hp+fl+et,b:brk(r,m,N,hp,fl,et,multiN(mv),up),N}};
 const plTot=(h,i,N)=>plParts(h,i,N).t;
-const plPins=(n,i)=>{const t=String((hlM[n]||{}).t||"");const nm=[PLN[i].n,PLN[i].s].map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("|");const re1=new RegExp("\\((?:"+nm+")\\)\\s*[:：]\\s*(.+)$"),re2=new RegExp("^\\s*(?:"+nm+")\\s*[:：]\\s*(.+)$");return t.split(/\n/).map(l=>{const m=l.match(re1)||l.match(re2);return m?m[1].trim():""}).filter(Boolean)};
+const plPins=(n,i)=>{const t=String((hlM[n]||{}).t||"");const nm=[PLN[i].n,PLN[i].s].map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("|");const re1=new RegExp("\\((?:"+nm+")\\)\\s*[:：]\\s*(.+)$"),re2=new RegExp("^\\s*(?:"+nm+")\\s*[:：]\\s*(.+)$");const ls=t.split(/\n/);const hasS=ls.some(l=>/^\s*특이사항\(/.test(l)&&(l.match(re1)||l.match(re2)));const out=[];ls.forEach(l=>{if(hasS&&/^\s*가능 시간\(/.test(l))return;const m=l.match(re1)||l.match(re2);const v=m?m[1].trim():"";if(v&&!out.includes(v))out.push(v)});return out};
 const nuOf=(n,i)=>{const u=(hlM[n]||{}).nu;return u&&u[i?"q":"p"]!=null?String(u[i?"q":"p"]):null};
 const plOk=(n,i)=>nuOf(n,i)===null;
 window.nuToggle=(n,i,btn)=>{const m=hlM[n]=hlM[n]||{};const k=i?"q":"p";const done=()=>{try{LSs("wd-hallchk",JSON.stringify(hlM))}catch(_){}try{nuSync(n)}catch(_){}drawH()};
@@ -1260,6 +1261,24 @@ document.addEventListener("contextmenu",e=>{if(e.target.closest&&e.target.closes
 document.addEventListener("click",e=>{const l=e.target.closest&&e.target.closest(".hl2l");if(justLong){justLong=false;if(l){e.preventDefault();return}}if(!mv)return;if(!l){return}e.preventDefault();const to=l.dataset.fk;if(to===mv){end();return}const o=hfOrdM().map(f=>f[0]).filter(k=>k!==mv);o.splice(o.indexOf(to),0,mv);hfSaveOrd(o);end();apply()},true);
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&mv){e.preventDefault();e.stopImmediatePropagation();end()}},true);
 window.addEventListener("storage",()=>{});})();
+</script>
+<script>
+/* 노트 안 표(예산 시기표·추가금·계약 사례·금액 비교표·OK웨딩 가격표) 줄 순서: 첫 칸 꾹 누르기 → 다른 줄 첫 칸 누르기 = 그 앞으로. 표마다 저장(wd-rowordr) */
+(()=>{const SEL="table.stack>tbody,#ctab>tbody";const rk=tr=>{const td=tr&&tr.firstElementChild;if(!td)return"";const i=td.querySelector("input,textarea");return String(i?i.value:(td.textContent||"")).trim().split("\n")[0].slice(0,80)};
+const tk=tb=>tb.id||((tb.closest("table")||{}).id)||"";const fixed=tr=>tr.classList.contains("sum");
+const get=()=>{try{return JSON.parse(localStorage.getItem("yearlyCalendarWed_wd-rowordr")||"{}")||{}}catch(e){return{}}};
+const put=o=>{localStorage.setItem("yearlyCalendarWed_wd-rowordr",JSON.stringify(o));try{parent.pushToCloud&&parent.pushToCloud()}catch(e){}};
+const apply=tb=>{const k=tk(tb);if(!k)return;const saved=(get()[k]||[]);if(!saved.length)return;const trs=[...tb.children].filter(t=>!fixed(t));const keys=trs.map(rk);const sv=saved.filter(x=>keys.includes(x));if(!sv.length)return;const out=sv.slice();keys.forEach((x,i)=>{if(out.includes(x))return;let j=-1;for(let a=i-1;a>=0;a--){j=out.indexOf(keys[a]);if(j>=0)break}out.splice(j+1,0,x)});if(out.join("\u0001")===keys.join("\u0001"))return;const used=new Set();out.forEach(x=>{const tr=trs.find((t,i)=>keys[i]===x&&!used.has(t));if(tr){used.add(tr);tb.appendChild(tr)}});[...tb.children].filter(fixed).forEach(t=>tb.appendChild(t))};
+const all=()=>document.querySelectorAll(SEL).forEach(apply);all();
+let q=0;new MutationObserver(()=>{cancelAnimationFrame(q);q=requestAnimationFrame(all)}).observe(document.body,{childList:true,subtree:true});
+let mv=null,mvT=null,tm=null,sx=0,sy=0,just=false;const end=()=>{mv=null;mvT=null;document.body.classList.remove("hfmv","romv");document.querySelectorAll(".romvsel").forEach(x=>x.classList.remove("romvsel"));document.querySelectorAll(".romvT").forEach(x=>x.classList.remove("romvT"))};
+const lab=e=>{const td=e.target.closest&&e.target.closest("tbody>tr>td:first-child");if(!td)return null;const tr=td.parentElement,tb=tr.parentElement;return tb.matches(SEL)&&!fixed(tr)?tr:null};
+document.addEventListener("pointerdown",e=>{const tr=lab(e);if(!tr||mv)return;if(e.target.closest("input,textarea,button,select,a"))return;sx=e.clientX;sy=e.clientY;clearTimeout(tm);tm=setTimeout(()=>{mv=rk(tr);mvT=tr.parentElement;just=true;tr.classList.add("romvsel");mvT.classList.add("romvT");document.body.classList.add("hfmv","romv");try{navigator.vibrate&&navigator.vibrate(30)}catch(x){}},500)});
+document.addEventListener("pointermove",e=>{if(tm&&(Math.abs(e.clientX-sx)>8||Math.abs(e.clientY-sy)>8)){clearTimeout(tm);tm=null}});
+["pointerup","pointercancel"].forEach(t=>document.addEventListener(t,()=>{clearTimeout(tm);tm=null}));
+document.addEventListener("contextmenu",e=>{if(lab(e))e.preventDefault()});
+document.addEventListener("click",e=>{const tr=lab(e);if(just){just=false;if(tr){e.preventDefault();e.stopPropagation();return}}if(!mv)return;if(!tr||tr.parentElement!==mvT){if(tr){e.preventDefault();e.stopPropagation()}return}e.preventDefault();e.stopPropagation();const to=rk(tr);if(to===mv){end();return}const tb=mvT;const keys=[...tb.children].filter(t=>!fixed(t)).map(rk).filter(x=>x!==mv);keys.splice(keys.indexOf(to),0,mv);const o=get();o[tk(tb)]=keys;put(o);end();apply(tb);try{msg("줄을 옮겼어요")}catch(x){}},true);
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&mv){e.preventDefault();e.stopImmediatePropagation();end()}},true)})();
 </script>
 </body>
 </html>
