@@ -408,10 +408,21 @@
   #calendarWrap.hidden { display: none; }
   @media (min-width: 680px) {
     .year-overview {
-      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-      gap: 16px;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 12px;
     }
+    .year-overview .mini-month td { height: var(--mini-td-h, 24px) !important; vertical-align: top; }
   }
+  /* 전체보기 칸 높이는 달력의 td 높이를 물려받지 않게 */
+  .year-overview .mini-month td { height: auto; min-height: 0; max-height: none; }
+  .mini-hol { display: none; } /* 아래 목록 대신 날짜 밑에 공휴일 이름 */
+  .mini-hol-name { display: block; margin-top: 1px; font-size: 8.5px; font-weight: 700; line-height: 1.1; color: #c92a2a; letter-spacing: -0.6px; word-break: break-all; }
+  @media (min-width: 680px) {
+    .mini-hol-name { margin-top: 2px; font-size: 9.5px; line-height: 1.15; }
+  }
+  .mini-hol { margin-top: 4px; padding: 3px 4px 0; border-top: 1px dashed #f1c6c6; font-size: 10.5px; line-height: 1.45; color: #c92a2a; word-break: keep-all; }
+  .mini-hol span { display: inline-block; margin-right: 6px; white-space: nowrap; }
+  .mini-hol b { font-weight: 800; }
 
   .mini-month {
     background: #fff;
@@ -7251,6 +7262,7 @@ function buildMiniMonth(year, month) {
         const span = document.createElement('span');
         span.textContent = day;
         td.appendChild(span);
+        if (HOLIDAYS[k]) { const hn = document.createElement('div'); hn.className = 'mini-hol-name'; hn.textContent = HOLIDAYS[k]; td.appendChild(hn); } // PC: 날짜 밑에 공휴일 이름
 
         if (memos[k] && memos[k].length > 0) {
           const dot = document.createElement('div');
@@ -7265,6 +7277,26 @@ function buildMiniMonth(year, month) {
   }
   table.appendChild(tbody);
   block.appendChild(table);
+  // 그 달의 공휴일(빨간날) 이름을 달력 아래에 적음
+  const hol = [];
+  for (let d = 1; d <= daysInMonth; d++) {
+    const k = keyOf(year, month, d);
+    if (HOLIDAYS[k]) {
+      const nm = HOLIDAYS[k], last = hol[hol.length - 1];
+      if (last && last.nm === nm && last.to === d - 1) last.to = d; else hol.push({ from: d, to: d, nm });
+    }
+  }
+  if (hol.length) {
+    const hl = document.createElement('div');
+    hl.className = 'mini-hol';
+    hol.forEach((h) => {
+      const it = document.createElement('span');
+      it.innerHTML = '<b>' + (h.from === h.to ? h.from : h.from + '~' + h.to) + '</b> ';
+      it.appendChild(document.createTextNode(h.nm));
+      hl.appendChild(it);
+    });
+    block.appendChild(hl);
+  }
   block.addEventListener('click', () => selectMonth(year, month, false));
   return block;
 }
@@ -7282,7 +7314,26 @@ function renderOverview(year, anchorMonth) {
     }
     wrap.appendChild(buildMiniMonth(year, m));
   }
+  fitOverviewToScreen();
 }
+/* PC: 12달이 한 화면에 다 보이게 (6칸 × 2줄, 화면 높이에 맞춰 칸 높이를 줄임) */
+function fitOverviewToScreen() {
+  const wrap = document.getElementById('yearOverview');
+  if (!wrap || window.innerWidth < 680) { if (wrap) wrap.style.removeProperty('--mini-td-h'); return; }
+  requestAnimationFrame(() => {
+    const top = wrap.getBoundingClientRect().top + window.scrollY;
+    const avail = window.innerHeight - Math.max(8, Math.min(top, 80)) - 16; // 위 여백 조금만 빼고
+    const blockH = (avail - 12) / 2; // 2줄
+    const one = wrap.querySelector('.mini-month');
+    if (!one) return;
+    const title = one.querySelector('.mini-title').offsetHeight + 3;
+    const th = one.querySelector('thead').offsetHeight;
+    const holH = 0; // PC는 공휴일 이름이 날짜 칸 안에 들어감
+    const tdH = Math.max(16, Math.floor((blockH - 14 - title - th - holH - 4) / 6));
+    wrap.style.setProperty('--mini-td-h', tdH + 'px');
+  });
+}
+window.addEventListener('resize', () => { if (viewMode === 'overview') fitOverviewToScreen(); });
 
 function scrollToMini(year, month, smooth) {
   const target = document.getElementById(`mini-${year}-${pad(month + 1)}`);
