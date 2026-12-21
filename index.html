@@ -4286,7 +4286,7 @@ function updateQuoteMemoVisibility(acc) {
   // 왼쪽 "Check" 체크리스트는 두 계정 모두, 오른쪽 "설치확인기간"은 졸린곰(계정1) 전용
   show('checkMemoWrap', true);
   show('installMemoWrap', acc === '1');
-  show('siteStatusWrap', acc === '1');
+  show('siteStatusWrap', acc === '1' || acc === '2'); // 현장 현황: 졸린곰·고민곰 둘 다 (현장 목록·체크는 탭마다 따로 저장)
   if (typeof applyOneLineView === 'function') { try { applyOneLineView(); } catch (e) { /* 처음 불러올 때 */ } }
   setTimeout(() => { try { renderSiteStatus(); } catch (e) { /* 처음 불러올 때는 달력 그릴 때 다시 그림 */ } }, 0);
 }
@@ -4315,10 +4315,10 @@ const installMemoStore = makeMemoBoxStore('installMemoBox', 'yearlyCalendarInsta
    둘 다 체크된 현장은 아래로 내려가고 흐리게. 저장: yearlyCalendarSiteStatus_acc1 (클라우드 동기화) */
 const SITE_STATUS_KEY = 'yearlyCalendarSiteStatus_acc';
 function loadSiteStatus() {
-  try { return JSON.parse(localStorage.getItem(SITE_STATUS_KEY + '1') || '{}') || {}; } catch (e) { return {}; }
+  try { return JSON.parse(localStorage.getItem(SITE_STATUS_KEY + (currentAccount === '2' ? '2' : '1')) || '{}') || {}; } catch (e) { return {}; }
 }
 function saveSiteStatus(st) {
-  localStorage.setItem(SITE_STATUS_KEY + '1', JSON.stringify(st));
+  localStorage.setItem(SITE_STATUS_KEY + (currentAccount === '2' ? '2' : '1'), JSON.stringify(st));
   if (typeof pushToCloud === 'function') pushToCloud();
 }
 function siteShortName(title) {
@@ -4669,7 +4669,7 @@ function showSiteBoard() {
   const md = (k) => Number(k.slice(5, 7)) + '/' + Number(k.slice(8, 10));
   const NAMES = { 1: '계약금', 2: '중도금', 3: '중도금', 4: '잔금' };
   let hid = [];
-  try { hid = JSON.parse(localStorage.getItem('yearlyCalendarSiteColHidden_acc1') || '[]') || []; } catch (e) { hid = []; }
+  try { hid = JSON.parse(localStorage.getItem('yearlyCalendarSiteColHidden_acc' + (currentAccount === '2' ? '2' : '1')) || '[]') || []; } catch (e) { hid = []; }
   const stages = [1, 2, 3, 4].filter((n) => !hid.includes('bill' + n));
   const state = (a, b) => (b < tk ? '끝' : a > tk ? '예정' : '진행 중');
   const chip = (label, cls, go, title) => {
@@ -4836,7 +4836,7 @@ var SS_RULE = {
 function renderSiteStatus() {
   const box = document.getElementById('siteStatusBox');
   if (!box) return;
-  if (currentAccount !== '1') { box.innerHTML = ''; return; }
+  if (currentAccount !== '1' && currentAccount !== '2') { box.innerHTML = ''; return; }
   const today = new Date();
   const t0 = new Date(today.getFullYear(), today.getMonth() - 1, 1);
   const t1 = new Date(today.getFullYear(), today.getMonth() + 2, 0);
@@ -5005,7 +5005,7 @@ function renderSiteStatus() {
       bill3: { ico: '🧾3️⃣', tip: '청구 3 (중도금)' },
       bill4: { ico: '🧾4️⃣', tip: '청구 4 (잔금)' },
     };
-    const COL_KEY = 'yearlyCalendarSiteColOrder_acc1';
+    const COL_KEY = 'yearlyCalendarSiteColOrder_acc' + (currentAccount === '2' ? '2' : '1');
     let colOrder = [];
     try { colOrder = JSON.parse(localStorage.getItem(COL_KEY) || '[]') || []; } catch (e) { colOrder = []; }
     colOrder = colOrder.filter((k) => COL_DEFS[k]);
@@ -5013,7 +5013,7 @@ function renderSiteStatus() {
     Object.keys(COL_DEFS).forEach((k) => { if (!colOrder.includes(k)) colOrder.push(k); });
     // 청구 열은 (뺀 현장 빼고) 모든 현장이 체크(또는 필요 없음)되면 맨 오른쪽으로 (끌어서 정한 순서는 기억해 둠)
     // 숨긴 열 (예: 🧾4를 안 쓸 때) - 아래 "숨긴 열"에서 다시 꺼낼 수 있음
-    const HID_KEY = 'yearlyCalendarSiteColHidden_acc1';
+    const HID_KEY = 'yearlyCalendarSiteColHidden_acc' + (currentAccount === '2' ? '2' : '1');
     let hidCols = [];
     try { hidCols = JSON.parse(localStorage.getItem(HID_KEY) || '[]') || []; } catch (e) { hidCols = []; }
     hidCols = hidCols.filter((k) => COL_DEFS[k]);
@@ -5408,7 +5408,7 @@ function renderSiteStatus() {
       bb.addEventListener('click', (e) => {
         e.stopPropagation();
         const h = hidNow.filter((x) => x !== k);
-        try { localStorage.setItem('yearlyCalendarSiteColHidden_acc1', JSON.stringify(h)); } catch (er) { /* 무시 */ }
+        try { localStorage.setItem('yearlyCalendarSiteColHidden_acc' + (currentAccount === '2' ? '2' : '1'), JSON.stringify(h)); } catch (er) { /* 무시 */ }
         if (typeof pushToCloud === 'function') pushToCloud();
         renderSiteStatus();
       });
