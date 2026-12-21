@@ -3505,33 +3505,72 @@ function userIsEditing() {
   const a = document.activeElement;
   return !!(a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable));
 }
+/* 다른 기기에서 바뀐 내용을 받으면 페이지를 새로고침하지 않고, 그 자리에서 달력·메모·현장 현황만 다시 그림
+   (보던 달·스크롤 위치·열어 둔 일정 창·전체보기 그대로). 문제가 생기면 예전처럼 새로고침 */
+function softRefresh() {
+  const sx = window.scrollX, sy = window.scrollY;
+  const keep = Array.from(document.querySelectorAll('#calendarWrap, .memo-panel, #siteStatusBox, #yearOverview, .year-overview')).map((el) => [el, el.scrollTop, el.scrollLeft]);
+  memos = loadMemosFor(currentAccount);
+  const step = (fn) => { try { fn(); } catch (e) { console.warn('다시 그리기 일부 실패', e); } };
+  step(() => loadFreeMemo(currentAccount));
+  step(() => loadQuoteMemo(currentAccount));
+  step(() => checkListStore.load(currentAccount));
+  step(() => installMemoStore.load(currentAccount));
+  step(() => updateQuoteMemoVisibility(currentAccount));
+  step(() => applyMemoTitles(currentAccount));
+  step(() => { if (typeof applyMarkStyle === 'function') applyMarkStyle(); });
+  step(() => updateDdayWidget());
+  step(() => renderSelectedAgenda());
+  renderCalendar();
+  step(() => { if (viewMode === 'overview') renderOverview(overviewYear, curMonth); });
+  step(() => renderSiteStatus());
+  // 열어 둔 날짜 일정 창은 같은 날짜로 다시 그림 (자리 그대로)
+  step(() => { if (document.querySelector('#modalBg.show') && openModal._key) openModal(openModal._key); });
+  const restore = () => { keep.forEach(([el, t, l]) => { if (el.isConnected) { el.scrollTop = t; el.scrollLeft = l; } }); window.scrollTo(sx, sy); };
+  restore();
+  requestAnimationFrame(restore);
+  setTimeout(restore, 120);
+  const note = document.getElementById('syncWaitNote');
+  if (note) note.remove();
+}
+function softRefreshOrReload() {
+  try { softRefresh(); } catch (e) { console.warn('새로고침 없이 반영 실패 → 새로고침', e); location.reload(); }
+}
+// 글을 쓰는 중인지 (일정 창이 열려 있어도 글자 칸에 커서가 없으면 쓰는 중이 아님)
+function userIsTyping() {
+  if (document.querySelector('#wedBg.show')) return true; // 결혼준비 노트를 보는 중
+  if (document.querySelector('#quickAddBg.show, #itemBg.show')) return true; // 일정 추가·수정 창
+  const a = document.activeElement;
+  return !!(a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable));
+}
 function reloadWhenIdle() {
-  if (!userIsEditing()) { location.reload(); return; }
-  // 이미 열린 일정 창(수정 중일 수 있음)은 일정 순서가 바뀌면 엉뚱한 일정을 고칠 수 있어서 예전처럼 바로 새로고침
-  if (!document.querySelector('#quickAddBg.show') && document.querySelector('.modal-bg.show')) { location.reload(); return; }
+  if (!userIsTyping()) { softRefreshOrReload(); return; }
   // 일정 추가 창에 쓰는 중: 바뀐 일정은 지금 바로 받아서 달력에 반영해 두고(내가 저장해도 덮이지 않게),
-  // 쓰던 창은 그대로 둔 채 다 쓰고 닫으면 새로고침
-  try {
-    memos = loadMemosFor(currentAccount);
-    renderCalendar();
-    if (typeof updateDdayWidget === 'function') updateDdayWidget();
-    if (typeof renderSelectedAgenda === 'function') renderSelectedAgenda();
-  } catch (e) { location.reload(); return; }
+  // 쓰던 창은 그대로 둔 채 다 쓰고 닫으면 다시 그림
+  if (document.querySelector('#quickAddBg.show')) {
+    try {
+      memos = loadMemosFor(currentAccount);
+      renderCalendar();
+      if (typeof updateDdayWidget === 'function') updateDdayWidget();
+      if (typeof renderSelectedAgenda === 'function') renderSelectedAgenda();
+    } catch (e) { /* 다 쓰고 나서 다시 그림 */ }
+  }
   if (reloadWaitTimer) return;
   let note = document.getElementById('syncWaitNote');
   if (!note) {
     note = document.createElement('div');
     note.id = 'syncWaitNote';
-    note.textContent = '🔄 다른 기기에서 바뀐 내용이 있어요. 지금 쓰는 걸 마치고 창을 닫으면 반영돼요.';
+    note.textContent = '🔄 다른 기기에서 바뀐 내용이 있어요. 지금 쓰는 걸 마치면 반영돼요.';
     note.style.cssText = 'position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:9999;background:#33414d;color:#fff;border-radius:999px;padding:7px 14px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.2);max-width:calc(100vw - 20px);pointer-events:none';
     document.body.appendChild(note);
   }
   reloadWaitTimer = setInterval(() => {
-    if (userIsEditing()) return;
+    if (userIsTyping()) return;
     clearInterval(reloadWaitTimer);
-    // 내가 방금 저장한 게 있으면 먼저 올리고 새로고침 (쓴 일정이 덮이지 않게)
+    reloadWaitTimer = null;
+    // 내가 방금 저장한 게 있으면 먼저 올림
     try { if (pushTimer) flushPendingCloudPush(); } catch (e) {}
-    setTimeout(() => location.reload(), 1200);
+    softRefreshOrReload();
   }, 700);
 }
 let pushTimer = null;
@@ -9589,6 +9628,7 @@ function buildMemoItemCard(key, idx, refreshFn) {
 
 let lastModalAnchor = null;
 function openModal(key, anchorEl) {
+  openModal._key = key;
   // 다른 종류의 일정 팝업(개별 일정 창)이 열려있으면 겹쳐 뜨지 않도록 먼저 닫는다.
   const itemBgEl = document.getElementById('itemBg');
   if (itemBgEl && itemBgEl.classList.contains('show') && anchorEl) {
