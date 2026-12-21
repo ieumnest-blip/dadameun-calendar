@@ -415,6 +415,28 @@
   }
   /* 전체보기 칸 높이는 달력의 td 높이를 물려받지 않게 */
   .year-overview .mini-month td { height: auto; min-height: 0; max-height: none; }
+  .mini-lv-name { display: block; margin-top: 1px; font-size: 8.5px; font-weight: 800; line-height: 1.1; color: #2b8a3e; letter-spacing: -0.6px; }
+  .mini-month td.mini-lv > span { box-shadow: inset 0 -3px 0 #8ce99a; border-radius: 3px; }
+  .mini-month td.lv-flash { background: #d3f9d8; border-radius: 6px; }
+  .year-overview.lv-input .mini-month td[data-k] { cursor: copy; }
+  .year-overview.lv-input .mini-month td[data-k]:hover { background: #ebfbee; border-radius: 6px; }
+  .year-overview.lv-input .mini-month { outline: 2px dashed #8ce99a; outline-offset: -2px; }
+  .leave-bar { display: none; margin-bottom: 10px; background: #fff; border-radius: 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.05); padding: 7px 44px; font-size: 13px; color: #33546b; }
+  .leave-bar.show { display: block; }
+  .leave-bar .lv-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .leave-bar .lv-sum { flex: 1; cursor: pointer; line-height: 1.5; }
+  .leave-bar .lv-sum b { color: #2b8a3e; }
+  .leave-bar .lv-left { font-weight: 800; color: #2b8a3e; font-size: 15px; }
+  .leave-bar .lv-left.minus { color: #e03131; }
+  .leave-bar .lv-more { color: #9fb3c2; font-size: 10px; }
+  .leave-bar .lv-btn { border: 1px solid #c7d6de; background: #f4f8fb; color: #33546b; border-radius: 8px; padding: 4px 9px; font-family: inherit; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
+  .leave-bar .lv-btn.on { background: #d3f9d8; border-color: #69db7c; color: #2b8a3e; font-weight: 700; }
+  .leave-bar .lv-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 7px; padding-top: 7px; border-top: 1px dashed #d8e3ea; }
+  .leave-bar .lv-form input { font-family: inherit; font-size: 13px; border: 1px solid #c7d6de; border-radius: 6px; padding: 3px 6px; }
+  .leave-bar .lv-form .lv-adj { width: 64px; }
+  .leave-bar .lv-hint { font-size: 11.5px; color: #8aa0b0; }
+  .leave-bar .lv-detail { margin-top: 7px; padding-top: 7px; border-top: 1px dashed #d8e3ea; line-height: 1.7; }
+  .leave-bar .lv-day { display: inline-block; margin: 0 6px 0 0; padding: 0 6px; border-radius: 6px; background: #ebfbee; color: #2b8a3e; cursor: pointer; }
   .mini-hol { display: none; } /* 아래 목록 대신 날짜 밑에 공휴일 이름 */
   .mini-hol-name { display: block; margin-top: 1px; font-size: 8.5px; font-weight: 700; line-height: 1.1; color: #c92a2a; letter-spacing: -0.6px; word-break: break-all; }
   @media (min-width: 680px) {
@@ -3151,6 +3173,7 @@
     <span class="nav-arrow">›</span>
   </button>
   <div id="calendarWrap"></div>
+  <div id="leaveBar" class="leave-bar"></div>
   <div id="yearOverview" class="year-overview"></div>
 </main>
 
@@ -7262,7 +7285,9 @@ function buildMiniMonth(year, month) {
         const span = document.createElement('span');
         span.textContent = day;
         td.appendChild(span);
-        if (HOLIDAYS[k]) { const hn = document.createElement('div'); hn.className = 'mini-hol-name'; hn.textContent = HOLIDAYS[k]; td.appendChild(hn); } // PC: 날짜 밑에 공휴일 이름
+        if (HOLIDAYS[k]) { const hn = document.createElement('div'); hn.className = 'mini-hol-name'; hn.textContent = HOLIDAYS[k]; td.appendChild(hn); } // 날짜 밑에 공휴일 이름
+        td.dataset.k = k;
+        { const lv = leaveData().days[k]; if (lv) { td.classList.add('mini-lv'); const ln = document.createElement('div'); ln.className = 'mini-lv-name'; ln.textContent = LEAVE_NAMES[lv] || '연차'; td.appendChild(ln); } }
 
         if (memos[k] && memos[k].length > 0) {
           const dot = document.createElement('div');
@@ -7314,15 +7339,111 @@ function renderOverview(year, anchorMonth) {
     }
     wrap.appendChild(buildMiniMonth(year, m));
   }
+  try { renderLeaveBar(); } catch (e) { console.warn('연차 줄 그리기 실패', e); }
   fitOverviewToScreen();
 }
+/* ===== 연차 (졸린곰·고민곰 따로, 클라우드에 같이 저장) — 1년 전체보기 화면 ===== */
+const LEAVE_NAMES = { 1: '연차', 0.5: '반차', 0.25: '반반차' };
+const LEAVE_CYCLE = [0, 1, 0.5, 0.25];
+let leaveInputMode = false, leaveOpen = false, leaveEditHire = false;
+function leaveKey() { return 'yearlyCalendarLeave_acc' + currentAccount; }
+function leaveData() {
+  try { const d = JSON.parse(localStorage.getItem(leaveKey()) || '{}') || {}; d.days = d.days || {}; return d; } catch (e) { return { days: {} }; }
+}
+function saveLeaveData(d) { localStorage.setItem(leaveKey(), JSON.stringify(d)); pushToCloud(); }
+function lvParse(k) { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); }
+function lvAddY(d, n) { return new Date(d.getFullYear() + n, d.getMonth(), d.getDate()); }
+function lvAddM(d, n) { return new Date(d.getFullYear(), d.getMonth() + n, d.getDate()); }
+function lvKey(d) { return keyOf(d.getFullYear(), d.getMonth(), d.getDate()); }
+function lvDs(d) { return d.getFullYear() + '.' + pad(d.getMonth() + 1) + '.' + pad(d.getDate()); }
+function lvNum(n) { return (Math.round(n * 100) / 100).toString(); }
+// 근로기준법 기준: 1년 미만은 한 달 개근마다 1일(최대 11일), 1년 뒤 15일, 3년째부터 2년마다 1일(최대 25일)
+function leaveStatus(d) {
+  if (!d.hire) return null;
+  const hire = lvParse(d.hire), now = new Date(); now.setHours(0, 0, 0, 0);
+  if (hire > now) return { notYet: true, hire };
+  let n = 0; while (lvAddY(hire, n + 1) <= now) n++;
+  const s0 = lvAddY(hire, n), e0 = new Date(lvAddY(hire, n + 1).getTime() - 86400000);
+  let total, next;
+  if (n === 0) {
+    let m = 0; for (let i = 1; i <= 11; i++) if (lvAddM(hire, i) <= now) m++;
+    total = m;
+    next = m < 11 ? { date: lvAddM(hire, m + 1), add: 1, note: '한 달 개근' } : { date: lvAddY(hire, 1), add: 15, note: '입사 1년' };
+  } else {
+    total = Math.min(25, 15 + Math.floor((n - 1) / 2));
+    next = { date: lvAddY(hire, n + 1), add: Math.min(25, 15 + Math.floor(n / 2)), note: '입사 ' + (n + 1) + '년' };
+  }
+  total += Number(d.adjust || 0);
+  const sk = lvKey(s0), ek = lvKey(e0);
+  const used = Object.keys(d.days).filter((k) => k >= sk && k <= ek).sort();
+  const sum = used.reduce((a, k) => a + Number(d.days[k] || 0), 0);
+  return { hire, n, s0, e0, total, used, sum, left: total - sum, next };
+}
+function renderLeaveBar() {
+  const bar = document.getElementById('leaveBar');
+  if (!bar) return;
+  const d = leaveData(), st = leaveStatus(d);
+  bar.innerHTML = '';
+  const row = document.createElement('div'); row.className = 'lv-row';
+  const sum = document.createElement('div'); sum.className = 'lv-sum';
+  const nm = currentAccount === '2' ? '고민곰' : '졸린곰';
+  if (!st) sum.innerHTML = '🌿 <b>연차</b> · ' + nm + ' · 입사일을 넣으면 남은 연차가 계산돼요';
+  else if (st.notYet) sum.innerHTML = '🌿 <b>연차</b> · 입사일 ' + lvDs(st.hire) + ' (아직 입사 전)';
+  else sum.innerHTML = '🌿 <b>연차</b> · 입사일 ' + lvDs(st.hire) + ' · <span class="lv-left' + (st.left < 0 ? ' minus' : '') + '">남은 연차 ' + lvNum(st.left) + '일</span> / ' + lvNum(st.total) + '일 · 이번 기간 ' + lvDs(st.s0) + ' ~ ' + lvDs(st.e0) + ' <span class="lv-more">' + (leaveOpen ? '▲' : '▼') + '</span>';
+  sum.title = '누르면 쓴 날짜와 다음에 생기는 연차';
+  sum.addEventListener('click', () => { leaveOpen = !leaveOpen; renderLeaveBar(); fitOverviewToScreen(); });
+  row.appendChild(sum);
+  const bIn = document.createElement('button'); bIn.type = 'button'; bIn.className = 'lv-btn' + (leaveInputMode ? ' on' : '');
+  bIn.textContent = leaveInputMode ? '✅ 연차 입력 중 (끄기)' : '✏️ 연차 입력';
+  bIn.title = '✏️ 연차 입력을 켜면 달력 둘레가 초록 점선으로 바뀌어요. 이때 날짜를 누를 때마다 연차 → 반차 → 반반차 → 없음 순으로 바뀌어요.\n연차를 쓴 날은 숫자에 초록 밑줄이 생기고, 밑에 초록 글씨로 "연차", "반차"가 나와요.\n다시 누르면 꺼지고, 날짜를 누르면 원래처럼 그 달로 가요.';
+  bIn.addEventListener('click', () => { leaveInputMode = !leaveInputMode; document.getElementById('yearOverview').classList.toggle('lv-input', leaveInputMode); renderLeaveBar(); });
+  row.appendChild(bIn);
+  const bSet = document.createElement('button'); bSet.type = 'button'; bSet.className = 'lv-btn'; bSet.textContent = '⚙️ 입사일';
+  bSet.addEventListener('click', () => { leaveEditHire = !leaveEditHire; renderLeaveBar(); fitOverviewToScreen(); });
+  row.appendChild(bSet);
+  bar.appendChild(row);
+  if (leaveEditHire || (!d.hire && leaveOpen)) {
+    const f = document.createElement('div'); f.className = 'lv-form';
+    f.innerHTML = '<label>입사일 <input type="date" class="lv-hire"></label><label>조정 일수 <input type="number" step="0.5" class="lv-adj" placeholder="0"></label><button type="button" class="lv-btn lv-save">저장</button><span class="lv-hint">회사 규정이 법과 다르면 조정 일수에 2, -1처럼 적어요</span>';
+    f.querySelector('.lv-hire').value = d.hire || '';
+    f.querySelector('.lv-adj').value = d.adjust || '';
+    f.querySelector('.lv-save').addEventListener('click', () => {
+      const dd = leaveData(); dd.hire = f.querySelector('.lv-hire').value || ''; dd.adjust = Number(f.querySelector('.lv-adj').value || 0);
+      saveLeaveData(dd); leaveEditHire = false; renderLeaveBar(); fitOverviewToScreen();
+    });
+    bar.appendChild(f);
+  }
+  if (leaveOpen && st && !st.notYet) {
+    const box = document.createElement('div'); box.className = 'lv-detail';
+    const nx = st.next, days = Math.round((nx.date - new Date().setHours(0, 0, 0, 0)) / 86400000);
+    let h = '<div class="lv-next">다음에 생기는 연차: <b>' + lvDs(nx.date) + '</b> (' + days + '일 뒤) · ' + nx.note + ' → <b>' + nx.add + '일</b>' + (st.n === 0 ? ' 추가' : '') + '</div>';
+    h += '<div class="lv-used">이번 기간에 쓴 연차 ' + lvNum(st.sum) + '일' + (st.used.length ? ': ' : ' (없음)');
+    h += st.used.map((k) => { const dt = lvParse(k); return '<span class="lv-day" data-k="' + k + '">' + (dt.getMonth() + 1) + '/' + dt.getDate() + ' ' + (LEAVE_NAMES[d.days[k]] || '') + '</span>'; }).join('');
+    h += '</div>';
+    box.innerHTML = h;
+    box.querySelectorAll('.lv-day').forEach((el) => el.addEventListener('click', () => { const dt = lvParse(el.dataset.k); if (dt.getFullYear() !== overviewYear) { overviewYear = dt.getFullYear(); renderOverview(overviewYear, dt.getMonth()); } const t = document.querySelector('#yearOverview td[data-k="' + el.dataset.k + '"]'); if (t) { t.classList.add('lv-flash'); setTimeout(() => t.classList.remove('lv-flash'), 1600); } }));
+    bar.appendChild(box);
+  }
+}
+// 연차 입력 중에는 날짜를 누르면 그 달로 가지 않고 연차 종류가 바뀜
+document.addEventListener('click', (e) => {
+  if (!leaveInputMode || viewMode !== 'overview') return;
+  const td = e.target.closest('#yearOverview td[data-k]');
+  if (!td) return;
+  e.stopPropagation(); e.preventDefault();
+  const d = leaveData(), k = td.dataset.k, cur = Number(d.days[k] || 0);
+  const nx = LEAVE_CYCLE[(LEAVE_CYCLE.indexOf(cur) + 1) % LEAVE_CYCLE.length];
+  if (nx) d.days[k] = nx; else delete d.days[k];
+  saveLeaveData(d);
+  renderOverview(overviewYear, curMonth);
+}, true);
 /* PC: 12달이 한 화면에 다 보이게 (6칸 × 2줄, 화면 높이에 맞춰 칸 높이를 줄임) */
 function fitOverviewToScreen() {
   const wrap = document.getElementById('yearOverview');
   if (!wrap || window.innerWidth < 680) { if (wrap) wrap.style.removeProperty('--mini-td-h'); return; }
   requestAnimationFrame(() => {
     const top = wrap.getBoundingClientRect().top + window.scrollY;
-    const avail = window.innerHeight - Math.max(8, Math.min(top, 80)) - 16; // 위 여백 조금만 빼고
+    const avail = window.innerHeight - Math.max(8, Math.min(top, 260)) - 16; // 위 여백 조금만 빼고
     const blockH = (avail - 12) / 2; // 2줄
     const one = wrap.querySelector('.mini-month');
     if (!one) return;
@@ -7352,12 +7473,15 @@ function setViewMode(mode) {
     overviewYear = curYear;
     wrap.classList.add('hidden');
     overview.classList.add('show');
+    document.getElementById('leaveBar').classList.add('show');
+    overview.classList.toggle('lv-input', leaveInputMode);
     toggleBtn.textContent = '📅'; toggleBtn.title = '월별보기로 돌아가기';
     renderOverview(overviewYear, curMonth);
     document.getElementById('monthYearLabel').textContent = `${curYear}년 ${curMonth + 1}월`;
     scrollToMini(curYear, curMonth, false);
   } else {
     overview.classList.remove('show');
+    document.getElementById('leaveBar').classList.remove('show');
     wrap.classList.remove('hidden');
     toggleBtn.textContent = '🗓️'; toggleBtn.title = '1년 전체보기';
     document.getElementById('monthYearLabel').textContent = `${curYear}년 ${curMonth + 1}월`;
