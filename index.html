@@ -438,6 +438,9 @@
   .mini-month td.sun-cell { color: #e06565; }
   .mini-month td.sat-cell { color: #5b8ee0; }
   .mini-month td.holiday { color: #e06565; }
+  /* 전체보기: 빨간날(일요일·공휴일) 숫자를 크고 진하게 */
+  .mini-month td.sun-cell, .mini-month td.holiday { color: #e03131 !important; font-size: 13px; font-weight: 800; }
+  .mini-month th.sun { color: #e03131; font-weight: 700; }
   .mini-month td.mini-today {
     color: #fff;
   }
@@ -1426,6 +1429,7 @@
   .cat-btn[data-cat="입고"] { background: #ffc98a; color: #7a3300; border-color: #ffc98a; }
   .cat-btn[data-cat="한전"] { background: #b8d4ff; color: #0f3a85; border-color: #b8d4ff; }
   .cat-btn[data-cat="검사"] { background: #ffe066; color: #5c4300; border-color: #ffe066; }
+  .cat-btn[data-cat="정전"] { background: #ced4da; color: #343a40; border-color: #ced4da; }
   .cat-btn[data-cat="실측"] { background: #b5e8b5; color: #1b5524; border-color: #b5e8b5; }
   .cat-btn[data-cat="모듈"] { background: #ffc98a; color: #7a3300; border-color: #ffc98a; }
   .cat-btn[data-cat="구조물"] { background: #dccbff; color: #45208f; border-color: #dccbff; }
@@ -1456,6 +1460,7 @@
   /* 한전(설치) 일정의 🔌 표시는 화면에서 안 보이게 (전봇대·변압기·인입공사 그림만) */
   .kepco-hide { font-size: 0 !important; display: inline !important; }
   .kepco-hide > span { font-size: 0 !important; }
+  .mod-ico.outage-ico { width: 1em; height: 1em; vertical-align: -0.14em; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='3.5' y='3' width='17' height='18' rx='3' fill='%23495057' stroke='%23212529' stroke-width='1'/%3E%3Cpath d='M13.4 5.2 7.8 12.8h3.6l-1.2 6 5.9-8h-3.7l1-5.6z' fill='%23fcc419' stroke='%23e8590c' stroke-width='.6' stroke-linejoin='round'/%3E%3Cpath d='M4.6 19.6 19.4 4.4' stroke='%23fa5252' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E"); } /* 정전작업: 회색 상자 + 노란 번개 + 빨간 빗금 */
   .mod-ico.insp-ico { width: 1em; height: 1em; vertical-align: -0.14em; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M14.2 1.5 4.6 13.6h6.1L8.9 22.5l10.5-12.9h-6.2l1-8.1z' fill='%23e03131' stroke='%23a61e1e' stroke-width='1.1' stroke-linejoin='round'/%3E%3Cpath d='M12.6 4.8 8.1 11.6h3.4' fill='none' stroke='%23ff8787' stroke-width='1' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); } /* 사용전 검사: 빨간 번개 */
   /* 정밀진단: 글자로는 🩺(정밀진단)·🔺(고압)·🔻(저압)로 저장, 화면에서만 그림 */
   .mod-ico.diag-ico { width: 1.05em; height: 1.05em; vertical-align: -0.16em; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='3' y='2.6' width='13.4' height='17.6' rx='2' fill='%23ede9fb' stroke='%233b2b6b' stroke-width='.8'/%3E%3Crect x='6.6' y='1.4' width='6.2' height='2.8' rx='1' fill='%238f7ad6' stroke='%233b2b6b' stroke-width='.6'/%3E%3Cpath d='M5.4 9.4h3l1.2-2.6 1.8 5.2 1.2-2.6h2' fill='none' stroke='%23e64980' stroke-width='1.1' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='15.6' cy='15.6' r='4.4' fill='%23fff' stroke='%233b2b6b' stroke-width='1.3'/%3E%3Cpath d='M18.8 18.8l3.6 3.6' stroke='%233b2b6b' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M16.3 12.6l-2.2 3.4h1.6l-.6 2.6 2.4-3.6h-1.6z' fill='%23fcc419' stroke='%238a5a00' stroke-width='.45' stroke-linejoin='round'/%3E%3C/svg%3E"); }
@@ -3048,11 +3053,11 @@
     </div>
     <div class="right-group">
       <button class="lock-btn" id="searchBtn" title="검색 (Ctrl+F)">🔍</button>
-      <button class="lock-btn" id="manageBtn" title="등록된 내용 한눈에 보기 · 일괄 삭제">📋</button>
+      <button class="lock-btn" id="manageBtn" style="display:none" title="등록된 내용 한눈에 보기 · 일괄 삭제">📋</button>
       <button class="lock-btn" id="markStyleBtn" title="일정 있는 날짜 표시 방법 고르기">⭕</button>
-      <button class="lock-btn" id="excelImportBtn" title="입고일정 붙여넣기 / 엑셀로 일정 넣기">📥</button>
+      <button class="lock-btn" id="excelImportBtn" style="display:none" title="입고일정 붙여넣기 / 엑셀로 일정 넣기">📥</button>
       <input type="file" id="excelImportInput" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" style="display:none;">
-      <button class="view-toggle" id="toggleView">전체보기</button>
+      <button class="lock-btn" id="toggleView" title="1년 전체보기">🗓️</button>
       <button class="lock-btn" id="lockBtn" title="로그아웃">🚪 로그아웃</button>
     </div>
   </div>
@@ -3178,6 +3183,7 @@
     <button type="button" class="cat-btn" data-cat="착공" data-acc="12">👷 착공</button>
     <button type="button" class="cat-btn" data-cat="한전" data-acc="12">🤝 한전</button>
     <button type="button" class="cat-btn" data-cat="설치" data-acc="12">🔌 한전</button>
+    <button type="button" class="cat-btn" data-cat="정전" data-acc="12">🪫 정전작업</button>
     <button type="button" class="cat-btn" data-cat="검사" data-acc="12">⚡ 사용전 검사</button>
     <button type="button" class="cat-btn" data-cat="진단" data-acc="12">🩺 정밀진단</button>
     <button type="button" class="cat-btn" data-cat="실측" data-acc="12">📐 현장 실측</button>
@@ -5951,7 +5957,7 @@ function subDeliveryOrigins(obj) {
    같은 현장 = 공사·입고·모듈 같은 흔한 말과 날짜 숫자를 뺀 현장 이름끼리 첫 글자가 같고,
    (기간 시작 2주 전 ~ 기간 끝 날짜에 있는 일정만) 순서대로 같은 글자가 2개 이상 (예: 한빛2 ↔ 한빛케이에스이_2공장, 승림 ↔ 승림전자). 번호가 둘 다 있는데 다르면 다른 현장
    원래 색은 siteOrig 에 남겨 두고, 기간이 없어지면 되돌림. 손으로 색을 바꾼 일정은 건드리지 않음. */
-const SITE_COMMON = ['기타자재', '자재', '입고', '구조물', '공사', '착공', '완료', '준공', '모듈', '인버터', '저압반', '양중', '한전', '미팅', '사용전', '검사', '설치', '정밀진단', '진단', '고압', '저압', '실측', '현장', '업체연락', '업체청구', '연락', '청구', '입금', '계약금', '중도금', '잔금', '불입금', '미납금', '사다리', '확인', '협의중', '오전', '오후'];
+const SITE_COMMON = ['기타자재', '자재', '입고', '구조물', '공사', '착공', '완료', '준공', '모듈', '인버터', '저압반', '양중', '한전', '미팅', '사용전', '검사', '정전작업', '정전', '설치', '정밀진단', '진단', '고압', '저압', '실측', '현장', '업체연락', '업체청구', '연락', '청구', '입금', '계약금', '중도금', '잔금', '불입금', '미납금', '사다리', '확인', '협의중', '오전', '오후'];
 function siteCore(s) {
   let x = String(s || '').replace(/\(주\)|㈜|주식회사|유한회사|\(유\)/g, ' ').replace(/^[^\p{L}\p{N}]+/u, '');
   x = x.split(/[\s,]+/).filter((w) => w && !/~/.test(w) && !/\d{3,}/.test(w) && !/^\d+시/.test(w)).join(' ');
@@ -7186,14 +7192,14 @@ function setViewMode(mode) {
     overviewYear = curYear;
     wrap.classList.add('hidden');
     overview.classList.add('show');
-    toggleBtn.textContent = '월별보기';
+    toggleBtn.textContent = '📅'; toggleBtn.title = '월별보기로 돌아가기';
     renderOverview(overviewYear, curMonth);
     document.getElementById('monthYearLabel').textContent = `${curYear}년 ${curMonth + 1}월`;
     scrollToMini(curYear, curMonth, false);
   } else {
     overview.classList.remove('show');
     wrap.classList.remove('hidden');
-    toggleBtn.textContent = '전체보기';
+    toggleBtn.textContent = '🗓️'; toggleBtn.title = '1년 전체보기';
     document.getElementById('monthYearLabel').textContent = `${curYear}년 ${curMonth + 1}월`;
     scrollToMonth(curYear, curMonth, false);
   }
@@ -10326,6 +10332,7 @@ const EVENT_CATS = {
   '착공': ['👷', '착공', '#6b1f5c', '#f6cdeb', false, '12'],
   '한전': ['🤝', '한전', '#0f3a85', '#b8d4ff', true, '12'],
   '설치': ['🔌', '한전', '#0b4f48', '#a8ece4', true, '12'],
+  '정전': ['🪫', '정전작업', '#343a40', '#ced4da', true, '12'],
   '검사': ['⚡', '사용전 검사', '#5c4300', '#ffe066', true, '12'],
   '진단': ['🩺', '정밀진단', '#3b2b6b', '#ddd6fb', true, '12'],
   '실측': ['📐', '현장 실측', '#1b5524', '#b5e8b5', false, '12'],
@@ -10342,11 +10349,11 @@ const EVENT_CATS = {
 (function moduleIconSwap() {
   // 🟦 → 모듈 그림, ①②③④ → 동그라미 없는 작은 색깔 숫자 (청구·입금 차수)
   // 1️⃣2️⃣3️⃣4️⃣ 숫자 이모지도 같은 색깔 숫자로 (달력 안에서만. 알림·위젯에서는 숫자 이모지 그대로)
-  const RE = /(✍\uFE0F?|🦆|🩺|🔺|🔻|🟦|🔩|📟|🎛\uFE0F?|🗼|🛢\uFE0F?|🪢|[①②③④]|[1-5]\uFE0F?\u20E3)/;
+  const RE = /(🪫|✍\uFE0F?|🦆|🩺|🔺|🔻|🟦|🔩|📟|🎛\uFE0F?|🗼|🛢\uFE0F?|🪢|[①②③④]|[1-5]\uFE0F?\u20E3)/;
   const NUM = { '①': '1', '②': '2', '③': '3', '④': '4' };
   const numOf = (t) => NUM[t] || t.charAt(0);
   // 🔌·⚡는 다른 곳에도 쓰는 그림이라, 한전 설치·사용전 검사 일정 글자에서만 바꿈
-  const RE_K = /(🔌|⚡\uFE0F?|✍\uFE0F?|🦆|🩺|🔺|🔻|🟦|🔩|📟|🎛\uFE0F?|🗼|🛢\uFE0F?|🪢|[①②③④]|[1-5]\uFE0F?\u20E3)/;
+  const RE_K = /(🔌|🪫|⚡\uFE0F?|✍\uFE0F?|🦆|🩺|🔺|🔻|🟦|🔩|📟|🎛\uFE0F?|🗼|🛢\uFE0F?|🪢|[①②③④]|[1-5]\uFE0F?\u20E3)/;
   const kepcoText = (v) => /🔌/.test(v) && (/한전/.test(v) || /🔌(🗼|🛢|🪢)/.test(v));
   const inspText = (v) => /⚡/.test(v) && /사용전/.test(v);
   const reFor = (v) => (kepcoText(v) || inspText(v)) ? RE_K : RE;
@@ -10372,7 +10379,7 @@ const EVENT_CATS = {
           frag.appendChild(document.createTextNode(t)); // 다른 일정의 🔌·⚡는 그대로
         } else if (i % 2) {
           const ico = document.createElement('span');
-          ico.className = t.startsWith('✍') ? 'mod-ico billmk-ico' : t === '🦆' ? 'mod-ico duck-ico' : t === '🩺' ? 'mod-ico diag-ico' : t === '🔺' ? 'mod-ico hv-ico' : t === '🔻' ? 'mod-ico lvv-ico' : t === '🔌' ? 'kepco-hide' : t.startsWith('⚡') ? 'mod-ico insp-ico' : t === '🟦' ? 'mod-ico' : t === '🔩' ? 'mod-ico str-ico' : t === '📟' ? 'mod-ico inv-ico' : t.startsWith('🎛') ? 'mod-ico lv-ico' : t === '🗼' ? 'mod-ico pole-ico' : t.startsWith('🛢') ? 'mod-ico tr-ico' : t === '🪢' ? 'mod-ico drop-ico' : 'num-ico n' + numOf(t);
+          ico.className = t === '🪫' ? 'mod-ico outage-ico' : t.startsWith('✍') ? 'mod-ico billmk-ico' : t === '🦆' ? 'mod-ico duck-ico' : t === '🩺' ? 'mod-ico diag-ico' : t === '🔺' ? 'mod-ico hv-ico' : t === '🔻' ? 'mod-ico lvv-ico' : t === '🔌' ? 'kepco-hide' : t.startsWith('⚡') ? 'mod-ico insp-ico' : t === '🟦' ? 'mod-ico' : t === '🔩' ? 'mod-ico str-ico' : t === '📟' ? 'mod-ico inv-ico' : t.startsWith('🎛') ? 'mod-ico lv-ico' : t === '🗼' ? 'mod-ico pole-ico' : t.startsWith('🛢') ? 'mod-ico tr-ico' : t === '🪢' ? 'mod-ico drop-ico' : 'num-ico n' + numOf(t);
           if (t.startsWith('🎛')) ico.title = '저압반';
           if (t === '📟') ico.title = '인버터';
           if (t === '🟦') ico.title = '모듈';
@@ -10382,6 +10389,7 @@ const EVENT_CATS = {
           if (t === '🪢') ico.title = '인입공사';
           if (t === '🔌') ico.title = '한전';
           if (t === '🩺') ico.title = '정밀진단';
+          if (t === '🪫') ico.title = '정전작업';
           if (t === '🦆') ico.title = '확인';
           if (t.startsWith('✍')) ico.title = '청구서 만들기';
           if (t === '🔺') ico.title = '고압';
@@ -10688,7 +10696,7 @@ function parseCatTimeInput(raw) {
 }
 /* 수정할 때: 시간이 붙는 종류의 제목이면 [시간 뺀 제목, "HHMM"] 으로 나눔 (아니면 null)
    예전 "08:00" 모양도 알아봄 */
-const CAT_TIME_TITLE_RE = /^(.*(?:자재 입고|한전 미팅|한전 설치|한전|사용전 검사|정밀진단|확인|모듈 입고|인버터 입고|구조물 입고|사다리 설치|양중))(?: (오전|오후) (\d{1,2})시(?: (\d{1,2})분)?| (\d{1,2}):(\d{2})| (시간 협의중))?\s*$/;
+const CAT_TIME_TITLE_RE = /^(.*(?:자재 입고|한전 미팅|한전 설치|한전|정전작업|사용전 검사|정밀진단|확인|모듈 입고|인버터 입고|구조물 입고|사다리 설치|양중))(?: (오전|오후) (\d{1,2})시(?: (\d{1,2})분)?| (\d{1,2}):(\d{2})| (시간 협의중))?\s*$/;
 function splitCatTimeTitle(title) {
   const m = CAT_TIME_TITLE_RE.exec(title || '');
   if (!m || !/^(🚚|🤝|⚡|🏗️|🔌|📟|🟦|🪜|🔩|🩺|🦆)/.test(m[1])) return null;
@@ -11223,7 +11231,7 @@ function makeInspIco(extraClass) {
   ico.appendChild(inner);
   return ico;
 }
-const CAT_BIG_RE = /^(\s*)(🤝|📐|🏗\uFE0F?|🪜|⚡\uFE0F?)(?=\s)/u; // ⚡(사용전 검사)는 그림으로 바뀌기 전 글자일 때도 잡음
+const CAT_BIG_RE = /^(\s*)(🤝|📐|🏗\uFE0F?|🪜|🪫|⚡\uFE0F?)(?=\s)/u; // ⚡(사용전 검사)는 그림으로 바뀌기 전 글자일 때도 잡음
 function enlargeNoSubCatIcons() {
   const wrap = document.getElementById('calendarWrap');
   if (!wrap) return;
@@ -11238,13 +11246,13 @@ function enlargeNoSubCatIcons() {
       // 막대 위에 얹힌 작은 일정 상자: 앞 그림이 소분류 없는 종류 그림 하나뿐이면 그것만 크게
       const t = (n.textContent || '').trim();
       if (/^⚡\uFE0F?$/u.test(t) && /사용전/.test(lb.title || lb.textContent || '')) { n.textContent = ''; n.appendChild(makeInspIco('cat-big')); }
-      else if (/^(🤝|📐|🏗\uFE0F?|🪜)$/u.test(t)) { n.classList.add('cat-big'); n.classList.add('cat-big-rider'); }
+      else if (/^(🤝|📐|🏗\uFE0F?|🪜|🪫)$/u.test(t)) { n.classList.add('cat-big'); n.classList.add('cat-big-rider'); }
       else if (n.children.length === 1 && n.children[0].classList.contains('insp-ico') && !t.replace(/\s/g, '')) { n.children[0].classList.add('cat-big'); }
       return;
     }
     if (n.nodeType === 1) {
       // ⚡ 사용전 검사 그림(그림으로 바뀐 것)이 맨 앞이고, 바로 뒤가 다른 그림이 아니면
-      if (n.classList.contains('insp-ico')) {
+      if (n.classList.contains('insp-ico') || n.classList.contains('outage-ico')) {
         const nx = n.nextSibling;
         if (nx && nx.nodeType === 3 && /^\s/.test(nx.nodeValue)) n.classList.add('cat-big');
       }
