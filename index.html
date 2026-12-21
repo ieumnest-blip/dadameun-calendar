@@ -2472,6 +2472,8 @@
   .site-status .ss-date:hover { text-decoration: underline; }
   .site-status .ss-date.past { color: #9fb3c2; font-weight: 500; }
   .site-status .ss-date.today { color: #e03131; }
+  .site-status th.ss-sorted { background: #fff3bf !important; border-radius: 6px 6px 0 0; }
+  .site-status th.ss-sorted .ss-head-ico::after { content: '▲'; font-size: 8px; color: #e8590c; margin-left: 1px; }
   .site-status th .ss-head-ico .mod-ico { width: 17px; height: 17px; }
   .site-status .ss-chk { width: 18px; height: 18px; border-radius: 4px; border: 1.5px solid #9fb3c2; background: #fff; font-size: 12px; line-height: 15px; padding: 0; cursor: pointer; color: #fff; vertical-align: middle; }
   .site-status .ss-chk.on { background: #2f9e44; border-color: #2f9e44; }
@@ -4902,13 +4904,15 @@ function renderSiteStatus() {
     elecEnd: ['전기 완료 안 한 현장 먼저', (p, q) => (p.be.on - q.be.on) || cmpStr(p.first, q.first)],
     doneFirst: ['끝난 현장 먼저', (p, q) => (q.done - p.done) || cmpStr(p.first, q.first)],
     notDoneFirst: ['안 끝난 현장 먼저', (p, q) => (p.done - q.done) || cmpStr(p.first, q.first)],
+    insp: ['사용전 검사 날짜 순', (p, q) => cmpStr(p.inspK || '9999', q.inspK || '9999') || cmpStr(p.first, q.first)],
   };
   const list = sites.filter((x) => showHidden || !isHidden(x)).map((x) => {
     const a = valOf(x.name, 'str'), b = valOf(x.name, 'elec');
     const ae = valOf(x.name, 'strEnd'), be = valOf(x.name, 'elecEnd');
     const vals = { str: a, strEnd: ae, elec: b, elecEnd: be };
     [1, 2, 3, 4].forEach((n) => { vals['bill' + n] = valOf(x.name, 'bill' + n); });
-    return { ...x, a, b, ae, be, vals, done: (ae.on || ae.na) && (be.on || be.na), hidden: isHidden(x) };
+    const inspK = inspLog.filter((p) => p.site === x.name).map((p) => p.k).sort()[0] || ''; // 사용전 검사 날짜 (여러 개면 가장 빠른 날)
+    return { ...x, a, b, ae, be, vals, inspK, done: (ae.on || ae.na) && (be.on || be.na), hidden: isHidden(x) };
   }).sort((SORTS[sortBy] || SORTS.start)[1]);
   // 현장 번호: 뺀(✕) 현장을 빼고 지금 목록 순서대로 1, 2, 3… → 달력 기간 막대 앞 번호도 이 번호
   list.filter((x) => !x.hidden).forEach((x, i) => { x.num = i + 1; });
@@ -5089,6 +5093,17 @@ function renderSiteStatus() {
           th.addEventListener('mouseenter', () => { if (ssHover()) showSsTip(th, key, def.tip, colDone(key), false); });
           th.addEventListener('mouseleave', () => { if (ssHover()) hideSsTip(); });
         } else th.title = def.tip;
+        if (key === 'insp') {
+          // 사용전 검사 머리 그림을 누르면 사용전 검사 날짜 순으로 정렬 (한 번 더 누르면 원래 정렬)
+          th.classList.add('ss-head-click');
+          if (sortBy === 'insp') th.classList.add('ss-sorted');
+          th.title = def.tip + (sortBy === 'insp' ? '\n누르면 원래 정렬(시작일 빠른 순)로' : '\n누르면 사용전 검사 날짜 순으로 정렬');
+          th.addEventListener('click', (e) => {
+            if (e.target.closest('.ss-col-grip, .ss-col-hide') || th._dragged) { th._dragged = false; return; }
+            e.stopPropagation();
+            ui.sort = sortBy === 'insp' ? 'start' : 'insp'; saveUi(); renderSiteStatus();
+          });
+        }
         if (/^bill/.test(key) || key === 'elecEnd' || /^str/.test(key) || key === 'elec') {
           th.classList.add('ss-head-click');
           th.addEventListener('click', (e) => {
