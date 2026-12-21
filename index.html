@@ -3037,6 +3037,14 @@
     flex-shrink: 0;
     align-self: flex-end;
   }
+  /* 화면 안 확인창 */
+  .ui-dlg-back { position: fixed; inset: 0; z-index: 100000; background: rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .ui-dlg { background: #fff; border-radius: 16px; padding: 18px 18px 14px; width: 100%; max-width: 340px; box-shadow: 0 10px 30px rgba(0,0,0,.25); font-family: inherit; }
+  .ui-dlg-msg { white-space: pre-line; font-size: 16px; line-height: 1.5; color: #23384a; margin-bottom: 14px; word-break: keep-all; }
+  .ui-dlg-btns { display: flex; gap: 8px; justify-content: flex-end; }
+  .ui-dlg-btns button { font-family: inherit; font-size: 15px; border: 0; border-radius: 10px; padding: 8px 18px; cursor: pointer; }
+  .ui-dlg-ok { background: #3d8fc0; color: #fff; }
+  .ui-dlg-no { background: #eef2f6; color: #33505f; }
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -3474,6 +3482,41 @@
 </div>
 
 <script>
+/* ===== 확인창·알림창을 달력 화면 안에서 띄움 =====
+   PC 앱(윈도우)에서 기본 확인창(alert/confirm)을 띄운 뒤 가끔 글자 입력이 막히는 문제가 있어서 화면 안 창으로 바꿈.
+   되돌릴 때: 저장소의 backup-before-dialog-change 가지에 바꾸기 전 파일이 있음 */
+function uiDialog(msg, withCancel) {
+  return new Promise((resolve) => {
+    const prevFocus = document.activeElement;
+    const w = document.createElement('div');
+    w.className = 'ui-dlg-back';
+    w.innerHTML = '<div class="ui-dlg" role="dialog" aria-modal="true"><div class="ui-dlg-msg"></div><div class="ui-dlg-btns">' +
+      (withCancel ? '<button type="button" class="ui-dlg-no">취소</button>' : '') + '<button type="button" class="ui-dlg-ok">확인</button></div></div>';
+    w.querySelector('.ui-dlg-msg').textContent = String(msg == null ? '' : msg);
+    document.body.appendChild(w);
+    const ok = w.querySelector('.ui-dlg-ok'), no = w.querySelector('.ui-dlg-no');
+    const done = (v) => {
+      document.removeEventListener('keydown', onKey, true);
+      w.remove();
+      try { if (prevFocus && prevFocus.focus && document.contains(prevFocus)) prevFocus.focus(); } catch (e) { /* 무시 */ }
+      resolve(v);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); done(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); done(!withCancel); }
+      else if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === ok && no ? no : ok).focus(); }
+    };
+    document.addEventListener('keydown', onKey, true);
+    ok.addEventListener('click', (e) => { e.stopPropagation(); done(true); });
+    if (no) no.addEventListener('click', (e) => { e.stopPropagation(); done(false); });
+    w.addEventListener('click', (e) => { e.stopPropagation(); if (e.target === w && withCancel) done(false); });
+    setTimeout(() => ok.focus(), 0);
+  });
+}
+const uiConfirm = (msg) => uiDialog(msg, true);
+const uiAlert = (msg) => uiDialog(msg, false);
+window.alert = (msg) => { uiAlert(msg); };
+
 /* ===== Firebase 클라우드 동기화 (로그인한 사용자별로 데이터 분리) ===== */
 const firebaseConfig = {
   apiKey: "AIzaSyCbs8pGZgRcr9vncl-DsyRsl166y1245ic",
@@ -3901,8 +3944,8 @@ try {
 
   const lockBtn = document.getElementById('lockBtn');
   if (lockBtn) {
-    lockBtn.addEventListener('click', () => {
-      if (!confirm('로그아웃할까요?')) return;
+    lockBtn.addEventListener('click', async () => {
+      if (!await uiConfirm('로그아웃할까요?')) return;
       sessionStorage.removeItem(UNLOCK_KEY);
       authInstance.signOut();
     });
@@ -8424,13 +8467,13 @@ const EMOJI_PRESETS = ['⭐', '❗', '✅', '🎉', '📌', '🔥', '💡', '⚡
   // 일정 종류 버튼에 쓰는 아이콘들 (🟦 는 화면에서 모듈 그림으로 보임)
   '📝', '🟦', '📟', '🔩', '🏗️', '👷', '🤝', '🔌', '🗼', '🛢️', '🪢', '🩺', '🔺', '🔻', '📐', '🪜', '🧾', '✍️', '💵'];
 
-function setMemoMarkStyle(key, idx, style, icon) {
+async function setMemoMarkStyle(key, idx, style, icon) {
   const item = memos[key][idx];
   const apply = (it) => {
     if (style) it.markStyle = style; else delete it.markStyle;
     if (style === 'icon') it.markIcon = icon; else delete it.markIcon;
   };
-  if (item.repeatId && confirm('반복 일정이에요. 모든 회차의 날짜 표시를 같이 바꿀까요?\n확인: 반복 전체 / 취소: 이 날짜만')) {
+  if (item.repeatId && await uiConfirm('반복 일정이에요. 모든 회차의 날짜 표시를 같이 바꿀까요?\n확인: 반복 전체 / 취소: 이 날짜만')) {
     Object.keys(memos).forEach((k) => memos[k].forEach((it) => { if (it.repeatId === item.repeatId) apply(it); }));
   } else {
     apply(item);
@@ -8459,10 +8502,10 @@ function changeMemoColor(key, idx, field, color, allRepeats) {
   refreshMemoPopup(key, idx);
 }
 
-function toggleMemoTodoDone(key, idx, done) {
+async function toggleMemoTodoDone(key, idx, done) {
   const item = memos[key][idx];
   if (item.groupId) {
-    const applyAll = confirm('이 기간 전체를 완료 처리할까요?\n확인: 기간 전체 적용 / 취소: 이 날짜만 적용');
+    const applyAll = await uiConfirm('이 기간 전체를 완료 처리할까요?\n확인: 기간 전체 적용 / 취소: 이 날짜만 적용');
     if (applyAll) {
       Object.keys(memos).forEach((k) => {
         memos[k].forEach((it) => { if (it.groupId === item.groupId) it.done = done; });
@@ -8480,14 +8523,14 @@ function toggleMemoTodoDone(key, idx, done) {
 }
 
 /* 할일 상태: 완료(done) / 보류(hold) / 취소(cancel) / 없음(null). 보류·취소는 todoState에 저장하고 done은 false로 둠 */
-function setMemoTodoState(key, idx, state) {
+async function setMemoTodoState(key, idx, state) {
   const item = memos[key][idx];
   const apply = (it) => {
     it.done = state === 'done';
     if (state === 'hold' || state === 'cancel') it.todoState = state;
     else delete it.todoState;
   };
-  if (item.groupId && confirm('이 기간 전체에 적용할까요?\n확인: 기간 전체 적용 / 취소: 이 날짜만 적용')) {
+  if (item.groupId && await uiConfirm('이 기간 전체에 적용할까요?\n확인: 기간 전체 적용 / 취소: 이 날짜만 적용')) {
     Object.keys(memos).forEach((k) => memos[k].forEach((it) => { if (it.groupId === item.groupId) apply(it); }));
   } else {
     apply(item);
@@ -8614,9 +8657,9 @@ function updateDdayWidget() {
     delBtn.className = 'dday-widget-del';
     delBtn.textContent = '×';
     delBtn.title = '디데이 목록에서 삭제';
-    delBtn.addEventListener('click', (e) => {
+    delBtn.addEventListener('click', async (e) => {
       e.stopPropagation();
-      if (!confirm('디데이 목록에서 지울까요? (등록된 일정 자체는 남아있어요)')) return;
+      if (!await uiConfirm('디데이 목록에서 지울까요? (등록된 일정 자체는 남아있어요)')) return;
       const target = memos[dateKey][idx];
       if (target) {
         target.isDday = false;
@@ -8656,8 +8699,8 @@ function updateDdayWidget() {
     clearAll.type = 'button';
     clearAll.className = 'dday-history-clear';
     clearAll.textContent = '전체 삭제';
-    clearAll.addEventListener('click', () => {
-      if (!confirm('날짜 변경 기록을 모두 지울까요?')) return;
+    clearAll.addEventListener('click', async () => {
+      if (!await uiConfirm('날짜 변경 기록을 모두 지울까요?')) return;
       removeDdayHistory(() => true);
     });
     ht.appendChild(clearAll);
@@ -8888,14 +8931,13 @@ function buildMemoItemCard(key, idx, refreshFn) {
     todoRow.className = 'memo-item-todo-row';
     let cb;
     if (item.todoState) {
-      cb = makeTodoMark(item, () => { setMemoTodoState(key, idx, null); if (refreshFn) refreshFn(); });
+      cb = makeTodoMark(item, () => { setMemoTodoState(key, idx, null).then(() => { if (refreshFn) refreshFn(); }); });
     } else {
       cb = document.createElement('input');
       cb.type = 'checkbox';
       cb.checked = !!item.done;
       cb.addEventListener('change', () => {
-        toggleMemoTodoDone(key, idx, cb.checked);
-        if (refreshFn) refreshFn();
+        toggleMemoTodoDone(key, idx, cb.checked).then(() => { if (refreshFn) refreshFn(); });
       });
     }
     const span = document.createElement('span');
@@ -8918,8 +8960,7 @@ function buildMemoItemCard(key, idx, refreshFn) {
       b.textContent = label;
       if (current === st) b.classList.add('active');
       b.addEventListener('click', () => {
-        setMemoTodoState(key, idx, current === st ? null : st);
-        if (refreshFn) refreshFn();
+        setMemoTodoState(key, idx, current === st ? null : st).then(() => { if (refreshFn) refreshFn(); });
       });
       stateBar.appendChild(b);
     });
@@ -9248,7 +9289,7 @@ function buildMemoItemCard(key, idx, refreshFn) {
     cancelEditBtn.style.display = 'none';
     restoreModalFooter();
   }
-  editBtn.addEventListener('click', () => {
+  editBtn.addEventListener('click', async () => {
     if (!editing) { startEdit(); return; }
     let newTitle = editing.titleEl.innerText.replace(/\n+$/g, '');
     const newText = editing.bodyEl.innerText.replace(/\n+$/g, '');
@@ -9292,7 +9333,7 @@ function buildMemoItemCard(key, idx, refreshFn) {
     restoreModalFooter();
     // 반복 일정이면 모든 회차를 같이 고칠지 물어봄 (기본은 전체)
     const allRepeats = item.repeatId
-      ? confirm('반복 일정이에요. 모든 회차를 같이 수정할까요?\n확인: 반복 전체 수정 / 취소: 이 날짜만 수정')
+      ? await uiConfirm('반복 일정이에요. 모든 회차를 같이 수정할까요?\n확인: 반복 전체 수정 / 취소: 이 날짜만 수정')
       : false;
     if (newAlarm !== undefined && (newAlarm || null) !== item.alarmTime) {
       // 알람 시간이 바뀌면 다시 울리도록 (기간 일정·반복 일정은 같이 묶인 항목도 같이)
@@ -9509,11 +9550,11 @@ function buildMemoItemCard(key, idx, refreshFn) {
       sw.className = c ? 'swatch' : 'swatch swatch-default';
       if (c) sw.style.background = c;
       if ((item[field] || '') === c) sw.classList.add('active');
-      sw.addEventListener('click', () => {
+      sw.addEventListener('click', async () => {
         // 반복 일정이면 팔레트를 연 뒤 처음 색을 고를 때 한 번만 "모든 회차에 같이?"를 물어보고 기억함
         let allRepeats = openColorPickerState && openColorPickerState.field === field ? openColorPickerState.allRepeats : undefined;
         if (item.repeatId && allRepeats === undefined) {
-          allRepeats = confirm('반복 일정이에요. 모든 회차의 ' + label + '을 같이 바꿀까요?\n확인: 반복 전체 / 취소: 이 날짜만');
+          allRepeats = await uiConfirm('반복 일정이에요. 모든 회차의 ' + label + '을 같이 바꿀까요?\n확인: 반복 전체 / 취소: 이 날짜만');
         }
         openColorPickerState = { key, idx, field, original, allRepeats };
         changeMemoColor(key, idx, field, c, allRepeats);
@@ -9564,8 +9605,8 @@ function buildMemoItemCard(key, idx, refreshFn) {
     const delAllBtn = document.createElement('button');
     delAllBtn.className = 'btn-del-range';
     delAllBtn.textContent = '🗑 기간 전체 삭제';
-    delAllBtn.addEventListener('click', () => {
-      if (!confirm('이 기간에 등록된 모든 날짜의 내용을 삭제할까요?')) return;
+    delAllBtn.addEventListener('click', async () => {
+      if (!await uiConfirm('이 기간에 등록된 모든 날짜의 내용을 삭제할까요?')) return;
       deleteRangeGroup(item.groupId);
       renderCalendar();
       updateDdayWidget();
@@ -9579,8 +9620,8 @@ function buildMemoItemCard(key, idx, refreshFn) {
     const delRepeatBtn = document.createElement('button');
     delRepeatBtn.className = 'btn-del-range';
     delRepeatBtn.textContent = '🗑 반복 전체 삭제';
-    delRepeatBtn.addEventListener('click', () => {
-      if (!confirm('이 반복 일정의 모든 회차를 삭제할까요?')) return;
+    delRepeatBtn.addEventListener('click', async () => {
+      if (!await uiConfirm('이 반복 일정의 모든 회차를 삭제할까요?')) return;
       Object.keys(memos).forEach((k) => {
         memos[k] = memos[k].filter((it) => it.repeatId !== item.repeatId);
         if (memos[k].length === 0) delete memos[k];
@@ -9766,10 +9807,10 @@ function buildMemoItemCard(key, idx, refreshFn) {
           db.className = 'site-del-btn';
           db.textContent = '🗑';
           db.title = r.it.groupId ? '이 기간 일정 전체 지우기' : '이 일정 지우기';
-          db.addEventListener('click', (e) => {
+          db.addEventListener('click', async (e) => {
             e.stopPropagation();
             const name = String(r.it.title || firstLine(r.it.text) || '');
-            if (!confirm((r.it.groupId ? '이 기간 일정 전체를 지울까요?\n' : '이 일정을 지울까요?\n') + r.label + '  ' + name)) return;
+            if (!await uiConfirm((r.it.groupId ? '이 기간 일정 전체를 지울까요?\n' : '이 일정을 지울까요?\n') + r.label + '  ' + name)) return;
             if (r.it.groupId) deleteRangeGroup(r.it.groupId);
             else {
               const list = memos[r.k] || [];
@@ -10094,8 +10135,8 @@ function openManageModal() {
       const delBtn = document.createElement('button');
       delBtn.className = 'btn-del-range';
       delBtn.textContent = `전체 삭제(${info.count})`;
-      delBtn.addEventListener('click', () => {
-        if (!confirm(`"${text}" 내용을 전체 ${info.count}건 모두 삭제할까요?`)) return;
+      delBtn.addEventListener('click', async () => {
+        if (!await uiConfirm(`"${text}" 내용을 전체 ${info.count}건 모두 삭제할까요?`)) return;
         Object.keys(memos).forEach((k) => {
           memos[k] = memos[k].filter((it) => it.text !== text);
           if (memos[k].length === 0) delete memos[k];
@@ -12002,8 +12043,7 @@ function renderAgendaInto(dateKey, boxId, emptyText) {
       cb.type = 'checkbox';
       cb.checked = !!it.done;
       cb.addEventListener('change', () => {
-        toggleMemoTodoDone(dateKey, idx, cb.checked);
-        renderAgendaInto(dateKey, boxId, emptyText);
+        toggleMemoTodoDone(dateKey, idx, cb.checked).then(() => renderAgendaInto(dateKey, boxId, emptyText));
       });
       row.appendChild(cb);
     }
