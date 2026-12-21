@@ -416,16 +416,17 @@
   /* 전체보기 칸 높이는 달력의 td 높이를 물려받지 않게 */
   .year-overview .mini-month td { height: auto; min-height: 0; max-height: none; }
   .mini-lv-name { display: block; margin-top: 1px; font-size: 8.5px; font-weight: 800; line-height: 1.1; color: #2b8a3e; letter-spacing: -0.6px; }
+  .mini-month td.mini-bridge { background: #fff3bf; border-radius: 6px; box-shadow: inset 0 0 0 1px #ffe066; }
   .mini-month td.mini-lv > span { box-shadow: inset 0 -3px 0 #8ce99a; border-radius: 3px; }
   .mini-month td.lv-flash { background: #d3f9d8; border-radius: 6px; }
   .year-overview.lv-input .mini-month td[data-k] { cursor: copy; }
   .year-overview.lv-input .mini-month td[data-k]:hover { background: #ebfbee; border-radius: 6px; }
   .year-overview.lv-input .mini-month { outline: 2px dashed #8ce99a; outline-offset: -2px; }
-  .leave-bar { display: none; margin-bottom: 10px; background: #fff; border-radius: 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.05); padding: 7px 44px; font-size: 13px; color: #33546b; }
+  .leave-bar { display: none; margin-bottom: 10px; background: #fff; border-radius: 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.05); padding: 7px 50px 7px 62px; font-size: 13px; color: #33546b; }
   .leave-bar.show { display: block; }
   .leave-bar .lv-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .leave-bar .lv-sum { flex: 1; cursor: pointer; line-height: 1.5; }
-  .leave-bar .lv-sum b { color: #2b8a3e; }
+  .leave-bar .lv-sum > b { color: #2b8a3e; font-size: 15px; font-weight: 800; } /* '졸린곰의 연차' = '남은 연차'와 같은 크기 */
   .leave-bar .lv-left { font-weight: 800; color: #2b8a3e; font-size: 15px; }
   .leave-bar .lv-left.minus { color: #e03131; }
   .leave-bar .lv-more { color: #9fb3c2; font-size: 10px; }
@@ -7287,6 +7288,7 @@ function buildMiniMonth(year, month) {
         td.appendChild(span);
         if (HOLIDAYS[k]) { const hn = document.createElement('div'); hn.className = 'mini-hol-name'; hn.textContent = HOLIDAYS[k]; td.appendChild(hn); } // 날짜 밑에 공휴일 이름
         td.dataset.k = k;
+        { const bg = bridgeDays(year)[k]; if (bg) { td.classList.add('mini-bridge'); td.title = '연차 쓰면 좋은 날 · ' + bg.need + '일 쓰면 ' + bg.total + '일 연휴'; } }
         { const lv = leaveData().days[k]; if (lv) { td.classList.add('mini-lv'); const ln = document.createElement('div'); ln.className = 'mini-lv-name'; ln.textContent = LEAVE_NAMES[lv] || '연차'; td.appendChild(ln); } }
 
         if (memos[k] && memos[k].length > 0) {
@@ -7342,6 +7344,30 @@ function renderOverview(year, anchorMonth) {
   try { renderLeaveBar(); } catch (e) { console.warn('연차 줄 그리기 실패', e); }
   fitOverviewToScreen();
 }
+/* 연차 쓰면 좋은 날: 공휴일·주말 사이에 낀 평일이 1~2일뿐인 날 (그날 쉬면 연휴가 이어짐) */
+const _bridgeCache = {};
+function bridgeDays(year) {
+  if (_bridgeCache[year]) return _bridgeCache[year];
+  const out = {};
+  const off = (d) => d.getDay() === 0 || d.getDay() === 6 || !!HOLIDAYS[keyOf(d.getFullYear(), d.getMonth(), d.getDate())];
+  const days = [];
+  for (let i = -10; i < 380; i++) days.push(new Date(year, 0, 1 + i));
+  let n = 0;
+  while (n < days.length) {
+    if (off(days[n])) { n++; continue; }
+    let m = n; while (m < days.length && !off(days[m])) m++;
+    if (n > 0 && m < days.length && m - n <= 2) {
+      let a = n - 1; while (a >= 0 && off(days[a])) a--;
+      let b = m; while (b < days.length && off(days[b])) b++;
+      const total = b - a - 1, need = m - n;
+      // 주말만 붙은 평일 1~2일은 생기지 않으니(평일은 5일씩) 사실상 공휴일이 낀 경우만 남음
+      for (let i = n; i < m; i++) if (days[i].getFullYear() === year) out[keyOf(year, days[i].getMonth(), days[i].getDate())] = { need, total };
+    }
+    n = m;
+  }
+  _bridgeCache[year] = out;
+  return out;
+}
 /* ===== 연차 (졸린곰·고민곰 따로, 클라우드에 같이 저장) — 1년 전체보기 화면 ===== */
 const LEAVE_NAMES = { 1: '연차', 0.5: '반차', 0.25: '반반차' };
 const LEAVE_CYCLE = [0, 1, 0.5, 0.25];
@@ -7387,9 +7413,10 @@ function renderLeaveBar() {
   const row = document.createElement('div'); row.className = 'lv-row';
   const sum = document.createElement('div'); sum.className = 'lv-sum';
   const nm = currentAccount === '2' ? '고민곰' : '졸린곰';
-  if (!st) sum.innerHTML = '🌿 <b>연차</b> · ' + nm + ' · 입사일을 넣으면 남은 연차가 계산돼요';
-  else if (st.notYet) sum.innerHTML = '🌿 <b>연차</b> · 입사일 ' + lvDs(st.hire) + ' (아직 입사 전)';
-  else sum.innerHTML = '🌿 <b>연차</b> · 입사일 ' + lvDs(st.hire) + ' · <span class="lv-left' + (st.left < 0 ? ' minus' : '') + '">남은 연차 ' + lvNum(st.left) + '일</span> / ' + lvNum(st.total) + '일 · 이번 기간 ' + lvDs(st.s0) + ' ~ ' + lvDs(st.e0) + ' <span class="lv-more">' + (leaveOpen ? '▲' : '▼') + '</span>';
+  const ttl = '🌿 <b>' + nm + '의 연차</b>';
+  if (!st) sum.innerHTML = ttl + ' · 입사일을 넣으면 남은 연차가 계산돼요';
+  else if (st.notYet) sum.innerHTML = ttl + ' · 입사일 ' + lvDs(st.hire) + ' (아직 입사 전)';
+  else sum.innerHTML = ttl + ' · 입사일 ' + lvDs(st.hire) + ' · <span class="lv-left' + (st.left < 0 ? ' minus' : '') + '">남은 연차 ' + lvNum(st.left) + '일</span> / ' + lvNum(st.total) + '일 · 이번 기간 ' + lvDs(st.s0) + ' ~ ' + lvDs(st.e0) + ' <span class="lv-more">' + (leaveOpen ? '▲' : '▼') + '</span>';
   sum.title = '누르면 쓴 날짜와 다음에 생기는 연차';
   sum.addEventListener('click', () => { leaveOpen = !leaveOpen; renderLeaveBar(); fitOverviewToScreen(); });
   row.appendChild(sum);
