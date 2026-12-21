@@ -2506,6 +2506,8 @@
   .site-status .ss-date:hover { text-decoration: underline; }
   .site-status .ss-date.past { color: #9fb3c2; font-weight: 500; }
   .site-status .ss-date.today { color: #e03131; }
+  .site-status .ss-inv-chk { margin-right: 2px; color: #2b8a3e; font-size: 13px; font-weight: 900; }
+  .site-status .ss-date.got { color: #2b8a3e; }
   .site-status th.ss-sorted { background: #fff3bf !important; border-radius: 6px 6px 0 0; }
   .site-status th.ss-sorted .ss-head-ico::after { content: '▲'; font-size: 8px; color: #e8590c; margin-left: 1px; }
   .site-status th .ss-head-ico .mod-ico { width: 17px; height: 17px; }
@@ -4861,11 +4863,13 @@ function renderSiteStatus() {
   const auto = {};
   const payLog = []; // 청구 머리 그림을 누르면 보이는 현장별 입금 내역
   const inspLog = []; // 전기 완료 머리 그림을 누르면 보이는 사용전 검사 일정
+  const invLog = []; // 인버터 입고 일정 (현장 현황 인버터 입고 열에 체크 + 날짜)
   const outageLog = []; // 정전작업 일정 (현장 현황 정전작업 열에 날짜)
   const workLog = []; // 구조물·전기 착공 머리 그림을 누르면 보이는 공사 일정
   Object.keys(memos).forEach((k) => (memos[k] || []).forEach((it) => {
     if (!it) return;
     const title = it.title || firstLine(it.text);
+    if (!it.followOf && !it.contactOf && deliveryPartsOf(title).includes('인버터')) { const nm2 = siteShortName(title), x2 = nm2 && findSite(nm2); invLog.push({ k, it, site: x2 ? x2.name : (nm2 || '') }); }
     if (/🪫|정전작업/.test(title) && !it.followOf) { const nm1 = siteShortName(title), x1 = nm1 && findSite(nm1); outageLog.push({ k, it, site: x1 ? x1.name : (nm1 || '') }); }
     if (/⚡/.test(title) && /사용전/.test(title) && !it.followOf) { const nm0 = siteShortName(title), x0 = nm0 && findSite(nm0); inspLog.push({ k, it, site: x0 ? x0.name : (nm0 || '') }); }
     let stage = siteStageOf(title);
@@ -4991,6 +4995,7 @@ function renderSiteStatus() {
     const COL_DEFS = {
       str: { ico: '🔩', tip: '구조물 착공' }, // 체크 기준은 SS_RULE
       strEnd: { svg: SS_STR_DONE, tip: '구조물 완료' },
+      inv: { ico: '📟', tip: '인버터 입고 (달력의 인버터 입고 일정 날짜가 지나면 체크)', date: true },
       elec: { ico: '🎛️', tip: '전기 착공' },
       elecEnd: { svg: SS_ELEC_DONE, tip: '전기 완료' },
       outage: { svg: '<span class="mod-ico outage-ico"><span>🪫</span></span>', tip: '정전작업 날짜 (달력에 등록된 정전작업 일정)', date: true },
@@ -5004,6 +5009,7 @@ function renderSiteStatus() {
     let colOrder = [];
     try { colOrder = JSON.parse(localStorage.getItem(COL_KEY) || '[]') || []; } catch (e) { colOrder = []; }
     colOrder = colOrder.filter((k) => COL_DEFS[k]);
+    if (colOrder.length && !colOrder.includes('inv')) { const ie = colOrder.indexOf('elec'); colOrder.splice(ie >= 0 ? ie : colOrder.length, 0, 'inv'); } // 새 인버터 입고 열은 전기 착공 앞에
     Object.keys(COL_DEFS).forEach((k) => { if (!colOrder.includes(k)) colOrder.push(k); });
     // 청구 열은 (뺀 현장 빼고) 모든 현장이 체크(또는 필요 없음)되면 맨 오른쪽으로 (끌어서 정한 순서는 기억해 둠)
     // 숨긴 열 (예: 🧾4를 안 쓸 때) - 아래 "숨긴 열"에서 다시 꺼낼 수 있음
@@ -5019,7 +5025,7 @@ function renderSiteStatus() {
     const savedOrder = colOrder.slice();
     colOrder = [...colOrder.filter((k) => !colDone(k)), ...colOrder.filter((k) => colDone(k))];
     const keys = ['name', ...colOrder, 'x'];
-    const wDef = (k) => (k === 'name' ? 118 : k === 'x' ? 22 : /^bill/.test(k) ? 58 : (k === 'outage' || k === 'insp') ? 54 : 38);
+    const wDef = (k) => (k === 'name' ? 118 : k === 'x' ? 22 : /^bill/.test(k) ? 58 : (k === 'outage' || k === 'insp') ? 54 : k === 'inv' ? 62 : 38);
     const WK = (ui.colWk2 && typeof ui.colWk2 === 'object') ? ui.colWk2 : {};
     const W = keys.map((k) => Number(WK[k]) || wDef(k));
     const tb = document.createElement('table');
@@ -5202,15 +5208,20 @@ function renderSiteStatus() {
         const v = x.vals[stage];
         const label = COL_DEFS[stage].tip;
         const td = document.createElement('td');
-        if (stage === 'outage' || stage === 'insp') {
-          // 정전작업·사용전 검사: 달력에 등록된 그 현장 일정의 날짜 (누르면 달력에 표시)
-          const lg = (stage === 'outage' ? outageLog : inspLog).filter((p) => p.site === x.name).sort((p, q) => (p.k < q.k ? -1 : 1));
+        if (stage === 'outage' || stage === 'insp' || stage === 'inv') {
+          // 정전작업·사용전 검사·인버터 입고: 달력에 등록된 그 현장 일정의 날짜 (누르면 달력에 표시). 인버터는 날짜가 지나면 체크
+          const lg = (stage === 'outage' ? outageLog : stage === 'inv' ? invLog : inspLog).filter((p) => p.site === x.name).sort((p, q) => (p.k < q.k ? -1 : 1));
           const tk = keyOf(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
           td.className = 'ss-date-cell';
           lg.forEach((p) => {
             const d = document.createElement('div');
             d.className = 'ss-date' + (p.k < tk ? ' past' : p.k === tk ? ' today' : '');
-            d.textContent = md(p.k);
+            if (stage === 'inv') {
+              const on = p.k <= tk;
+              d.innerHTML = on ? '<span class="ss-inv-chk">✓</span>' : ''; // 입고된 날만 체크 표시 (네모 없이)
+              d.appendChild(document.createTextNode(md(p.k)));
+              d.classList.remove('past'); if (on) d.classList.add('got');
+            } else d.textContent = md(p.k);
             const t0 = p.it.title || firstLine(p.it.text);
             d.title = '📅 ' + p.k + ' ' + t0 + '\n누르면 달력에서 이 일정 보기';
             d.addEventListener('click', (e) => { e.stopPropagation(); const si = document.getElementById('searchInput'); if (si) si.value = t0; startSearchMarks(t0); });
