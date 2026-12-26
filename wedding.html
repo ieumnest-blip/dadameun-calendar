@@ -337,6 +337,24 @@ table.stack>tbody>tr>td:first-child,#ctab>tbody>tr>td:first-child{-webkit-user-s
 .tips li{margin-bottom:10px}
 textarea{width:100%;min-height:160px;font:16px/1.6 "Poor Story";padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 </style>
+<section id="guest">
+<style>
+#guest .gtot{background:var(--soft);border-radius:14px;padding:12px 14px;margin:8px 0}#guest .gtot b{font-size:30px;color:var(--rose)}#guest .gtot small{display:block;font-size:14px;color:var(--sub);margin-top:2px}
+#gdup{font-size:13.5px;color:light-dark(#854f0b,#fac775);margin:4px 2px 8px}#gdup:empty{display:none}
+.gside{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:10px 0}.gside h3{display:flex;justify-content:space-between;align-items:center;margin:0 0 6px;font-size:17px}.gside h3 span{font-size:16px;color:var(--ink)}
+.gside.a h3 em{font-style:normal;color:#993556}.gside.b h3 em{font-style:normal;color:light-dark(#0c447c,#85b7eb)}
+.gside textarea{width:100%;box-sizing:border-box;min-height:180px;font:inherit;font-size:16px;line-height:1.6;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical}
+.gsv{font-size:12.5px;color:var(--sub);margin-top:4px}
+</style>
+<h2>하객</h2>
+<div class="gtot"><span>총 오는 사람</span><br><b id="gtotn">0명</b><small id="gsplit"></small></div>
+<div id="gdup"></div>
+<div class="gside a"><h3><em>🐻 고민곰</em><span id="gca">0명</span></h3><textarea id="gta" placeholder="한 줄에 한 명씩 적어요&#10;예) 김민지&#10;박서연 +1&#10;이모, 이모부"></textarea></div>
+<div class="gside b"><h3><em>🐻 졸린곰</em><span id="gcb">0명</span></h3><textarea id="gtb" placeholder="한 줄에 한 명씩 적어요&#10;예) 정우성&#10;삼촌 +2"></textarea></div>
+<p class="note">한 줄에 한 명, 또는 쉼표로 이어 적어도 돼요. 이름 뒤에 "+1"처럼 적으면 같이 오는 사람까지 더해서 세요. 적는 대로 자동 저장돼요.</p>
+<div class="gsv" id="gsv"></div>
+</section>
+
 <section id="memo">
 <h2>후기 메모</h2>
 <p class="note">카페에서 얻은 주의할 점</p>
@@ -472,7 +490,7 @@ body.hsheet-on{overflow:hidden}
 const WP="yearlyCalendarWed_";
 const LSg=k=>localStorage.getItem(WP+k);
 const LSs=(k,v)=>{localStorage.setItem(WP+k,v);try{parent.pushToCloud&&parent.pushToCloud()}catch(e){}};
-const tabs=[["check","체크리스트"],["budget","예산"],["items","항목별 정리"],["extra","추가금"],["compare","홀"],["studio","스"],["st_shop","드"],["st_makeup","메"],["st_etc","그 외"],["memo","후기 메모"],["consult","상담 내용"]];
+const tabs=[["check","체크리스트"],["budget","예산"],["items","항목별 정리"],["extra","추가금"],["compare","홀"],["guest","하객"],["studio","스"],["st_shop","드"],["st_makeup","메"],["st_etc","그 외"],["memo","후기 메모"],["consult","상담 내용"]];
 const P=[
 {t:"웨딩홀",w:"12~8개월 전",s:365,e:240,i:[
 ["웨딩홀 투어","식대·대관료·보증 인원 비교"],
@@ -588,6 +606,17 @@ $("tabs").innerHTML=tabs.map(([id,n])=>`<button role="tab" data-t="${id}" aria-s
 const STAB={studio:"studio",st_shop:"shop",st_makeup:"makeup",st_etc:"etc"};const GTAB={studio:"studio",shop:"st_shop",makeup:"st_makeup",etc:"st_etc"};window.GTAB=GTAB;
 const show=id=>{const g=STAB[id];const sec=g?"studio":id;document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id===sec));if(g){window.stGrpWant=g;try{window.stGrp&&window.stGrp(g)}catch(e){}}document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.t===id));try{localStorage.setItem("wd-tab",id)}catch(e){}};
 $("tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(b){show(b.dataset.t);window.scrollTo({top:$("tabs").offsetTop-0})}});
+/* ===== 하객: 이름을 적으면 사람 수를 셈 ===== */
+(()=>{const ta=$("gta"),tb=$("gtb");if(!ta)return;let g={};try{g=JSON.parse(LSg("wd-guest")||"{}")||{}}catch(e){g={}}ta.value=g.a||"";tb.value=g.b||"";
+const parse=v=>{const out=[];String(v||"").split(/[\n,，、]/).map(x=>x.trim()).filter(Boolean).forEach(x=>{const m=x.match(/\+\s*(\d+)\s*(명)?\s*$/);const n=(m?x.slice(0,m.index):x).trim();const c=(n?1:0)+(m?+m[1]:0);if(c)out.push({n,c})});return out};
+const calc=()=>{const A=parse(ta.value),B=parse(tb.value);const ca=A.reduce((s,x)=>s+x.c,0),cb=B.reduce((s,x)=>s+x.c,0);$("gca").textContent=ca+"명";$("gcb").textContent=cb+"명";$("gtotn").textContent=(ca+cb)+"명";$("gsplit").textContent=`고민곰 ${ca}명 · 졸린곰 ${cb}명`;
+const cnt={};[...A.map(x=>["고민곰",x.n]),...B.map(x=>["졸린곰",x.n])].forEach(([w,n])=>{if(!n)return;(cnt[n]=cnt[n]||[]).push(w)});
+const both=Object.keys(cnt).filter(n=>new Set(cnt[n]).size>1),twice=Object.keys(cnt).filter(n=>new Set(cnt[n]).size===1&&cnt[n].length>1);
+$("gdup").innerHTML=[both.length?"⚠️ 양쪽에 다 적힌 이름: "+both.map(esc).join(", "):"",twice.length?"⚠️ 한쪽에 두 번 적힌 이름: "+twice.map(esc).join(", "):""].filter(Boolean).join("<br>")};
+let tm;const sv=()=>{clearTimeout(tm);const o={a:ta.value,b:tb.value};const now=new Date();o.at=(now.getMonth()+1)+"/"+now.getDate()+" "+String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0");try{LSs("wd-guest",JSON.stringify(o));$("gsv").textContent="저장함 · "+o.at}catch(e){}};
+if(g.at)$("gsv").textContent="저장함 · "+g.at;
+[ta,tb].forEach(t=>{t.addEventListener("input",()=>{calc();clearTimeout(tm);tm=setTimeout(sv,600)});t.addEventListener("blur",()=>{if(tm){sv()}})});
+window.addEventListener("pagehide",()=>{if(tm)sv()});calc()})();
 
 $("phases").innerHTML=P.map((p,pi)=>`<details class="ph" id="ph${pi}" open><summary><b>${p.t}</b><span>${p.w}</span><em id="c${pi}"></em></summary>${p.i.map((it,ii)=>{const k=it[0];return`<div class="it${st[k]?" done":""}"><input type="checkbox" id="k${k}" data-k="${k}"${st[k]?" checked":""}><label for="k${k}"><span>${it[0]}</span>${it[2]?'<i class="tag">카페</i>':""}${it[1]?`<small>${it[1]}</small>`:""}</label></div>`}).join("")}</details>`).join("");
 
