@@ -420,6 +420,7 @@ body.psel .grid .ph.sel img{opacity:.6}
 #pwarn button{float:right;margin-left:8px;border:0;background:none;font-size:16px;color:#a33b00;cursor:pointer}
 .empty{font-size:14px;color:var(--sub);background:var(--soft);border-radius:10px;padding:12px}
 .st textarea{min-height:70px;margin-top:8px}
+#addst[hidden],#pastebox[hidden]{display:none!important}.stadd{display:flex;gap:8px;margin:4px 0 12px}.stadd button{flex:1;font:16px "Poor Story";min-height:44px;border-radius:12px;border:1.5px dashed var(--rose);background:var(--bg);color:var(--rose);cursor:pointer}.stadd button[aria-expanded=true]{border-style:solid;background:var(--soft);font-weight:700}
 #addst{display:grid;gap:8px;background:var(--soft);border-radius:16px;padding:14px 16px}
 #addst input{font:16px "Poor Story";padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px}
 #vw{position:fixed;inset:0;background:#000;z-index:50;display:none;flex-direction:column}
@@ -447,8 +448,9 @@ body.hsheet-on{overflow:hidden}
 <h2 id="sth2">스튜디오</h2>
 <p class="note">플래너에게 받은 업체를 분류별로 모아 직접 찾아봐요. 안 맞는 곳은 ✕ 제외하고, ♥ 관심 업체만 골라 견적을 받으세요.</p>
 <p id="pnote" class="note" hidden style="color:var(--rose)"></p>
-<form id="addst" style="margin-bottom:12px"><b>업체 추가 + 사진 올리기</b><select id="stk" style="font:16px 'Poor Story';padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px"></select><input id="stn" placeholder="업체 이름 (이미 있는 업체면 그 업체에 사진만 더해요)" required><input id="stm" placeholder="한 줄 소개 (분위기, 지역 등)"><div class="row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="btn">사진 고르기<input type="file" id="stph" accept="image/*" multiple hidden></label><span id="stphn" class="note" style="margin:0">사진 없이도 추가돼요 · PC는 이 칸에서 Ctrl+V</span></div><div id="stphv" style="display:flex;gap:6px;flex-wrap:wrap"></div><button class="btn fill" type="submit">추가하기</button></form>
-<details id="pastebox" class="card" style="margin-bottom:12px"><summary style="cursor:pointer;font-weight:700">목록 붙여넣기</summary>
+<div class="stadd"><button type="button" id="staddb" aria-expanded="false">＋ 업체 추가</button><button type="button" id="stpstb" aria-expanded="false">📋 목록 붙여넣기</button></div>
+<form id="addst" hidden style="margin-bottom:12px"><b>업체 추가 + 사진 올리기</b><select id="stk" style="font:16px 'Poor Story';padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px"></select><input id="stn" placeholder="업체 이름 (이미 있는 업체면 그 업체에 사진만 더해요)" required><input id="stm" placeholder="한 줄 소개 (분위기, 지역 등)"><div class="row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="btn">사진 고르기<input type="file" id="stph" accept="image/*" multiple hidden></label><span id="stphn" class="note" style="margin:0">사진 없이도 추가돼요 · PC는 이 칸에서 Ctrl+V</span></div><div id="stphv" style="display:flex;gap:6px;flex-wrap:wrap"></div><div style="display:flex;gap:8px"><button class="btn fill" type="submit" style="flex:1">추가하기</button><button class="btn" type="button" id="staddx">닫기</button></div></form>
+<details id="pastebox" class="card" hidden style="margin-bottom:12px"><summary style="cursor:pointer;font-weight:700">목록 붙여넣기 <small style="font-weight:400;color:var(--sub)">(누르면 닫혀요)</small></summary>
 <p class="note" style="margin:8px 0">플래너에게 받은 목록을 그대로 붙여넣으세요. "-스튜디오-"처럼 줄에 적힌 분류 이름을 보고 알아서 나눠 넣어요.</p>
 <textarea id="pst" placeholder="-스튜디오-&#10;바로오늘이그날, 아우라, 정성&#10;&#10;-웨딩샵-&#10;아델, 메종드벨라" style="min-height:140px"></textarea>
 <label style="display:grid;gap:3px;font-size:13px;color:var(--sub);margin-top:8px">추천한 플래너<select id="pstby" style="font:16px 'Poor Story';padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px"></select></label>
@@ -1175,6 +1177,12 @@ $("pstmsg").textContent=`새로 ${nw}곳, 이미 있던 ${old}곳 · `+KC.filter
 const drawJ=()=>{};
 $("stjump").addEventListener("click",e=>{const b=e.target.closest("[data-j]");if(!b)return;const el=document.querySelector(`.st[data-s="${b.dataset.j}"]`);if(el)el.scrollIntoView({behavior:"smooth",block:"start"})});
 $("addst").addEventListener("submit",()=>setTimeout(drawJ,0));
+{const F=$("addst"),P=$("pastebox"),bA=$("staddb"),bP=$("stpstb");
+const setA=o=>{F.hidden=!o;bA.setAttribute("aria-expanded",o);bA.textContent=o?"＋ 업체 추가 (열림)":"＋ 업체 추가";if(o){setP(false);setTimeout(()=>{try{$("stn").focus()}catch(e){}},30)}};
+const setP=o=>{P.hidden=!o;P.open=o;bP.setAttribute("aria-expanded",o);if(o)setA(false)};
+bA.addEventListener("click",()=>setA(F.hidden));bP.addEventListener("click",()=>setP(P.hidden));$("staddx").addEventListener("click",()=>setA(false));
+P.addEventListener("toggle",()=>{if(!P.open&&!P.hidden)setP(false)});
+F.addEventListener("submit",()=>{if($("stn").value.trim())setTimeout(()=>setA(false),0)},true);}
 
 $("wclose").addEventListener("click",()=>{try{window.hlFlush&&hlFlush()}catch(x){}try{parent.closeWeddingNote()}catch(e){history.back()}});
 $("impbtn").addEventListener("click",()=>{const b=$("impbtn"),m=$("impmsg");let o;try{o=JSON.parse($("impbox").value.trim())}catch(e){m.textContent="붙여넣은 내용을 읽지 못했어요";return}if(!o||o.app!=="wd"||!o.data){m.textContent="결혼준비 노트에서 복사한 내용이 아니에요";return}if(!b.dataset.ok){b.dataset.ok=1;b.textContent="한 번 더 누르면 지금 내용을 덮어써요";return}Object.keys(o.data).forEach(k=>{if(/^wd-[a-z0-9-]+$/.test(k)&&!["wd-tab","wd-sub"].includes(k))localStorage.setItem(WP+k,o.data[k])});try{parent.pushToCloud&&parent.pushToCloud()}catch(e){}m.textContent="가져왔어요. 다시 불러올게요";setTimeout(()=>location.reload(),800)});
