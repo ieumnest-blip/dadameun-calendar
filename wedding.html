@@ -200,6 +200,7 @@ section h2{font-size:26px;margin:8px 0 6px}
 .hl-v{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 8px}.hl-v button{border:1px solid var(--line);background:var(--bg);border-radius:16px;padding:5px 9px;font:inherit;font-size:13px;cursor:pointer;color:var(--ink)}.hl-v button[aria-selected=true]{background:var(--soft);border-color:var(--rose);color:var(--rose);font-weight:700}
 .hsec{font-size:15px;font-weight:700;color:var(--ink);margin:14px 0 2px;padding-top:10px;border-top:1px solid var(--line)}.hsec small{font-weight:400;font-size:12px;color:var(--sub)}.hf>.hsec:first-child{border-top:0;padding-top:0;margin-top:4px}
 .hl1{display:grid;gap:3px}.hl1l{font-size:12.5px;font-weight:700;color:var(--ink)}.hl1 input,.hl1 textarea{width:100%;box-sizing:border-box}.hl1 textarea{font:inherit;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:6px;min-height:44px;background:var(--bg);color:var(--ink)}
+.hgu{display:flex;flex-wrap:wrap;gap:4px 10px}.hgu button{border:0;background:none;padding:3px 1px;font:inherit;font-size:14px;color:var(--sub);cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}.hgu button.on{color:var(--rose);font-weight:700}
 .hbtags>div{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 4px;align-items:center}.hbtag{font:14px "Poor Story";border:1px solid var(--line);background:var(--bg);color:var(--sub);padding:5px 10px;border-radius:14px;min-height:36px;cursor:pointer}.hbtag.on{border-color:#e24b4a;color:light-dark(#a32d2d,#f09595);font-weight:700;background:light-dark(#fcebeb,#3a1a1a)}
 .holdrec{font-size:12.5px;color:var(--sub);margin-top:4px}.holdrec summary{cursor:pointer}
 .hl textarea[data-memo]{min-height:70px}
@@ -696,7 +697,15 @@ const HALLS=[["수성구","아틀리에 르블루",10],["수성구","뉴욕뉴�
 const HL_AREA_ALL=["수성구","동구","북구","달서구","중구","서구","남구","달성군","경산","경북","직접 추가"];
 let HL_AREAS=["전체",...HL_AREA_ALL];
 /* 직접 추가한 홀: 위치 칸에 구·군 이름이 있으면 그 지역으로 (예: "대구 수성구 범어동" → 수성구) */
-const hlAreaOf=loc=>{const t=String(loc||"");if(!t)return"";if(/달서구/.test(t))return"달서구";if(/달성군/.test(t))return"달성군";if(/수성구/.test(t))return"수성구";if(/동구/.test(t))return"동구";if(/북구/.test(t))return"북구";if(/중구/.test(t))return"중구";if(/(^|[^달])서구/.test(t))return"서구";if(/남구/.test(t))return"남구";if(/경산/.test(t))return"경산";if(/구미|안동|경북|경상북도|칠곡|영천|김천|포항|경주/.test(t))return"경북";return""};
+const HL_DONG=[["달서구",/(성당|두류|본리|감삼|죽전|장기|용산|이곡|신당|월성|진천|상인|도원|송현|대곡|유천|월암|호산|갈산|파호|호림|대천)동/],
+["수성구",/(범어|만촌|수성|황금|두산|지산|범물|신매|매호|사월|욱수|노변|연호|대흥|성동)동|시지|고산동/],
+["동구",/(신암|신천|효목|지저|방촌|해안|불로|봉무|도평|율하|신서|각산|검사|신기|용계|지묘|숙천|입석|동호)동|동촌|안심|혁신도시/],
+["북구",/(고성|칠성|침산|산격|대현|복현|검단|조야|관문|태전|구암|관음|읍내|동천|국우|노원|매천|팔달|학정|동변|서변|연경|사수)동|무태/],
+["중구",/(동인|삼덕|성내|대신|남산|대봉|동산|계산|포정|봉산|공평|문화|덕산|태평로)동|동성로|서문로/],
+["서구",/(내당|비산|평리|상중이|원대|이현|중리)동/],
+["남구",/(이천|봉덕|대명)동/],
+["달성군",/화원|다사|논공|현풍|옥포|유가읍|구지면|하빈|가창/]];
+const hlAreaOf=loc=>{const t=String(loc||"");if(!t)return"";if(/달서구/.test(t))return"달서구";if(/달성군/.test(t))return"달성군";if(/수성구/.test(t))return"수성구";if(/동구/.test(t))return"동구";if(/북구/.test(t))return"북구";if(/중구/.test(t))return"중구";if(/(^|[^달])서구/.test(t))return"서구";if(/남구/.test(t))return"남구";if(/경산/.test(t))return"경산";for(const[a,re]of HL_DONG)if(re.test(t))return a;if(/구미|안동|경북|경상북도|칠곡|영천|김천|포항|경주/.test(t))return"경북";return""};
 const HL_NS=[["전체",()=>true],["100명 미만",n=>n<100],["100~150명",n=>n>=100&&n<=150],["200명 이상",n=>n>150]];
 /* 홀 태그: 눌러서 붙이기 (야외 단독·단독홀·주차 좋음…), 직접 만든 태그도. 노션 표의 야외 표시는 처음 기본값 */
 const HL_TAGS=["야외 단독","야외홀","단독홀","컨벤션","주차 좋음","뷔페 좋음","시간 좋음","교통 좋음","분위기 좋음","층고 높음"]; // 단독홀: 건물에 홀 하나 / 컨벤션: 홀이 여러 개
@@ -722,7 +731,7 @@ const PSUF=["_p","_q"];window.PLN=PLN;
 const hv=(h,k)=>{if(!h)return"";const a=String(h[k]??"").trim();return a!==""?h[k]:(String(h[k+"_p"]??"").trim()?h[k+"_p"]:(h[k+"_q"]||""))};
 const hvP=(h,k,i)=>{if(!h)return"";const v=String(h[k+PSUF[i]]??"").trim();return v!==""?v:String(h[k]??"").trim()};
 const hlHasDetail=name=>{const m=hlMain(name);return!!(m&&(m.rooms||m.sep||HF.some(f=>f[0]!=="n"&&(String(m[f[0]]||"").trim()||String(m[f[0]+"_p"]||"").trim()||String(m[f[0]+"_q"]||"").trim()))))};
-const hlList=()=>{const out=HALLS.slice();try{halls.forEach(h=>{if(hlLink(h))return;if(!out.some(x=>x[1]===h.n))out.push([hlAreaOf(h.loc)||"직접 추가",h.n,num(h.min)||0,"",1])})}catch(e){}return out};
+const hlList=()=>{const out=HALLS.slice();try{halls.forEach(h=>{if(hlLink(h))return;if(!out.some(x=>x[1]===h.n))out.push([h.area||hlAreaOf(h.loc)||hlAreaOf(h.loc_p)||hlAreaOf(h.loc_q)||"직접 추가",h.n,num(h.min)||0,"",1])})}catch(e){}return out};
 const hlChips=(id,arr,cur,key)=>{$(id).innerHTML=`<b>${key}</b>`+arr.map(a=>{const v=Array.isArray(a)?a[0]:a;return`<button type="button" data-v="${esc(v)}" aria-selected="${v===cur}">${esc(v)}</button>`}).join("")};
 const hlCard=(h,idx)=>{const m=hlM[h[1]]||{};const d=hlMain(h[1])||{};const cqs=hlEntries(h[1]).filter(x=>x.cq).map(x=>x.cq);const custom=h[4]===1;
 const fld1=([k,l,t])=>`<div class="w hl1"><span class="hl1l">${l.replace(/\s*\(.*\)$/,"")}</span>${inp3(k,t==="t"&&/규정|업체|할인|포함|내용/.test(l)?"a":t,d[k]||"")}</div>`;
@@ -743,7 +752,7 @@ ${(()=>{const gd=hlTagsOf(h),bd=[...new Set([...(m.bt||[]),...(m.ex?exrDisp(m,h[
 <label style="display:flex;gap:6px;align-items:center;font-size:14px;margin:6px 0 4px"><input type="checkbox" data-ok ${m.ok?"checked":""} style="width:20px;height:20px"> 홀 확인함 (투어·상담 다녀옴)</label>
 ${cqs.length?`<div class="empty" style="margin-bottom:8px">💬 상담 견적: ${cqs.map(esc).join("<br>")}</div>`:""}
 <div class="hf hlf"><div class="w hsec">💰 견적 <small>플래너별로 적는 칸</small></div>${hfOrdM().map(fld2).join("")}<span class="hfend"></span>
-<div class="w hsec">🏛️ 홀 정보</div>${HF.filter(f=>f[4]==="i"&&f[0]!=="gap").map(fld1).join("")}${fld2(HF.find(f=>f[0]==="gap"))}
+<div class="w hsec">🏛️ 홀 정보</div>${h[4]===1?`<div class="w hl1"><span class="hl1l">구 <small style="font-weight:400;color:var(--sub)">(직접 추가한 홀)</small></span><div class="hgu">${HL_AREA_ALL.filter(a=>a!=="직접 추가").map(a=>`<button type="button" data-garea="${a}" class="${h[0]===a?"on":""}" aria-pressed="${h[0]===a}">${a}</button>`).join("")}</div></div>`:""}${HF.filter(f=>f[4]==="i"&&f[0]!=="gap").map(fld1).join("")}${fld2(HF.find(f=>f[0]==="gap"))}
 <div class="w hinc"><span>포함 <small>(누를 때마다 포함 → 별도 → 모름)</small></span><div>${HF.filter(f=>f[4]==="c").map(([k,l])=>`<button type="button" class="hinc-b ${d[k]==="포함"?"on":d[k]==="별도"?"off":""}" data-inc="${k}" data-v="${esc(d[k]||"")}">${l} · ${d[k]||"모름"}</button>`).join("")}</div></div>
 <div class="w hsec">👍 좋은 점 · 👎 안 좋은 점</div>
 <div class="w hltags"><div>${[...new Set([...HL_TAGS,...hlAllTags(),...hlTagsOf(h)])].map(t=>`<button type="button" class="hltag${hlTagsOf(h).includes(t)?" on":""}" data-tag="${esc(t)}">${HL_TAG_ICON[t]||"👍"} ${esc(t)}</button>`).join("")}<span class="hltag-add"><input placeholder="좋은 점 추가" maxlength="12"><button type="button" class="hltag" data-tagadd>+</button></span></div></div>
@@ -864,6 +873,7 @@ const del=t.closest("[data-rmdel]");if(del){const rw=del.closest(".hrm");const h
 const rs=t.closest("[data-rs]");if(rs){const v={p:"q",q:"d",d:"p"}[rs.dataset.rs]||"p";rs.dataset.rs=v;rs.textContent=v==="d"?"직접":v==="q"?PLN[1].s:PLN[0].s;rs.classList.remove("p","q","d");rs.classList.add(v);if([...rs.closest(".hrm").querySelectorAll("input")].some(i=>i.value.trim()))now(d);return}
 const sp=t.closest("[data-sep]");if(sp){const box=sp.closest(".hsep");box.dataset.sepv=sp.dataset.sep;box.querySelectorAll("[data-sep]").forEach(b=>{const on=b===sp;b.classList.toggle("on",on);b.textContent=(on?"✓ ":"")+b.textContent.replace(/^✓ /,"")});now(d);const sm=d.querySelector(":scope>summary");let tg=sm.querySelector(".hsept");if(sp.dataset.sep){if(!tg){tg=document.createElement("span");tg.className="hsept";(sm.querySelector(".s2 .hlloc")||sm.querySelector(".nm")).after(tg)}tg.textContent=sp.dataset.sep}else if(tg)tg.remove();return}
 const bt=t.closest("[data-best]");if(bt){const n=d.dataset.h;const m=hlM[n]=hlM[n]||{};const v=bt.dataset.best;if(m.best===v)delete m.best;else m.best=v;try{LSs("wd-hallchk",JSON.stringify(hlM))}catch(x){}const box=bt.closest(".hbest");box.querySelectorAll("[data-best]").forEach(b=>{const on=b.dataset.best===m.best;b.classList.toggle("on",on);b.textContent=(on?"✓ ":"")+b.textContent.replace(/^✓ /,"")});const sm=d.querySelector(":scope>summary");let tg=sm.querySelector(".hbt");if(m.best==="p"||m.best==="q"){if(!tg){tg=document.createElement("span");tg.className="tg hbt";sm.querySelector(".nm").after(tg)}tg.textContent="👍 "+PLN[m.best==="p"?0:1].n}else if(tg)tg.remove();try{hfRedraw()}catch(x){}return}
+const ga=t.closest("[data-garea]");if(ga){const n=d.dataset.h;const hm=halls.find(x=>!x.src&&x.n===n&&!hlLink(x));if(!hm)return;const v=ga.dataset.garea;if(hm.area===v)delete hm.area;else hm.area=v;hsave();drawHL();msg(hm.area?n+" → "+v:"구 고른 것을 지웠어요");return}
 const bt2=t.closest("[data-btag],[data-btagadd]");if(bt2){const n=d.dataset.h;const m=hlM[n]=hlM[n]||{};let v=bt2.dataset.btag;if(bt2.hasAttribute("data-btagadd")){const i=bt2.parentElement.querySelector("input");v=(i.value||"").trim();if(!v)return;i.value=""}const a=new Set(m.bt||[]);if(bt2.hasAttribute("data-btagadd"))a.add(v);else a.has(v)?a.delete(v):a.add(v);m.bt=[...a];if(!m.bt.length)delete m.bt;try{LSs("wd-hallchk",JSON.stringify(hlM))}catch(x){}const box=d.querySelector(".hbtags");if(box&&!bt2.hasAttribute("data-btagadd")){bt2.classList.toggle("on",a.has(v))}else{drawHL()}try{hlSumSync(n)}catch(x){}try{hfRedraw()}catch(x){}return}
 const oc=t.closest("[data-oldclr]");if(oc){if(!confirm("예전에 적은 대관료·예식 간격 글을 지울까요?"))return;const hm=hlMain(d.dataset.h);if(hm){["rent","rent_p","gap","gap_p"].forEach(k=>delete hm[k]);hsave();try{hfRedraw()}catch(x){}}oc.parentElement.remove();msg("지웠어요");return}});
 window.hlFlush=flush;window.hlDone=done;document.addEventListener("visibilitychange",()=>{if(document.hidden)flush()});window.addEventListener("pagehide",flush);window.addEventListener("beforeunload",flush)}
