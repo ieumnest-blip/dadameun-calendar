@@ -2550,6 +2550,8 @@
   .site-links-allcolor { margin-left: auto; border: 1px solid rgba(0,0,0,.12); border-radius: 8px; padding: 2px 8px; font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer; background: #fff; }
   .ss-board .ss-money-seg.now { outline: 2px dashed #e03131; outline-offset: 1px; font-weight: 700; }
   .ss-board .last { border-right: 3px double #9fb3c2; }
+  .ss-board .ss-money-seg { align-items: center; gap: 5px; }
+  .ss-board .ss-cell-site { flex: none; padding-right: 5px; border-right: 1px solid rgba(0,0,0,.15); font-size: 10.5px; font-weight: 700; color: #222; white-space: nowrap; max-width: 90px; box-sizing: content-box; text-align: left; overflow: hidden; text-overflow: ellipsis; }
   .ss-board tbody tr:hover td { background: #f8fbfd; }
   .ss-board tbody tr:hover td.name { background: #f8fbfd; }
   #siteStatusWrap .ss-money-btn { flex: none; margin-left: 6px; border: 1px solid #c7d6de; border-radius: 6px; background: #fff; font-size: 15px; line-height: 1; padding: 2px 5px; cursor: pointer; }
@@ -4789,11 +4791,22 @@ function showSiteBoard() {
         td.appendChild(sg);
         tr.appendChild(td);
       });
+      // 칸마다 오른쪽 빈자리에 현장 이름 (옆으로 넘겨 봐도 어느 현장인지 보이게)
+      tr.querySelectorAll('.ss-money-seg').forEach((b) => {
+        const nm = document.createElement('span'); nm.className = 'ss-cell-site'; nm.textContent = x.name;
+        b.insertBefore(nm, b.firstChild);
+      });
       tbody.appendChild(tr);
     });
     tb.appendChild(tbody);
     wrap.appendChild(tb);
     body.appendChild(wrap);
+    // 칸 안 현장 이름 폭을 가장 긴 이름에 맞춰서 뒤의 글자(청구·날짜)가 줄 맞춰 시작하게
+    requestAnimationFrame(() => {
+      const ns = tb.querySelectorAll('.ss-cell-site');
+      let w = 0; ns.forEach((n) => { w = Math.max(w, Math.ceil(n.scrollWidth)); });
+      if (w) ns.forEach((n) => { n.style.width = w + 'px'; });
+    });
     const legend = document.createElement('div'); legend.className = 'ss-money-legend';
     legend.textContent = '공사 칸: 누르면 그 날짜로 · 청구 칸: 누르면 청구 날짜 쓰기 (🧾✓ 청구만 · 💵✓ 입금 끝 · – 필요 없음)';
     body.appendChild(legend);
@@ -7970,11 +7983,16 @@ function showStickerTip(el, list, hover) {
 let FOLLOW_VIRT = {}, FOLLOW_HIDE = new Set(), FOLLOW_PAIRS = [];
 function buildFollowLinks() {
   FOLLOW_VIRT = {}; FOLLOW_HIDE = new Set(); FOLLOW_PAIRS = [];
+  // 확인 할일이 어느 날짜에 있는지 (예전에 옮겨서 확인일 날짜가 어긋난 것도 찾아서 이어 줌)
+  const fById = new Map();
+  Object.keys(memos).forEach((k) => (memos[k] || []).forEach((x) => { if (x && x.followOf && x.followId && !x.groupId && !fById.has(x.followId)) fById.set(x.followId, { k, F: x }); }));
   Object.keys(memos).forEach((ko) => (memos[ko] || []).forEach((O) => {
     if (!O || O.groupId || O.followOf || O.contactOf || !O.followDate || !O.followId) return;
-    const kf = O.followDate;
+    let kf = O.followDate;
+    let F = (memos[kf] || []).find((x) => x && x.followOf && x.followId === O.followId && !x.groupId);
+    if (!F && fById.has(O.followId)) { const f = fById.get(O.followId); F = f.F; kf = f.k; O.followDate = kf; } // 날짜만 고쳐 둠 (다음 저장 때 같이 저장)
+    if (F && F.followOf !== ko) F.followOf = ko;
     if (!(kf > ko)) return;
-    const F = (memos[kf] || []).find((x) => x && x.followOf && x.followId === O.followId && !x.groupId);
     if (!F) return;
     const span = Math.round((keyToDate(kf) - keyToDate(ko)) / 864e5);
     // 두 일정은 원래 칸에 그대로 두고, 화면 위에 두 일정을 바로 잇는 점선을 그림 (drawFollowConnectors)
@@ -8288,6 +8306,14 @@ function moveNormalItemToDate(key, idx, newKey) {
     item.ddayTarget = newKey;
   }
   memos[newKey].push(item);
+  // 확인일 연결(점선 화살표)이 끊기지 않게: 원래 일정을 옮기면 확인 할일의 followOf를, 확인 할일을 옮기면 원래 일정의 확인일을 새 날짜로
+  if (item.followId) {
+    Object.keys(memos).forEach((k) => (memos[k] || []).forEach((x) => {
+      if (!x || x === item || x.followId !== item.followId || x.groupId) return;
+      if (item.followOf && !x.followOf) x.followDate = newKey; // 확인 할일을 옮김 → 원래 일정의 확인일
+      if (!item.followOf && x.followOf) x.followOf = newKey; // 원래 일정을 옮김 → 확인 할일이 가리키는 날짜
+    }));
+  }
   saveMemos();
   return newKey;
 }
