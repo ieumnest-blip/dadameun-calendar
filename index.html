@@ -4921,6 +4921,18 @@ function renderSiteStatus() {
   // 2) 자동 체크: 같은 현장 일정 중 구조물 착공 / 전기 착공 일정이 오늘이거나 지났으면
   const auto = {};
   const payLog = []; // 청구 머리 그림을 누르면 보이는 현장별 입금 내역
+  const cashNoNum = []; // 번호 없는 💵 일정 (일부 입금으로 남은 청구의 나머지 입금으로 봄)
+  // 제목의 "12/23" 같은 날짜 → 입금일 (없으면 일정 날짜). 연도는 일정 날짜 기준 (일정보다 반년 넘게 뒤면 작년)
+  const payDateIn = (t, k) => {
+    const m = String(t).replace(/\d{1,3}(,\d{3})+/g, ' ').match(/(?:^|[^\d])(\d{1,2})\s*\/\s*(\d{1,2})(?!\d)/);
+    if (!m) return k;
+    const mo = Number(m[1]), d = Number(m[2]);
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return k;
+    let y = Number(k.slice(0, 4));
+    if (mo - Number(k.slice(5, 7)) > 6) y--;
+    else if (Number(k.slice(5, 7)) - mo > 6) y++;
+    return keyOf(y, mo - 1, d);
+  };
   const inspLog = []; // 전기 완료 머리 그림을 누르면 보이는 사용전 검사 일정
   const invLog = []; // 인버터 입고 일정 (현장 현황 인버터 입고 열에 체크 + 날짜)
   const outageLog = []; // 정전작업 일정 (현장 현황 정전작업 열에 날짜)
@@ -4940,14 +4952,18 @@ function renderSiteStatus() {
     const billM = /청구/.test(title) && String(title).match(/([1-4])\uFE0F?\u20E3/);
     if (!stage && billM) stage = 'bill' + billM[1];
     // 입금 1~4: "💵2️⃣ 미락 중도금 입금" 처럼 번호가 붙은 입금 일정 → 그 날짜를 입금일로
-    const payM = !stage && /입금/.test(title) && !it.followOf && String(title).match(/([1-4])\uFE0F?\u20E3/);
+    // 💵 그림이 맨 앞에 있으면 "입금" 글자가 없어도 입금 일정으로 봄 (번호가 없으면 아래에서 '일부 입금'으로 남은 청구의 나머지로)
+    const cashHead = !it.followOf && !it.contactOf && !it.isTodo && /^[^\p{L}\p{N}]*💵/u.test(title);
+    const payM = !stage && (/입금/.test(title) || cashHead) && !it.followOf && String(title).match(/([1-4])\uFE0F?\u20E3/);
     if (payM) {
       const pn = siteShortName(title), px = pn && findSite(pn);
-      payLog.push({ k, it, n: payM[1], site: px ? px.name : (pn || '') });
+      const kp = payDateIn(title, k); // 제목에 "12/23" 같은 날짜가 있으면 그 날을 입금일로
+      payLog.push({ k: kp, src: k, it, n: payM[1], site: px ? px.name : (pn || '') });
       // 입금 일정이 여러 개면 가장 늦은 날짜로, 그 일정에 '나머지·일부·잔액·부분·미입금'이 있으면 일부 입금
-      if (px) { const a1 = (auto[px.name] = auto[px.name] || {}); const kk = 'pay' + payM[1] + 'Date'; if (!a1[kk] || k >= a1[kk]) { a1[kk] = k; a1['pay' + payM[1] + 'Part'] = /나머지|일부|잔액|부분|미입금/.test(title + ' ' + (it.text || '')); } }
+      if (px) { const a1 = (auto[px.name] = auto[px.name] || {}); const kk = 'pay' + payM[1] + 'Date'; if (!a1[kk] || kp >= a1[kk]) { a1[kk] = kp; a1['pay' + payM[1] + 'Part'] = /나머지|일부|잔액|부분|미입금/.test(title + ' ' + (it.text || '')); } }
       return;
     }
+    if (!stage && cashHead) { cashNoNum.push({ k, it, title }); return; }
     if (!stage) return;
     const day = it.groupId ? (it.start || k) : k;
     const endDay = it.groupId ? (it.end || k) : k;
@@ -4974,6 +4990,17 @@ function renderSiteStatus() {
     one(title0);
     if (both) one(title0.replace(/🔩|🏗️?/gu, ''), true);
 }));
+  // 번호 없는 💵 일정: 그 현장에서 '입금 일부'로 남은 청구(가장 앞 번호)의 나머지 입금으로
+  cashNoNum.sort((p, q) => (p.k < q.k ? -1 : 1)).forEach(({ k, it, title }) => {
+    const pn = siteShortName(title), px = pn && findSite(pn);
+    if (!px) return;
+    const a1 = auto[px.name] || {};
+    const n = ['1', '2', '3', '4'].find((i) => a1['pay' + i + 'Part']);
+    if (!n) return;
+    const kp = payDateIn(title, k);
+    payLog.push({ k: kp, src: k, it, n, site: px.name });
+    if (!a1['pay' + n + 'Date'] || kp >= a1['pay' + n + 'Date']) { a1['pay' + n + 'Date'] = kp; a1['pay' + n + 'Part'] = /나머지|일부|잔액|부분|미입금/.test(title + ' ' + (it.text || '')); }
+  });
   const st = loadSiteStatus();
   const valOf = (name, stage) => {
     const m = st[name] && st[name][stage];
