@@ -76,11 +76,35 @@ section h2{font-size:26px;margin:8px 0 6px}
 <h2>체크리스트</h2>
 <p class="note">예식일을 넣으면 지금 해야 할 시기가 색으로 표시돼요. 체크한 내용은 달력 계정에 저장돼서 PC·휴대폰 어디서든 같이 보여요.</p>
 <div id="sub" role="tablist"></div>
+<div id="pcon" hidden>
+<div class="pchd"><b>플래너 상담</b><span>물어볼 것 · 메모 · 손글씨</span></div>
+<div class="pcpl" id="pcpl"></div>
+<div id="pcq"></div>
+<div class="pcadd"><input id="pcaddi" placeholder="물어볼 것 추가" maxlength="40"><button type="button" id="pcaddb">＋ 추가</button></div>
+<div class="pcpen">
+<div class="pcpenh"><b>✍️ 손글씨 메모</b><span class="pcpent"><button type="button" id="pcpn" class="on">펜</button><button type="button" id="pcer">지우개</button><button type="button" id="pccl">이 쪽 다 지우기</button></span></div>
+<canvas id="pccv" width="1000" height="1300" aria-label="손글씨 메모장"></canvas>
+<div class="pcpenf"><span><button type="button" id="pcprev">‹ 앞 쪽</button><b id="pcpg">1 / 1쪽</b><button type="button" id="pcnext">다음 쪽 ›</button></span><span><button type="button" id="pcnew">＋ 새 쪽</button><button type="button" id="pcsave">✓ 저장</button></span></div>
+<div class="pcpenn" id="pcpenn">펜으로만 써져요. 손가락으로는 화면이 넘어가요.</div>
+</div>
+</div>
 <div id="phases"></div>
 </section>
 
 <style>
 .bud .rng{font-weight:700;color:var(--rose)}
+#pcon{border:1px solid var(--line);border-radius:16px;overflow:hidden;margin:6px 0 18px}#pcon[hidden]{display:none}
+.pchd{background:var(--soft);padding:12px 16px;display:flex;align-items:baseline;gap:8px}.pchd b{font-size:18px}.pchd span{font-size:13px;color:var(--sub)}
+.pcpl{display:flex;gap:4px 12px;flex-wrap:wrap;padding:8px 16px 0}.pcpl small{color:var(--sub);font-size:12px;margin-left:2px}
+#pcq{padding:0 16px}.pcg{font-size:13.5px;font-weight:700;color:var(--sub);margin:14px 0 2px}
+.pci{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:4px 8px;padding:9px 0;border-bottom:1px solid var(--line);align-items:start}.pci input[type=checkbox]{width:20px;height:20px;margin-top:2px;accent-color:var(--rose)}
+.pci .t{font-size:15.5px}.pci.done .t{color:var(--sub);text-decoration:line-through}.pci small{display:block;font-size:12.5px;color:var(--sub)}
+.pci .mm{grid-column:2/4;font-size:14px;color:light-dark(#72243e,#f4c0d1);background:var(--soft);border-radius:8px;padding:5px 9px;white-space:pre-wrap}.pci .mm:empty{display:none}
+.pci textarea{grid-column:2/4;width:100%;box-sizing:border-box;font:inherit;font-size:15px;border:1px solid var(--line);border-radius:10px;padding:6px 8px;min-height:54px;background:var(--bg);color:var(--ink)}
+.pcadd{display:flex;gap:6px;padding:8px 16px}.pcadd input{flex:1;font:inherit;font-size:15px;border:0;border-bottom:1px dotted var(--line);background:none;color:var(--ink);padding:6px 2px}
+.pcpen{border-top:1px solid var(--line);padding:10px 16px 12px}.pcpenh,.pcpenf{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}.pcpenh b{font-size:15px}.pcpenf b{font-size:13px;color:var(--sub);font-weight:400;margin:0 4px}
+#pccv{display:block;width:100%;height:auto;aspect-ratio:1000/1300;margin:6px 0;border-radius:10px;touch-action:pan-y;background:#fffdf8;background-image:repeating-linear-gradient(transparent 0 35px,#f1e4ea 35px 36px)}
+.pcpenn{font-size:12px;color:var(--sub)}
 .tot{display:flex;justify-content:space-between;align-items:baseline;background:var(--band);color:#fff;border-radius:14px;padding:14px 16px;margin-bottom:12px}.tot b{font-size:26px}
 .chips{display:flex;gap:6px;overflow-x:auto;padding:4px 16px 8px;margin:0 -16px}
 .chips button{flex:none;font:15px "Poor Story";border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 14px;border-radius:20px;min-height:44px;cursor:pointer}
@@ -641,9 +665,9 @@ window.addEventListener("pagehide",()=>{if(tm)sv()});calc()})();
 $("phases").innerHTML=P.map((p,pi)=>`<details class="ph" id="ph${pi}" open><summary><b>${p.t}</b><span>${p.w}</span><em id="c${pi}"></em></summary>${p.i.map((it,ii)=>{const k=it[0];return`<div class="it${st[k]?" done":""}"><input type="checkbox" id="k${k}" data-k="${k}"${st[k]?" checked":""}><label for="k${k}"><span>${it[0]}</span>${it[2]?'<i class="tag">카페</i>':""}${it[1]?`<small>${it[1]}</small>`:""}</label></div>`}).join("")}</details>`).join("");
 
 
-const SUB=[["all","전체"]].concat(P.map((p,pi)=>[String(pi),p.t]));
+const SUB=[["all","전체"],["pc","플래너 상담"]].concat(P.map((p,pi)=>[String(pi),p.t]));
 $("sub").innerHTML=SUB.map(([id,n])=>`<button data-s="${id}" aria-selected="false">${n}</button>`).join("");
-const pick=id=>{document.querySelectorAll("#sub button").forEach(b=>b.setAttribute("aria-selected",b.dataset.s===id));document.querySelectorAll(".ph").forEach((x,i)=>x.style.display=(id==="all"||id===String(i))?"":"none");try{localStorage.setItem("wd-sub",id)}catch(e){}};
+const pick=id=>{document.querySelectorAll("#sub button").forEach(b=>b.setAttribute("aria-selected",b.dataset.s===id));document.querySelectorAll(".ph").forEach((x,i)=>x.style.display=(id==="all"||id===String(i))?"":"none");$("pcon").hidden=!(id==="all"||id==="pc");try{localStorage.setItem("wd-sub",id)}catch(e){}};
 $("sub").addEventListener("click",e=>{const b=e.target.closest("button");if(b)pick(b.dataset.s)});
 let s0="all";try{s0=localStorage.getItem("wd-sub")||"all"}catch(e){}if(!document.querySelector(`#sub [data-s="${s0}"]`))s0="all";pick(s0);
 const total=P.reduce((a,p)=>a+p.i.length,0);
@@ -1157,6 +1181,45 @@ const addP=async(id,b)=>{if(await cloudAdd(id,b))return;await tx("readwrite",o=>
 let migrating=false;
 const migrateP=async()=>{if(migrating)return;if(!pref()){warnP("이 기기에만 있는 사진이 있는데, 달력 로그인 정보를 못 받아서 다른 기기로 옮기지 못했어요. 달력을 새로고침한 뒤 노트를 다시 열어 주세요.");return}migrating=true;let moved=0,left=0;try{const a=await tx("readonly",o=>o.getAll());const n=(a||[]).length;let i=0;for(const p of (a||[])){i++;warnP("이 기기에만 있던 사진을 다른 기기에서도 보이게 옮기는 중… ("+i+"/"+n+")");if(await cloudAdd(p.s,p.b,p.t)){await tx("readwrite",o=>o.delete(p.id)).catch(()=>{});moved++}else left++}}catch(e){}migrating=false;if(left)warnP("이 기기에만 있는 사진 "+left+"장을 다른 기기로 못 옮겼어요. 이유: "+cloudErr);else warnP("");if(moved)loadP(true)};
 const delP=p=>p.fid?pref().doc(p.fid).delete():tx("readwrite",o=>o.delete(p.id));
+/* ===== 플래너 상담: 플래너별 물어볼 것 체크·메모 + 삼성 펜 손글씨 (wd-pcq, 손글씨는 사진 칸에 "pen:플래너:쪽") ===== */
+(()=>{const PCQ0=[["홀",[["원하는 날짜·시간 남아 있는지","5월 토·일, 1순위·2순위"],["보증 인원별 대관료·식대","메뉴별 식대, 예도비 포함 여부"],["계약금·잔금·취소 규정","날짜 바꿀 때 위약금"],["지정 업체·추가 비용","꽃장식, 음료·주류, 폐백실"],["주차·하객 동선","주차 대수, 무료 시간"]]],
+["스드메",[["패키지에 포함된 것","앨범 쪽수, 원본·수정본, 액자"],["드레스 벌수·피팅비·헬퍼비",""],["메이크업 얼리 스타트·추가 인원",""],["추가금이 붙는 항목 전부","나중에 붙는 비용까지"]]],
+["박람회·그 외",[["박람회에서 계약하면 더 주는 혜택",""],["지금 계약과 박람회 계약의 차이",""],["본식 스냅·영상 포함 여부",""],["다른 플래너 견적과 다른 항목의 이유",""],["플래너 진행 범위·수수료",""]]]];
+const PLS=[["p","대구다이렉트"],["q","OK웨딩"]];
+let D={};try{D=JSON.parse(LSg("wd-pcq")||"{}")||{}}catch(e){D={}}D.chk=D.chk||{p:{},q:{}};D.memo=D.memo||{p:{},q:{}};D.add=D.add||[];D.pen=D.pen||{p:[],q:[]};["p","q"].forEach(k=>{D.chk[k]=D.chk[k]||{};D.memo[k]=D.memo[k]||{};D.pen[k]=D.pen[k]||[]});
+let pl="p";try{pl=localStorage.getItem("wd-pcpl")||"p"}catch(e){}if(!["p","q"].includes(pl))pl="p";
+const sv=()=>{try{LSs("wd-pcq",JSON.stringify(D))}catch(e){}};
+const items=()=>{const out=[];PCQ0.forEach(([g,L])=>L.forEach(([t,sub])=>out.push({id:g+"|"+t,g,t,sub})));D.add.forEach(a=>out.push({id:"a|"+a.id,g:"내가 더한 것",t:a.t,sub:"",mine:a.id}));return out};
+const cnt=k=>items().filter(it=>D.chk[k][it.id]).length;
+const draw=()=>{const L=items();$("pcpl").innerHTML=PLS.map(([k,n])=>`<button type="button" data-pcpl="${k}" aria-selected="${k===pl}" class="${k===pl?"on":""}">${n}<small>${cnt(k)}/${L.length}</small></button>`).join("");
+let g0="";$("pcq").innerHTML=L.map(it=>{const h=it.g!==g0?`<div class="pcg">${it.g==="홀"?"🏛️ ":it.g==="스드메"?"👗 ":it.g==="내가 더한 것"?"✏️ ":"🎁 "}${esc(it.g)}</div>`:"";g0=it.g;const on=!!D.chk[pl][it.id],m=D.memo[pl][it.id]||"";
+return h+`<div class="pci${on?" done":""}" data-id="${esc(it.id)}"><input type="checkbox" ${on?"checked":""} aria-label="${esc(it.t)}"><div><span class="t">${esc(it.t)}</span>${it.sub?`<small>${esc(it.sub)}</small>`:""}</div><span><button type="button" data-pcm>${m?"메모 고치기":"메모"}</button>${it.mine?`<button type="button" data-pcdel="${esc(it.mine)}">빼기</button>`:""}</span><div class="mm">${esc(m)}</div></div>`}).join("")};
+$("pcon").addEventListener("click",e=>{const b=e.target.closest("[data-pcpl]");if(b){penSave();pl=b.dataset.pcpl;try{localStorage.setItem("wd-pcpl",pl)}catch(x){}draw();penOpen(0);return}
+const mb=e.target.closest("[data-pcm]");if(mb){const r=mb.closest(".pci");let ta=r.querySelector("textarea");if(ta){ta.remove();mb.textContent=(D.memo[pl][r.dataset.id]?"메모 고치기":"메모");return}ta=document.createElement("textarea");ta.placeholder="답 적기";ta.value=D.memo[pl][r.dataset.id]||"";r.appendChild(ta);mb.textContent="닫기";ta.focus();ta.addEventListener("input",()=>{const v=ta.value.trim();if(v)D.memo[pl][r.dataset.id]=v;else delete D.memo[pl][r.dataset.id];r.querySelector(".mm").textContent=v;sv()});return}
+const db=e.target.closest("[data-pcdel]");if(db){D.add=D.add.filter(a=>a.id!==db.dataset.pcdel);sv();draw();return}});
+$("pcon").addEventListener("change",e=>{const c=e.target.closest(".pci input[type=checkbox]");if(!c)return;const id=c.closest(".pci").dataset.id;if(c.checked)D.chk[pl][id]=1;else delete D.chk[pl][id];c.closest(".pci").classList.toggle("done",c.checked);sv();$("pcpl").querySelector(`[data-pcpl="${pl}"] small`).textContent=cnt(pl)+"/"+items().length});
+const addQ=()=>{const i=$("pcaddi"),v=i.value.trim();if(!v)return;D.add.push({id:Date.now().toString(36),t:v});i.value="";sv();draw();msg("물어볼 것을 더했어요")};
+$("pcaddb").addEventListener("click",addQ);$("pcaddi").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();addQ()}});
+/* 손글씨 */
+const cv=$("pccv"),x=cv.getContext("2d");let pg=0,er=false,dn=false,lx=0,ly=0,dirty=false,tmr=0,penSeen=false;
+const key=()=>"pen:"+pl+":"+(D.pen[pl][pg]||"");
+const pgTxt=()=>{const n=Math.max(1,D.pen[pl].length);$("pcpg").textContent=(Math.min(pg,n-1)+1)+" / "+n+"쪽"};
+const penOpen=i=>{if(!D.pen[pl].length){D.pen[pl].push(Date.now().toString(36));sv()}pg=Math.max(0,Math.min(i,D.pen[pl].length-1));x.clearRect(0,0,cv.width,cv.height);dirty=false;pgTxt();const L=(typeof photos!=="undefined"?photos:[]).filter(p=>p.s===key());const p=L[L.length-1];if(p&&p.u){const im=new Image();im.onload=()=>{if(key()===k0){x.drawImage(im,0,0,cv.width,cv.height)}};const k0=key();im.src=p.u}};
+const P2=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]};
+cv.addEventListener("pointerdown",e=>{if(e.pointerType==="touch"&&penSeen)return;if(e.pointerType==="touch"){$("pcpenn").textContent="손가락으로 쓰는 중이에요. 펜을 쓰면 손가락은 화면 넘기기로 바뀌어요.";}else penSeen=true;dn=true;[lx,ly]=P2(e);try{cv.setPointerCapture(e.pointerId)}catch(_){}e.preventDefault()});
+cv.addEventListener("pointermove",e=>{if(!dn)return;e.preventDefault();let ev=e.getCoalescedEvents?e.getCoalescedEvents():[];if(!ev||!ev.length)ev=[e];ev.forEach(q=>{const[a,b]=P2(q);x.globalCompositeOperation=er?"destination-out":"source-over";x.strokeStyle="#2c2430";x.lineCap="round";x.lineJoin="round";x.lineWidth=er?34:2+(q.pressure&&q.pointerType==="pen"?q.pressure:.5)*4;x.beginPath();x.moveTo(lx,ly);x.lineTo(a,b);x.stroke();lx=a;ly=b});dirty=true});
+const up=()=>{if(!dn)return;dn=false;clearTimeout(tmr);tmr=setTimeout(penSave,2500)};["pointerup","pointercancel"].forEach(t=>cv.addEventListener(t,up));
+let saving=Promise.resolve();
+const penSave=(loud)=>{clearTimeout(tmr);if(!dirty){if(loud)popOk("✓ 저장됨");return}dirty=false;const k=key();saving=saving.then(()=>new Promise(res=>cv.toBlob(async b=>{try{const old=(typeof photos!=="undefined"?photos:[]).filter(p=>p.s===k);await addP(k,b);for(const o of old){try{await delP(o)}catch(_){}}await loadP(true)}catch(_){}if(loud)popOk("✓ 저장됨");res()},"image/png")))};
+window.pcPenSave=()=>penSave();window.addEventListener("pagehide",()=>penSave());
+$("pcpn").onclick=()=>{er=false;$("pcpn").classList.add("on");$("pcer").classList.remove("on")};$("pcer").onclick=()=>{er=true;$("pcer").classList.add("on");$("pcpn").classList.remove("on")};
+$("pccl").onclick=()=>{if(!confirm("이 쪽의 손글씨를 다 지울까요?"))return;x.clearRect(0,0,cv.width,cv.height);dirty=true;penSave(true)};
+$("pcsave").onclick=()=>penSave(true);
+$("pcnew").onclick=()=>{penSave();D.pen[pl].push(Date.now().toString(36));sv();penOpen(D.pen[pl].length-1)};
+$("pcprev").onclick=()=>{if(pg>0){penSave();penOpen(pg-1)}};$("pcnext").onclick=()=>{if(pg<D.pen[pl].length-1){penSave();penOpen(pg+1)}};
+onPhotos.push(()=>{if(!dirty&&!dn)penOpen(pg)});
+draw();penOpen(0)})();
+
 const all=()=>SD.concat(cs);
 const KC=[["studio","스튜디오","스튜디오"],["shop","드레스 (웨딩샵)","웨딩드레스"],["makeup","메이크업","웨딩메이크업"],["snap","본식 스냅","본식스냅"],["film","본식 영상","본식영상"],["ring","예물","예물"],["suit","예복","예복"],["honey","허니문","허니문"],["hanbok","한복","한복"],["etc","기타",""]];
 const SF=[["all","전체"],["like","♥ 관심"],["none","아직 안 봄"],["hold","보류"],["no","✕ 제외"]];
