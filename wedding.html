@@ -1488,19 +1488,34 @@ const pd=e.target.closest(".grid .pdel");if(pd){e.preventDefault();e.stopPropaga
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&document.body.classList.contains("psel")){e.preventDefault();e.stopImmediatePropagation();selEnd()}},true);
 /* ===== 뒤로가기는 한 단계씩: 암호 창 → 크게 보기 → 골라서 지우기 → (아무것도 없으면) 노트 닫기 =====
    창이 열릴 때 노트 안에 기록을 하나씩 쌓고, 뒤로가기가 오면 맨 위 창만 닫음 */
-(()=>{const layers=()=>[document.getElementById("pwlock")?"lock":"",document.getElementById("pcfs")?"pen":"",$("vw").classList.contains("on")?"view":"",document.body.classList.contains("psel")?"sel":""].filter(Boolean);
+(()=>{const layers=()=>[document.getElementById("pwlock")?"lock":"",document.getElementById("pcfs")?"pen":"",document.body.classList.contains("hsheet-on")?"sheet":"",$("vw").classList.contains("on")?"view":"",document.body.classList.contains("psel")?"sel":""].filter(Boolean);
 let prev=[],fromPop=0,ignorePop=0;
 const sync=()=>{const now=layers();
 now.filter(x=>!prev.includes(x)).forEach(()=>{try{history.pushState({wdLayer:1},"")}catch(e){}});
 const closed=prev.filter(x=>!now.includes(x)).length;
 let n=0;for(let i=0;i<closed;i++){if(fromPop>0)fromPop--;else n++}if(n){ignorePop++;try{history.go(-n)}catch(e){ignorePop--}}
 prev=now};
+/* 노트 안에서 옮겨 다닌 단계(탭·작은 탭·홀 카드·입력 화면)를 기억했다가, 뒤로가기가 오면 한 단계씩 되돌림. 되돌릴 게 없으면 노트가 닫힘 */
+const stack=[];let navLock=0;
+window.wdNavPush=f=>{if(navLock)return;stack.push(f);try{history.pushState({wdNav:1},"")}catch(e){}};
+window.wdNavRun=f=>{navLock++;try{return f()}finally{navLock--}};
+const navBack=()=>{let first=true;while(stack.length){const f=stack.pop();let ok=false;navLock++;try{ok=f()!==false}catch(e){ok=false}navLock--;if(!first){ignorePop++;try{history.back()}catch(e){ignorePop--}}first=false;if(ok)return}};
+const selOf=(row,at)=>{const b=document.querySelector(`#${row} [aria-selected="true"]`);return b?b.getAttribute(at):null};
+const hookRow=(row,at)=>{const el=document.getElementById(row);if(!el)return;el.addEventListener("click",e=>{if(navLock)return;const b=e.target.closest(`[${at}]`);if(!b)return;const prev=selOf(row,at);const next=b.getAttribute(at);if(prev===null||prev===next)return;setTimeout(()=>window.wdNavPush(()=>{if(selOf(row,at)===prev)return false;const pb=document.querySelector(`#${row} [${at}="${CSS.escape(prev)}"]`);if(!pb)return false;pb.click();return true}),0)},true)};
+hookRow("tabs","data-t");hookRow("sub","data-s");hookRow("csub","data-c");
+/* 홀 카드: 손으로 연 것만 기억 */
+let sumAt=0;document.addEventListener("click",e=>{if(e.target.closest("#hllist .hl>summary"))sumAt=Date.now()},true);
+$("hllist").addEventListener("toggle",e=>{const d=e.target;if(!d.classList||!d.classList.contains("hl")||!d.open||navLock||Date.now()-sumAt>800)return;const n=d.dataset.h;window.wdNavPush(()=>{const c=document.querySelector(`#hllist .hl[data-h="${CSS.escape(n)}"]`);if(!c||!c.open)return false;if(c.classList.contains("hled")){const x=c.querySelector("[data-hleditx]");if(x)x.click()}c.open=false;return true})},true);
+/* 홀 입력 화면, 업체 입력 화면 */
+document.addEventListener("click",e=>{if(navLock)return;const he=e.target.closest("#hllist [data-hledit]");if(he){const n=he.closest(".hl").dataset.h;setTimeout(()=>window.wdNavPush(()=>{const c=document.querySelector(`#hllist .hl[data-h="${CSS.escape(n)}"]`);if(!c||!c.classList.contains("hled"))return false;const x=c.querySelector("[data-hleditx]");if(x)x.click();return true}),0);return}
+const se=e.target.closest("#stlist .sbt [data-sted]");if(se){const c=se.closest(".st");if(c.classList.contains("ed"))return;const id=c.dataset.s||"";setTimeout(()=>window.wdNavPush(()=>{const cc=id?document.querySelector(`#stlist .st[data-s="${CSS.escape(id)}"]`):c;if(!cc||!cc.classList.contains("ed"))return false;const b=cc.querySelector(".sbt [data-sted]");if(b)b.click();return true}),0)}},true);
 const mo=new MutationObserver(sync);
 mo.observe($("vw"),{attributes:true,attributeFilter:["class"]});
 mo.observe(document.body,{attributes:true,attributeFilter:["class"],childList:true});
-window.addEventListener("popstate",()=>{if(ignorePop>0){ignorePop--;return}const now=layers();if(!now.length)return;fromPop++;
+window.addEventListener("popstate",()=>{if(ignorePop>0){ignorePop--;return}const now=layers();if(!now.length){navBack();return}fromPop++;
 if(now.includes("lock")){const n=document.querySelector("#pwlock .no");if(n)n.click();else document.getElementById("pwlock").remove();return}
 if(now.includes("pen")){try{window.pcFSclose&&window.pcFSclose()}catch(e){const o=document.getElementById("pcfs");if(o)o.remove()}return}
+if(now.includes("sheet")){try{hsClose()}catch(e){}return}
 if(now.includes("view")){$("vw").classList.remove("on");return}
 if(now.includes("sel")){selEnd();return}});
 })();
